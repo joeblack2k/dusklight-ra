@@ -1,19 +1,27 @@
 #!/usr/bin/env bash
 # Source this file before configuring an Android Dusklight preset.
-if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
-  printf '%s\n' 'source scripts/env-android.sh; do not execute it' >&2
-  exit 2
-fi
+case "${ZSH_EVAL_CONTEXT:-}" in
+  *:file) ;;
+  *)
+    case "$0" in
+      *env-android.sh)
+        printf '%s\n' 'source scripts/env-android.sh; do not execute it' >&2
+        exit 2
+        ;;
+    esac
+    ;;
+esac
 
 env_android_fail() {
   printf 'env-android: %s\n' "$1" >&2
   return 1
 }
 
-env_android_root=$(
-  cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." &&
-    pwd -P
-) || return 1
+env_android_root=$(pwd -P) || return 1
+while [[ "$env_android_root" != / &&
+         ! -f "$env_android_root/docs/90-GOAL-PROMPT.md" ]]; do
+  env_android_root=${env_android_root%/*}
+done
 [[ -f "$env_android_root/docs/90-GOAL-PROMPT.md" ]] ||
   { env_android_fail 'project root not found'; return 1; }
 
