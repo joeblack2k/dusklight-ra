@@ -4,6 +4,8 @@
   "Title": "Synthetic Game",
   "ConsoleId": 16,
   "ImageIconUrl": "https://media.retroachievements.org/Images/game.png",
+  "RichPresenceGameId": 3934,
+  "RichPresencePatch": "Display: Synthetic",
   "Sets": [
     {
       "AchievementSetId": 700,

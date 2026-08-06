@@ -65,6 +65,8 @@ class NativeCurlTransport final : public HttpTransport {
                     const std::string& body) override;
 };
 
+bool valid_catalog_form_body(const std::string& body);
+
 struct RequestShape {
   std::string url;
   std::string content_type;
@@ -115,9 +117,11 @@ struct AchievementSet {
 struct Catalog {
   uint32_t game_id = 0;
   uint32_t console_id = 0;
+  uint32_t session_game_id = 0;
   std::string title;
   std::string image_name;
   std::string image_url;
+  std::string rich_presence_script;
   std::vector<AchievementSet> sets;
 };
 
@@ -130,6 +134,9 @@ std::string render_mapping_stubs_yaml(const Catalog& catalog);
 
 void sync_catalog(CredentialSource& credentials, HttpTransport& transport,
                   const std::filesystem::path& project_root);
+void set_install_failure_after_for_test(int successful_renames);
+size_t cleanup_events_for_test();
+void reset_cleanup_events_for_test();
 
 }  // namespace dusk::ra_catalog
 #endif

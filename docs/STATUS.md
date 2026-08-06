@@ -47,7 +47,7 @@
 - M2B1 voegt de afzonderlijke hosttool `tools/ra-catalog` toe. De vaste productieflow is uitsluitend login2 gevolgd door `fetch_game_sets` voor Game ID 3934; er is geen CLI/configuratie voor credentials, endpoint, game, output, session, ping, award, leaderboard-submit, Spectator of Hardcore.
 - M2B1 gebruikt de publieke rcheevos requestbuilders/parsers met function/data sections en macOS dead-strip. De productie-audit met `nm` en `strings` bevestigde dat start-session, fetch-unlocks, ping, award en leaderboard-submit niet in de binary aanwezig zijn; er was geen marker-begrensde bron-slice nodig.
 - M2B1 leest later uitsluitend het vaste `docs/ra.md` via een testbare credentialgrens met `O_NOFOLLOW`, regulier bestand/current UID/exact `0600`, 16 KiB-limiet en strikte UTF-8-labelparser. Deze milestone heeft `docs/ra.md` niet gelezen, geen netwerk gebruikt en geen gegenereerde catalogus in de projectboom gemaakt.
-- M2B1 rendert catalogus, Markdown, stubs en vaste-label-diff eerst onder ignored private state, scant ze en installeert daarna per bestand atomair. De offline tests gebruiken uitsluitend synthetische placeholders en tijdelijke Git-fixtures; er zijn geen dynamische catalogusaantallen vastgelegd.
+- M2B1 rendert catalogus, Markdown, stubs en vaste-label-diff onder een gecontroleerde tijdelijke map in `generated/`, draait daar de bestaande artifact-secret-scan en installeert daarna per bestand atomair met vierbestanden-rollback. De offline tests gebruiken uitsluitend synthetische placeholders en tijdelijke Git-fixtures; er zijn geen dynamische catalogusaantallen vastgelegd.
 
 ## Bevestigde pins en omgeving
 

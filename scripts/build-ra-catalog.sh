@@ -4,6 +4,19 @@ IFS=$'\n\t'
 umask 077
 
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
+rcheevos="$root/third_party/rcheevos"
+readonly rcheevos_commit=2ad0b8672f68a48148620164510b963039e49eb1
+readonly rcheevos_tag_object=7572a3b86e7dac4b2f053f4a21b7793af093e97b
+
+[[ "$(git -C "$rcheevos" rev-parse HEAD 2>/dev/null)" == "$rcheevos_commit" ]] ||
+  { printf '%s\n' 'ra-catalog build: rcheevos HEAD' >&2; exit 1; }
+[[ "$(git -C "$rcheevos" rev-parse refs/tags/v12.4.0 2>/dev/null)" == "$rcheevos_tag_object" ]] ||
+  { printf '%s\n' 'ra-catalog build: rcheevos tag' >&2; exit 1; }
+[[ "$(git -C "$rcheevos" rev-parse 'refs/tags/v12.4.0^{}' 2>/dev/null)" == "$rcheevos_commit" ]] ||
+  { printf '%s\n' 'ra-catalog build: rcheevos tag peel' >&2; exit 1; }
+[[ -z "$(git -C "$rcheevos" status --porcelain=v1 --untracked-files=all 2>/dev/null)" ]] ||
+  { printf '%s\n' 'ra-catalog build: rcheevos dirty' >&2; exit 1; }
+
 build="$root/tools/ra-catalog/build"
 # shellcheck source=env-android.sh
 source "$root/scripts/env-android.sh"
