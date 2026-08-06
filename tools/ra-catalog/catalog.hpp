@@ -1,0 +1,135 @@
+#ifndef DUSK_RA_CATALOG_HPP
+#define DUSK_RA_CATALOG_HPP
+
+#include <cstdint>
+#include <filesystem>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace dusk::ra_catalog {
+
+constexpr uint32_t kGameId = 3934;
+constexpr uint32_t kGameCubeConsoleId = 16;
+constexpr const char* kGameHash = "0d02d0c796d09d6df9109ffba0dca877";
+
+void wipe(std::string& value);
+
+struct Credentials {
+  std::string username;
+  std::string password;
+  ~Credentials();
+  Credentials() = default;
+  Credentials(const Credentials&) = delete;
+  Credentials& operator=(const Credentials&) = delete;
+  Credentials(Credentials&&) noexcept = default;
+  Credentials& operator=(Credentials&&) noexcept = default;
+};
+
+class CredentialSource {
+ public:
+  virtual ~CredentialSource() = default;
+  virtual Credentials read() = 0;
+};
+
+class FixedCredentialSource final : public CredentialSource {
+ public:
+  explicit FixedCredentialSource(std::filesystem::path path);
+  Credentials read() override;
+
+ private:
+  std::filesystem::path path_;
+};
+
+struct HttpResponse {
+  long status = 0;
+  std::string body;
+  ~HttpResponse();
+  HttpResponse() = default;
+  HttpResponse(const HttpResponse&) = delete;
+  HttpResponse& operator=(const HttpResponse&) = delete;
+  HttpResponse(HttpResponse&&) noexcept = default;
+  HttpResponse& operator=(HttpResponse&&) noexcept = default;
+};
+
+class HttpTransport {
+ public:
+  virtual ~HttpTransport() = default;
+  virtual HttpResponse post(const std::string& url, const std::string& content_type,
+                            const std::string& body) = 0;
+};
+
+class NativeCurlTransport final : public HttpTransport {
+ public:
+  HttpResponse post(const std::string& url, const std::string& content_type,
+                    const std::string& body) override;
+};
+
+struct RequestShape {
+  std::string url;
+  std::string content_type;
+  std::string post_data;
+};
+
+RequestShape build_login_request_for_test(const std::string& username,
+                                          const std::string& password);
+RequestShape build_fetch_game_sets_request_for_test(const std::string& username,
+                                                    const std::string& token);
+
+struct Achievement {
+  uint32_t id = 0;
+  uint32_t points = 0;
+  std::string category;
+  std::string title;
+  std::string description;
+  std::string achievement_type;
+  std::string definition;
+  std::string definition_sha256;
+  int64_t server_updated = 0;
+  std::string badge_name;
+  std::string badge_url;
+  std::string badge_locked_url;
+};
+
+struct Leaderboard {
+  uint32_t id = 0;
+  std::string title;
+  std::string description;
+  std::string definition;
+  int format = 0;
+  bool lower_is_better = false;
+  bool hidden = false;
+};
+
+struct AchievementSet {
+  uint32_t id = 0;
+  uint32_t game_id = 0;
+  std::string type;
+  std::string title;
+  std::string image_name;
+  std::string image_url;
+  std::vector<Achievement> achievements;
+  std::vector<Leaderboard> leaderboards;
+};
+
+struct Catalog {
+  uint32_t game_id = 0;
+  uint32_t console_id = 0;
+  std::string title;
+  std::string image_name;
+  std::string image_url;
+  std::vector<AchievementSet> sets;
+};
+
+std::string sha256_hex(const std::string& value);
+Catalog parse_catalog_response(const std::string& body, long http_status);
+void validate_catalog(const Catalog& catalog);
+std::string render_catalog_json(const Catalog& catalog);
+std::string render_catalog_markdown(const Catalog& catalog);
+std::string render_mapping_stubs_yaml(const Catalog& catalog);
+
+void sync_catalog(CredentialSource& credentials, HttpTransport& transport,
+                  const std::filesystem::path& project_root);
+
+}  // namespace dusk::ra_catalog
+#endif

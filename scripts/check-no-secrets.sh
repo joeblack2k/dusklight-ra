@@ -400,7 +400,7 @@ if "$tree"; then
 fi
 
 if "$artifacts"; then
-  for directory in artifacts logs device-captures; do
+  for directory in artifacts generated logs device-captures; do
     scan_artifact_directory "$directory"
   done
 fi

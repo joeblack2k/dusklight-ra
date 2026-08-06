@@ -3,12 +3,12 @@
 ## Samenvatting
 
 - Datum/tijd: 2026-08-06, Europe/Amsterdam
-- Huidige fase: Phase 2 / M2A - host GameCube-discidentiteit en rcheevos-hash
+- Huidige fase: Phase 2 / M2B1 - offline RA-catalogustooling gereed
 - Baseline: igawa6 `v1.4.1-ds-2.6`, commit `0e181e7f201cdad2430b4c9a974984ee95d3078f`
 - Projecthistorie: M0B-bootstrapserie; actuele SHA via `git rev-parse HEAD`
 - Buildstatus: M1A baseline en M1B default/dev Android-debugbuilds geslaagd; M1B bouwde ook de Android ARM64 full-tree en `template_mod_package`; M1C sloot template-mod en daadwerkelijke gameplay op het device af
 - Device status: M1C gebruikte uitsluitend de bestaande development package `dev.dusklight.ra.dev`; de afwezige vendorpackage is niet geinstalleerd of aangeraakt
-- RA session teststatus: niet gestart
+- RA catalogussyncstatus: niet gestart; M2B1 bevat alleen offline code en synthetische tests
 - Mappingcoverage: niet gestart
 - Release readiness: niet beoordeeld
 
@@ -44,6 +44,10 @@
 - Synthetische adaptertests bewijzen de onafhankelijk berekende GameCube-MD5, gefragmenteerde exacte reads en fail-closed seek/read/EOF-fouten. CLI/selectorprocesstests bewijzen de exits 2/3/4/64, compact rode JSON, padredactie, private inputbestanden met exact mode `0600` zonder link/newline/NUL, prioriteit ISO/CISO/RVZ en conflictweigering.
 - De read-only eindcontrole via de voltooide CLI bevestigde afzonderlijk voor één lokale CISO en één lokale RVZ: `GZ2E01`, `0d02d0c796d09d6df9109ffba0dca877`, `supported=true`. Er zijn geen mediapaden, titels of NOD-fouten gelogd.
 - `scripts/select-disc.sh` scant bestanden onder maximaal twee directoryniveaus, geeft elk kandidaatpad uitsluitend via een tijdelijk private mode-`0600` inputbestand aan de CLI door, negeert andere geldige GameCube-identiteiten, vergelijkt alleen `GZ2E01`-identiteiten en kiest uitsluitend de exact ondersteunde identity. Het schrijft alleen de gekozen approved path naar `.state/private/disc-path` met mode `0600`; het scanbare rode bewijs staat atomair in `.state/disc-identity.json` en bevat geen pad.
+- M2B1 voegt de afzonderlijke hosttool `tools/ra-catalog` toe. De vaste productieflow is uitsluitend login2 gevolgd door `fetch_game_sets` voor Game ID 3934; er is geen CLI/configuratie voor credentials, endpoint, game, output, session, ping, award, leaderboard-submit, Spectator of Hardcore.
+- M2B1 gebruikt de publieke rcheevos requestbuilders/parsers met function/data sections en macOS dead-strip. De productie-audit met `nm` en `strings` bevestigde dat start-session, fetch-unlocks, ping, award en leaderboard-submit niet in de binary aanwezig zijn; er was geen marker-begrensde bron-slice nodig.
+- M2B1 leest later uitsluitend het vaste `docs/ra.md` via een testbare credentialgrens met `O_NOFOLLOW`, regulier bestand/current UID/exact `0600`, 16 KiB-limiet en strikte UTF-8-labelparser. Deze milestone heeft `docs/ra.md` niet gelezen, geen netwerk gebruikt en geen gegenereerde catalogus in de projectboom gemaakt.
+- M2B1 rendert catalogus, Markdown, stubs en vaste-label-diff eerst onder ignored private state, scant ze en installeert daarna per bestand atomair. De offline tests gebruiken uitsluitend synthetische placeholders en tijdelijke Git-fixtures; er zijn geen dynamische catalogusaantallen vastgelegd.
 
 ## Bevestigde pins en omgeving
 
@@ -58,7 +62,7 @@
 
 ## Openstaande gates
 
-- M2A heeft uitsluitend host-side identity/hash afgerond. Runtime `DiscService`, RA-core, catalogus, Android-integratie en elke netwerk- of awardactie blijven buiten scope.
+- M2B1 heeft uitsluitend offline catalogustooling afgerond. Een live catalogussync, runtime `DiscService`, RA-core, Android-integratie en elke session-, ping-, award- of leaderboardactie blijven buiten scope.
 - De vendor package `dev.twilitrealm.dusk` was voor en na M1C afwezig volgens package metadata. Daarom blijft coexistence van beide package identities/provider authorities een externe open gate; M1C heeft de vendor package niet geinstalleerd of aangeraakt.
 - De companion visual gate blijft open: display-4-telemetrie is aanwezig, maar elke fysieke display-4-capture was zwart en de debug-DUMP broadcast leverde geen screenshotbestand op. Visuele companion-output is niet aangetoond.
 
@@ -85,3 +89,4 @@
 - M1A behoudt de upstream CMake- en Gradle-commando's exact. Omdat de via `env-android.sh` gevonden Homebrew Rust geen lokaal `aarch64-linux-android` target had, koos de build uitsluitend de reeds geinstalleerde rustup-stable Cargo/Rustc via `PATH`; er is geen toolchain geinstalleerd, geen source aangepast en geen wrapper toegevoegd.
 - M1B gebruikt een afzonderlijke development package identity in plaats van een vendorpackage te vervangen. De provider en debug dump action volgen runtime package identity zodat beide APKs naast elkaar kunnen bestaan wanneer de vendorpackage werkelijk aanwezig is. De M1B devicegate houdt de feitelijke vendor-afwezigheid zichtbaar en vult die niet aan door installatie of launch.
 - M2A gebruikt NOD uitsluitend achter de hosttool-adapter; de hashgrens kent alleen `LogicalDiscView`. De hostbuild gebruikt NOD's eigen statische compressiefeatures omdat de standaard macOS-linkvariant een niet-geinstalleerde `libzstd` vereiste. Online bootstrap voert voor de gepinde checkout `cargo fetch --locked` uit; `tests/unit/test-rhash-repro.sh` bewijst daarna een offline hostbuild/CTest met dezelfde verse geisoleerde Cargo-cache. Dit houdt de build offline na bootstrap en voegt geen aparte dependency toe.
+- M2B1 gebruikt geen rcheevos-fork of handmatige source-slice: de normale pinned API-bronnen worden met function/data sections gebouwd en de macOS-linker verwijdert de niet-bereikbare protocolsecties. Definitionhashes zijn CommonCrypto SHA-256 over exact na JSON-unescaping gekopieerde UTF-8 bytes tot de eerste NUL; geen trim, normalisatie of newlineconversie.

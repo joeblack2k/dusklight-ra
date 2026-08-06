@@ -85,6 +85,22 @@ Tests/migratie: synthetische gefragmenteerde/exacte reads en seek/read/EOF-foute
 
 Supersedes: none.
 
+### D-012 — Catalogustool zonder award-objectcode
+
+Status: accepted.
+
+Context: de hosttool heeft alleen login en `fetch_game_sets` nodig, terwijl de normale rcheevos protocolbronnen ook session-, unlock-, ping-, award- en leaderboard-submitfuncties bevatten.
+
+Beslissing: `ra-catalog` bouwt de gepinde publieke rcheevos-bronnen met function/data sections en platform dead-strip. De productie-binary exposeert geen argumenten en bevat uitsluitend login2 en achievementsets voor Game ID 3934. Een buildcheck controleert met `nm` en `strings` dat start-session, fetch-unlocks, ping, award en leaderboard-submit niet aanwezig zijn. Definition SHA-256 gebruikt de exacte UTF-8 bytes die de publieke rcheevos JSON-parser na unescaping oplevert, tot de eerste NUL, zonder trimmen of normaliseren.
+
+Alternatieven: alle rcheevos protocolbronnen handmatig slicen, een private rcheevos-fork, of hashes berekenen op de geescape-te JSON-tekst.
+
+Gevolgen: geen award/session/ping-codepad kan via deze tool worden bereikt. Als een toekomstige pinned build de audit niet meer haalt, is eerst SHA-256-verificatie van die bron nodig voordat een exact marker-begrensde login/fetch-slice wordt toegevoegd.
+
+Tests/migratie: synthetische requestserialisatie, responseownership, UTF-8/hashvectoren, deterministische rendering en binary-audit.
+
+Supersedes: none.
+
 ## Format voor nieuwe beslissingen
 
 ```text

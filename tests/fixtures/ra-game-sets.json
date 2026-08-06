@@ -1,0 +1,80 @@
+{
+  "Success": true,
+  "GameId": 3934,
+  "Title": "Synthetic Game",
+  "ConsoleId": 16,
+  "ImageIconUrl": "https://media.retroachievements.org/Images/game.png",
+  "Sets": [
+    {
+      "AchievementSetId": 700,
+      "GameId": 3934,
+      "Title": "Synthetic Specialty",
+      "Type": "specialty",
+      "ImageIconUrl": "https://media.retroachievements.org/Images/specialty.png",
+      "Achievements": [
+        {
+          "ID": 303,
+          "Title": "Special",
+          "Description": "Synthetic specialty item",
+          "Flags": 3,
+          "Points": 1,
+          "MemAddr": "0=3",
+          "Author": "Placeholder",
+          "BadgeName": "badge-303",
+          "Created": 1,
+          "Modified": 2,
+          "Type": ""
+        }
+      ],
+      "Leaderboards": []
+    },
+    {
+      "AchievementSetId": 600,
+      "GameId": 3934,
+      "Title": "Synthetic Core",
+      "Type": "core",
+      "ImageIconUrl": "https://media.retroachievements.org/Images/core.png",
+      "Achievements": [
+        {
+          "ID": 202,
+          "Title": "Unofficial",
+          "Description": "Synthetic unofficial item",
+          "Flags": 5,
+          "Points": 0,
+          "MemAddr": "0=2",
+          "Author": "Placeholder",
+          "BadgeName": "badge-202",
+          "Created": 1,
+          "Modified": 2,
+          "Type": "missable"
+        },
+        {
+          "ID": 101,
+          "Title": "Core | Escaped",
+          "Description": "Line one\nline two",
+          "Flags": 3,
+          "Points": 5,
+          "MemAddr": "0=1_\u00e9",
+          "Author": "Placeholder",
+          "BadgeName": "badge-101",
+          "BadgeURL": "https://example.invalid/badge.png",
+          "BadgeLockedURL": "https://example.invalid/badge-lock.png",
+          "Created": 1,
+          "Modified": 2,
+          "Type": "progression"
+        }
+      ],
+      "Leaderboards": [
+        {
+          "ID": 404,
+          "Title": "Synthetic Board",
+          "Description": "No submit",
+          "Mem": "STA:0=1::CAN:0=0::SUB:0=2::VAL:VALUE",
+          "Format": "SCORE",
+          "LowerIsBetter": true,
+          "Hidden": false
+        }
+      ]
+    }
+  ]
+}

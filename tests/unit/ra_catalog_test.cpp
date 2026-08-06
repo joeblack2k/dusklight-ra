@@ -1,0 +1,245 @@
+#include "catalog.hpp"
+
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+#include <cstdlib>
+#include <filesystem>
+#include <functional>
+#include <fstream>
+#include <iostream>
+#include <stdexcept>
+#include <vector>
+
+namespace fs = std::filesystem;
+using dusk::ra_catalog::Catalog;
+
+namespace {
+
+[[noreturn]] void fail(const char* message) {
+  throw std::runtime_error(message);
+}
+
+void require(bool condition, const char* message) {
+  if (!condition)
+    fail(message);
+}
+
+std::string read_file(const fs::path& path) {
+  std::ifstream input(path, std::ios::binary);
+  return {std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>()};
+}
+
+void write_file(const fs::path& path, const std::string& contents, mode_t mode = 0600) {
+  std::ofstream output(path, std::ios::binary);
+  output << contents;
+  output.close();
+  chmod(path.c_str(), mode);
+}
+
+bool throws(const std::function<void()>& action) {
+  try {
+    action();
+  } catch (...) {
+    return true;
+  }
+  return false;
+}
+
+std::string replace_once(std::string value, const std::string& needle, const std::string& replacement) {
+  const size_t position = value.find(needle);
+  require(position != std::string::npos, "fixture replacement missing");
+  value.replace(position, needle.size(), replacement);
+  return value;
+}
+
+class StaticCredentials final : public dusk::ra_catalog::CredentialSource {
+ public:
+  dusk::ra_catalog::Credentials read() override {
+    dusk::ra_catalog::Credentials credentials;
+    credentials.username = "placeholder-user";
+    credentials.password = "placeholder-password";
+    return credentials;
+  }
+};
+
+class FakeTransport final : public dusk::ra_catalog::HttpTransport {
+ public:
+  explicit FakeTransport(std::string catalog) : catalog_(std::move(catalog)) {}
+
+  dusk::ra_catalog::HttpResponse post(const std::string& url, const std::string& content_type,
+                                      const std::string& body) override {
+    require(url == "https://retroachievements.org/dorequest.php", "unexpected request URL");
+    require(content_type == "application/x-www-form-urlencoded", "unexpected request content type");
+    calls_.push_back(body);
+    dusk::ra_catalog::HttpResponse response;
+    response.status = 200;
+    response.body = calls_.size() == 1
+        ? "{\"Success\":true,\"User\":\"placeholder-user\",\"Token\":\"placeholder-token\"}"
+        : catalog_;
+    return response;
+  }
+
+  const std::vector<std::string>& calls() const { return calls_; }
+
+ private:
+  std::string catalog_;
+  std::vector<std::string> calls_;
+};
+
+void test_credentials(const fs::path& root) {
+  const fs::path credentials = root / "ra.md";
+  write_file(credentials, "\xEF\xBB\xBF# ignored\n\nRetroAchievements USER:  placeholder-user  \nPASS:  placeholder-password \n");
+  dusk::ra_catalog::FixedCredentialSource source(credentials);
+  auto values = source.read();
+  require(values.username == "placeholder-user" && values.password == "placeholder-password",
+          "credential parsing failed");
+
+  chmod(credentials.c_str(), 0644);
+  require(throws([&] { source.read(); }), "credential mode accepted");
+  chmod(credentials.c_str(), 0600);
+  unlink(credentials.c_str());
+  require(throws([&] { source.read(); }), "missing credential accepted");
+
+  write_file(credentials, "RetroAchievements user: one\npass: two\npass: three\n");
+  require(throws([&] { source.read(); }), "duplicate credential accepted");
+  write_file(credentials, "RetroAchievements user: \npass: two\n");
+  require(throws([&] { source.read(); }), "empty credential accepted");
+  write_file(credentials, "unknown: value\n");
+  require(throws([&] { source.read(); }), "unknown credential line accepted");
+  write_file(credentials, "RetroAchievements user: \xC3\x28\npass: two\n");
+  require(throws([&] { source.read(); }), "malformed UTF-8 accepted");
+  write_file(credentials, std::string(16 * 1024 + 1, 'a'));
+  require(throws([&] { source.read(); }), "oversized credential accepted");
+  unlink(credentials.c_str());
+  write_file(root / "target", "RetroAchievements user: one\npass: two\n");
+  symlink((root / "target").c_str(), credentials.c_str());
+  require(throws([&] { source.read(); }), "symlink credential accepted");
+  unlink(credentials.c_str());
+}
+
+void test_requests_and_catalog(std::string fixture) {
+  const auto login = dusk::ra_catalog::build_login_request_for_test("placeholder-user", "placeholder-password");
+  require(login.post_data.find("r=login2") != std::string::npos &&
+              login.post_data.find("p=placeholder-password") != std::string::npos,
+          "login request serialization failed");
+  const auto fetch = dusk::ra_catalog::build_fetch_game_sets_request_for_test("placeholder-user", "placeholder-token");
+  require(fetch.post_data.find("r=achievementsets") != std::string::npos &&
+              fetch.post_data.find("g=3934") != std::string::npos,
+          "fetch request serialization failed");
+
+  Catalog catalog = dusk::ra_catalog::parse_catalog_response(fixture, 200);
+  require(catalog.sets.size() == 2 && catalog.sets[0].type == "core" &&
+              catalog.sets[0].achievements[0].id == 101,
+          "catalog ordering failed");
+  require(catalog.sets[0].achievements[0].definition_sha256 ==
+              "5bd6e57ed49bf99708900418e8095fcc7c95d923449c1cf7b263f05f2299ed62",
+          "unescaped UTF-8 definition hash failed");
+  require(dusk::ra_catalog::sha256_hex("abc") ==
+              "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+          "SHA-256 known vector failed");
+  fixture.clear();
+  require(catalog.sets[0].achievements[0].definition == "0=1_\xC3\xA9",
+          "response ownership copy failed");
+
+  const std::string json = dusk::ra_catalog::render_catalog_json(catalog);
+  const std::string markdown = dusk::ra_catalog::render_catalog_markdown(catalog);
+  const std::string yaml = dusk::ra_catalog::render_mapping_stubs_yaml(catalog);
+  require(json.find("\"submit_status\": \"submit-out-of-scope\"") != std::string::npos,
+          "leaderboard deferred status missing");
+  require(markdown.find("Leaderboard submission is out of scope.") != std::string::npos,
+          "leaderboard markdown boundary missing");
+  require(markdown.find("Core \\| Escaped") != std::string::npos, "markdown escaping failed");
+  require(yaml.find("achievement_id: 101") != std::string::npos &&
+              yaml.find("achievement_id: 202") == std::string::npos &&
+              yaml.find("achievement_id: 303") == std::string::npos,
+          "mapping stubs include non-core items");
+}
+
+void test_invalid_catalogs(const std::string& fixture) {
+  require(!throws([&] { dusk::ra_catalog::parse_catalog_response(
+              replace_once(fixture, "\"AchievementSetId\": 700,\n      \"GameId\": 3934",
+                           "\"AchievementSetId\": 700,\n      \"GameId\": 700"), 200); }),
+          "subset legacy game ID rejected");
+  require(throws([&] { dusk::ra_catalog::parse_catalog_response(
+              replace_once(fixture, "\"GameId\": 3934", "\"GameId\": 1"), 200); }),
+          "wrong game accepted");
+  require(throws([&] { dusk::ra_catalog::parse_catalog_response(
+              replace_once(fixture, "\"ConsoleId\": 16", "\"ConsoleId\": 1"), 200); }),
+          "wrong console accepted");
+  require(throws([&] { dusk::ra_catalog::parse_catalog_response(
+              replace_once(fixture, "\"Type\": \"specialty\"", "\"Type\": \"core\""), 200); }),
+          "multiple core sets accepted");
+  require(throws([&] { dusk::ra_catalog::parse_catalog_response(
+              replace_once(fixture, "\"ID\": 202", "\"ID\": 101"), 200); }),
+          "duplicate achievement accepted");
+  require(throws([&] { dusk::ra_catalog::parse_catalog_response(
+              replace_once(fixture, "\"ID\": 404", "\"ID\": 101"), 200); }),
+          "duplicate cross-item IDs accepted");
+}
+
+void test_sync_outputs(const fs::path& root, const std::string& fixture) {
+  fs::create_directories(root / "generated");
+  fs::create_directories(root / ".state/private");
+  write_file(root / "generated/ra-game-3934.json", "{\"old\":true}\n", 0644);
+  require(std::system(("git -C " + root.string() + " init -q && git -C " + root.string() +
+                       " config user.name test && git -C " + root.string() +
+                       " config user.email test@example.invalid && git -C " + root.string() +
+                       " add generated/ra-game-3934.json && git -C " + root.string() +
+                       " commit -qm baseline").c_str()) == 0,
+          "temporary git fixture failed");
+  StaticCredentials credentials;
+  FakeTransport transport(fixture);
+  dusk::ra_catalog::sync_catalog(credentials, transport, root);
+  require(transport.calls().size() == 2 && transport.calls()[0].find("r=login2") != std::string::npos &&
+              transport.calls()[1].find("r=achievementsets") != std::string::npos,
+          "sync request sequence failed");
+  const std::string first_json = read_file(root / "generated/ra-game-3934.json");
+  require(read_file(root / "generated/catalog-diff.patch").find("--- a/generated/ra-game-3934.json") == 0,
+          "changed diff labels missing");
+  require(std::system(("git -C " + root.string() + " add generated/ra-game-3934.json && git -C " +
+                       root.string() + " commit -qm canonical").c_str()) == 0,
+          "temporary canonical commit failed");
+  FakeTransport unchanged(fixture);
+  dusk::ra_catalog::sync_catalog(credentials, unchanged, root);
+  require(read_file(root / "generated/ra-game-3934.json") == first_json &&
+              read_file(root / "generated/catalog-diff.patch").empty(),
+          "no-change diff failed");
+  const std::string changed = replace_once(fixture, "Synthetic Game", "Synthetic Game Changed");
+  FakeTransport changed_transport(changed);
+  dusk::ra_catalog::sync_catalog(credentials, changed_transport, root);
+  require(!read_file(root / "generated/catalog-diff.patch").empty(), "changed diff missing");
+
+  write_file(root / "generated/ra-game-3934.json", "keep\n", 0644);
+  FakeTransport invalid(replace_once(fixture, "\"ConsoleId\": 16", "\"ConsoleId\": 1"));
+  require(throws([&] { dusk::ra_catalog::sync_catalog(credentials, invalid, root); }),
+          "invalid catalog sync accepted");
+  require(read_file(root / "generated/ra-game-3934.json") == "keep\n",
+          "failed gate installed output");
+}
+
+}  // namespace
+
+int main() {
+  char temporary[] = "/tmp/dusk-ra-catalog-test.XXXXXX";
+  char* root_path = mkdtemp(temporary);
+  if (!root_path)
+    return 1;
+  const fs::path root(root_path);
+  try {
+    const fs::path source = fs::path(__FILE__).parent_path().parent_path() / "fixtures/ra-game-sets.json";
+    const std::string fixture = read_file(source);
+    test_credentials(root);
+    test_requests_and_catalog(fixture);
+    test_invalid_catalogs(fixture);
+    test_sync_outputs(root, fixture);
+    fs::remove_all(root);
+    std::cout << "ra-catalog tests: passed\n";
+    return 0;
+  } catch (const std::exception& error) {
+    fs::remove_all(root);
+    std::cerr << "ra-catalog test: " << error.what() << "\n";
+    return 1;
+  }
+}

@@ -195,6 +195,11 @@ ln -s ../external-safe.zip artifacts/archive-link.zip
 expect_fail ./scripts/check-no-secrets.sh --artifacts
 rm artifacts/archive-link.zip "$temporary/external-safe.zip"
 
+mkdir generated
+printf '%s\n' "token=$synthetic_token" > generated/catalog.json
+expect_fail ./scripts/check-no-secrets.sh --artifacts
+rm generated/catalog.json
+
 mkdir -p logs/private device-captures/private
 printf '%s\n' 'safe redacted log evidence' > logs/private/redacted.log
 printf '%s\n' 'safe screenshot metadata' > device-captures/private/screenshot.txt
