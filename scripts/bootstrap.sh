@@ -204,6 +204,12 @@ sync_nod() {
   checkout_must_be_clean "$repository" NOD
 }
 
+fetch_nod_cargo() {
+  local repository=$1
+  require_command cargo
+  cargo fetch --locked --manifest-path "$repository/nod-ffi/Cargo.toml"
+}
+
 verify_nod_offline() {
   local repository=$1
   [[ -d "$repository" ]] || fail 'NOD checkout is absent'
@@ -373,6 +379,7 @@ main() {
     sync_dusklight "$root/src/dusklight"
     sync_rcheevos "$root/third_party/rcheevos"
     sync_nod "$root/third_party/nod"
+    fetch_nod_cargo "$root/third_party/nod"
   fi
 
   [[ -f "$root/src/dusklight/platforms/android/README.md" ]] ||

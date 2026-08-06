@@ -1,9 +1,11 @@
 #include "nod_disc.hpp"
 
-#include <fstream>
+#include <cerrno>
+#include <fcntl.h>
 #include <iostream>
 #include <string>
 #include <sys/stat.h>
+#include <unistd.h>
 
 namespace {
 
@@ -34,44 +36,60 @@ ExitCode fail(ExitCode code, const char* category) {
 }
 
 bool read_private_path(const std::string& filename, std::string& path) {
+  const int descriptor = open(filename.c_str(), O_RDONLY | O_NOFOLLOW);
+  if (descriptor < 0) return false;
+
   struct stat metadata {};
-  if (stat(filename.c_str(), &metadata) != 0 || !S_ISREG(metadata.st_mode) ||
-      (metadata.st_mode & 0077) != 0 || metadata.st_size < 1 || metadata.st_size > 4097) {
+  if (fstat(descriptor, &metadata) != 0 || !S_ISREG(metadata.st_mode) ||
+      (metadata.st_mode & 07777) != 0600 || metadata.st_size < 1 || metadata.st_size > 4096) {
+    close(descriptor);
     return false;
   }
 
-  std::ifstream input(filename, std::ios::binary);
-  if (!input) return false;
-  path.assign(std::istreambuf_iterator<char>(input), {});
-  if (!input.eof() || path.size() > 4096) return false;
-  if (!path.empty() && path.back() == '\n') path.pop_back();
-  if (!path.empty() && path.back() == '\r') path.pop_back();
-  return !path.empty() && path.find('\0') == std::string::npos &&
-         path.find('\n') == std::string::npos;
+  path.resize(static_cast<size_t>(metadata.st_size));
+  size_t offset = 0;
+  while (offset < path.size()) {
+    const ssize_t count = read(descriptor, path.data() + offset, path.size() - offset);
+    if (count > 0) {
+      offset += static_cast<size_t>(count);
+    } else if (count < 0 && errno == EINTR) {
+      continue;
+    } else {
+      close(descriptor);
+      return false;
+    }
+  }
+  close(descriptor);
+  return path.find('\0') == std::string::npos &&
+         path.find('\n') == std::string::npos && path.find('\r') == std::string::npos;
 }
 
 }  // namespace
 
 int main(int argc, char** argv) {
   std::string input;
-  bool gamecube = false;
-  bool has_input = false;
+  bool console_seen = false;
+  bool input_seen = false;
 
   for (int index = 1; index < argc; ++index) {
     const std::string argument = argv[index];
-    if (argument == "--console" && index + 1 < argc && !gamecube) {
-      gamecube = std::string(argv[++index]) == "gamecube";
-    } else if (argument == "--input" && index + 1 < argc && !has_input) {
+    if (argument == "--console" && index + 1 < argc && !console_seen) {
+      console_seen = true;
+      if (std::string(argv[++index]) != "gamecube")
+        return static_cast<int>(fail(ExitCode::kArguments, "args"));
+    } else if (argument == "--input" && index + 1 < argc && !input_seen) {
       input = argv[++index];
-      has_input = true;
-    } else if (argument == "--input-path-file" && index + 1 < argc && !has_input) {
-      has_input = read_private_path(argv[++index], input);
+      input_seen = true;
+    } else if (argument == "--input-path-file" && index + 1 < argc && !input_seen) {
+      input_seen = true;
+      if (!read_private_path(argv[++index], input))
+        return static_cast<int>(fail(ExitCode::kArguments, "args"));
     } else {
       return static_cast<int>(fail(ExitCode::kArguments, "args"));
     }
   }
 
-  if (!gamecube || !has_input) return static_cast<int>(fail(ExitCode::kArguments, "args"));
+  if (!console_seen || !input_seen) return static_cast<int>(fail(ExitCode::kArguments, "args"));
 
   dusk::rhash::NodLogicalDisc disc;
   std::string disc_id;

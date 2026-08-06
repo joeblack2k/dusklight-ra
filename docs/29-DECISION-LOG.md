@@ -79,9 +79,9 @@ Beslissing: `LogicalDiscView` bevat uitsluitend context, logische grootte en exa
 
 Alternatieven: globale/deprecated rcheevos filereadercallbacks, padgebaseerde directe IO, of een afgeleide GameCube-hashimplementatie.
 
-Gevolgen: NOD blijft een CLI/containeradapterdetail; runtime kan later dezelfde grens via `DiscService` invullen. De hosttool bouwt NOD met zijn statische compressiefeatures om offline te linken zonder lokale `libzstd`.
+Gevolgen: NOD blijft een CLI/containeradapterdetail; runtime kan later dezelfde grens via `DiscService` invullen. De hosttool bouwt NOD met zijn statische compressiefeatures om offline te linken zonder lokale `libzstd`. `--input-path-file` opent alleen een exact mode-`0600` regulier bestand met `O_NOFOLLOW`, leest maximaal 4096 bytes zonder scheidingsteken en houdt optie-aanwezigheid los van inhoudsgeldigheid bij.
 
-Tests/migratie: synthetische gefragmenteerde/exacte reads en seek/read/EOF-fouten; CISO- en RVZ-eindcontrole via de CLI.
+Tests/migratie: synthetische gefragmenteerde/exacte reads en seek/read/EOF-fouten; CLI-exits en private-padvalidatie; selector-probes via tijdelijke private bestanden; CISO- en RVZ-eindcontrole via de CLI. De online `cargo fetch --locked` plus offline hostbuild wordt met een verse geisoleerde Cargo-cache getest.
 
 Supersedes: none.
 

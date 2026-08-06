@@ -5,6 +5,13 @@ umask 077
 
 root=${DUSK_ROOT:-$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)}
 cli=${RHASH_CLI:-"$root/tools/rhash-cli/build/rhash-cli"}
+probe_path=
+
+cleanup_probe() {
+  [[ -z "$probe_path" ]] || rm -f -- "$probe_path"
+  probe_path=
+}
+trap cleanup_probe EXIT
 
 fail() {
   printf '%s\n' 'disc-selector: selection' >&2
@@ -13,10 +20,20 @@ fail() {
 
 probe() {
   local candidate=$1 output status
+  cleanup_probe
+  mkdir -p -- "$root/.state/private"
+  chmod 700 "$root/.state/private"
+  probe_path=$(mktemp "$root/.state/private/disc-probe.XXXXXX") || return 1
+  chmod 600 "$probe_path"
+  if ! printf '%s' "$candidate" >"$probe_path"; then
+    cleanup_probe
+    return 1
+  fi
   set +e
-  output=$("$cli" --console gamecube --input "$candidate" 2>/dev/null)
+  output=$("$cli" --console gamecube --input-path-file "$probe_path" 2>/dev/null)
   status=$?
   set -e
+  cleanup_probe
   python3 - "$status" "$output" <<'PY'
 import json
 import sys
@@ -27,11 +44,17 @@ try:
     disc_id = value["disc_id"]
     ra_hash = value["ra_hash"]
     supported = value["supported"]
-    if (status not in (0, 2, 3) or value["schema"] != "dusk.rhash-cli.v1" or
+    if status == 3:
+        raise ValueError
+    if (status not in (0, 2) or value["schema"] != "dusk.rhash-cli.v1" or
             value["console"] != "GameCube" or not isinstance(disc_id, str) or
             not isinstance(ra_hash, str) or not isinstance(supported, bool)):
         raise ValueError
-    if len(disc_id) != 6 or not disc_id.isalnum() or len(ra_hash) != 32:
+    if disc_id != "GZ2E01" or len(ra_hash) != 32:
+        raise ValueError
+    if status == 0 and (not supported or ra_hash != "0d02d0c796d09d6df9109ffba0dca877"):
+        raise ValueError
+    if status == 2 and supported:
         raise ValueError
     print(f"{status}|{disc_id}|{ra_hash}|{str(supported).lower()}")
 except (KeyError, TypeError, ValueError, json.JSONDecodeError):
@@ -85,7 +108,7 @@ identity_temp=$(mktemp "$root/.state/disc-identity.json.XXXXXX") || {
   rm -f -- "$private_temp"
   fail
 }
-printf '%s\n' "$chosen" >"$private_temp"
+printf '%s' "$chosen" >"$private_temp"
 chmod 600 "$private_temp"
 printf '{"schema":"dusk.rhash-cli.v1","console":"GameCube","disc_id":"%s","ra_hash":"%s","supported":true}\n' \
   "$disc_id" "$ra_hash" >"$identity_temp"
