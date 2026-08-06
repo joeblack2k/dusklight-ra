@@ -17,6 +17,15 @@ env_android_fail() {
   return 1
 }
 
+env_android_cmake_is_valid() {
+  local candidate=$1 version major minor
+  [[ -x "$candidate" ]] || return 1
+  version=$("$candidate" --version 2>/dev/null | awk 'NR == 1 { print $3; exit }')
+  IFS=. read -r major minor _ <<<"$version"
+  [[ "$major" =~ ^[0-9]+$ && "$minor" =~ ^[0-9]+$ ]] &&
+    ((major > 3 || (major == 3 && minor >= 25)))
+}
+
 env_android_root=$(pwd -P) || return 1
 while [[ "$env_android_root" != / &&
          ! -f "$env_android_root/docs/90-GOAL-PROMPT.md" ]]; do
@@ -75,7 +84,10 @@ env_android_java_major=$(
 [[ "$env_android_java_major" =~ ^[0-9]+$ && "$env_android_java_major" -ge 17 ]] ||
   { env_android_fail 'JDK 17 or newer is required'; return 1; }
 
-env_android_cmake=$(command -v cmake || true)
+env_android_cmake=${DUSK_CMAKE:-}
+if ! env_android_cmake_is_valid "$env_android_cmake"; then
+  env_android_cmake=$(command -v cmake || true)
+fi
 [[ -n "$env_android_cmake" ]] ||
   { env_android_fail 'CMake 3.25 or newer is required'; return 1; }
 env_android_cmake_version=$(
