@@ -17,6 +17,7 @@
 - Root Git-ignore dekt discimages op iedere diepte, private state, signingmaterialen, buildoutput, private logs, private device captures en de buitenste vendor-clone roots.
 - Secret guard weigert staged en tracked gitlinks, verwerkt staged typewijzigingen en controleert archive entries plus gestreamde gedecomprimeerde inhoud zonder waarden of paden te rapporteren.
 - Unit-test gebruikt uitsluitend synthetische placeholders en representatieve verboden categorieen, waaronder archives en ongebruikelijke bestandsnamen.
+- `tests/unit/test-bootstrap.sh` bewijst met uitsluitend tijdelijke lokale Git-repositories dat afwijkende HEADs/refs, recursive submodule-gitlinks en gewijzigde lockfiles worden geweigerd en behouden.
 - `scripts/bootstrap.sh` maakt de vastgelegde werkmappen idempotent, beveiligt `docs/ra.md` vroegtijdig, valideert M0A-ignores en weigert dirty of afwijkend gepinde nested checkouts voor elke Git-mutatie.
 - Dusklight staat in de genegeerde checkout `src/dusklight/` op lokale branch `baseline/v1.4.1-ds-2.6`, exact commit `0e181e7f201cdad2430b4c9a974984ee95d3078f`; remotes zijn `vendor=igawa6` en `upstream=TwilitRealm`.
 - De verplichte recursive submodule is gematerialiseerd op `extern/aurora` commit `2b8de352d327b2c690bf701f7b7aba36d3a99b83`.
@@ -33,7 +34,7 @@
 
 ## Openstaande gates
 
-- Baseline-build, rcheevos-build, discidentiteit en APK zijn M1 en nog niet gestart.
+- De gepinde Dusklight- en rcheevos-sourcecheckouts zijn aanwezig; baseline-build, rcheevos-build, discidentiteit en APK zijn M1 en nog niet gestart.
 - Compressed CISO/RVZ-media vereisen later logische NOD-toegang; er is geen media-inhoud geinspecteerd.
 - ADB is alleen read-only geverifieerd: AYN Thor, Android 13, `arm64-v8a`; geen APK- of apparaatmutatie binnen M0B.
 
@@ -43,7 +44,7 @@
 - ISO ignored: regels dekken ISO, CISO en RVZ op iedere diepte.
 - Secret scan: M0A scanner en synthetische regressietest aanwezig.
 - Token storage: nog niet geimplementeerd; gepland voor Android Keystore.
-- Production test flags absent: nog geen bron of build aanwezig.
+- Production test flags absent: sourcecheckouts zijn aanwezig, maar er is nog geen build gestart.
 
 ## Artifactindex
 

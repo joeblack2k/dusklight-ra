@@ -1,18 +1,15 @@
 #!/usr/bin/env bash
-set -Eeuo pipefail
-IFS=$'\n\t'
-umask 077
 
-DUSKLIGHT_URL=https://github.com/igawa6/dusklight.git
-DUSKLIGHT_UPSTREAM_URL=https://github.com/TwilitRealm/dusklight.git
-DUSKLIGHT_TAG=v1.4.1-ds-2.6
-DUSKLIGHT_COMMIT=0e181e7f201cdad2430b4c9a974984ee95d3078f
-DUSKLIGHT_BRANCH=baseline/v1.4.1-ds-2.6
-RCHEEVOS_URL=https://github.com/RetroAchievements/rcheevos.git
-RCHEEVOS_TAG=v12.4.0
-RCHEEVOS_TAG_OBJECT=7572a3b86e7dac4b2f053f4a21b7793af093e97b
-RCHEEVOS_COMMIT=2ad0b8672f68a48148620164510b963039e49eb1
-ANDROID_NDK_VERSION=29.0.14206865
+readonly DUSKLIGHT_URL=https://github.com/igawa6/dusklight.git
+readonly DUSKLIGHT_UPSTREAM_URL=https://github.com/TwilitRealm/dusklight.git
+readonly DUSKLIGHT_TAG=v1.4.1-ds-2.6
+readonly DUSKLIGHT_COMMIT=0e181e7f201cdad2430b4c9a974984ee95d3078f
+readonly DUSKLIGHT_BRANCH=baseline/v1.4.1-ds-2.6
+readonly RCHEEVOS_URL=https://github.com/RetroAchievements/rcheevos.git
+readonly RCHEEVOS_TAG=v12.4.0
+readonly RCHEEVOS_TAG_OBJECT=7572a3b86e7dac4b2f053f4a21b7793af093e97b
+readonly RCHEEVOS_COMMIT=2ad0b8672f68a48148620164510b963039e49eb1
+readonly DUSK_REQUIRED_NDK_VERSION=29.0.14206865
 
 fail() {
   printf 'bootstrap: %s\n' "$1" >&2
@@ -54,8 +51,9 @@ set_remote() {
 }
 
 checkout_must_be_clean() {
-  local repository=$1 label=$2 state
-  state=$(git -C "$repository" status --porcelain --untracked-files=all) ||
+  local repository=$1 label=$2 ignore_submodules=${3:-none} state
+  state=$(git -C "$repository" status --porcelain --untracked-files=all \
+    --ignore-submodules="$ignore_submodules") ||
     fail "$label worktree state is unavailable"
   [[ -z "$state" ]] ||
     fail "$label has tracked or untracked changes; preserve them and resolve outside M0B"
@@ -104,7 +102,7 @@ remote_ref_must_equal() {
 
 preflight_existing_submodules() {
   local repository=$1 state line expected path nested head
-  state=$(git -C "$repository" submodule status --recursive) ||
+  state=$(git -C "$repository" submodule status --cached --recursive) ||
     fail 'Dusklight submodule state is unavailable'
   [[ -n "$state" ]] || return 0
   while IFS= read -r line; do
@@ -113,7 +111,7 @@ preflight_existing_submodules() {
     path=${path%% *}
     nested="$repository/$path"
     if git -C "$nested" rev-parse --git-dir >/dev/null 2>&1; then
-      checkout_must_be_clean "$nested" "Dusklight submodule $path"
+      checkout_must_be_clean "$nested" "Dusklight submodule $path" all
       head=$(git -C "$nested" rev-parse --verify HEAD 2>/dev/null) ||
         fail "Dusklight submodule $path has no HEAD"
       [[ "$head" == "$expected" ]] ||
@@ -178,14 +176,7 @@ record_submodules() {
 
 write_lock() {
   local root=$1 dusk=$2 rcheevos=$3 lock_temp
-  if git -C "$root" ls-files --error-unmatch -- versions.lock >/dev/null 2>&1; then
-    git -C "$root" diff --quiet -- versions.lock ||
-      fail 'versions.lock has tracked changes; refusing to replace it'
-    git -C "$root" diff --cached --quiet -- versions.lock ||
-      fail 'versions.lock has staged changes; refusing to replace it'
-  elif [[ -e "$root/versions.lock" || -L "$root/versions.lock" ]]; then
-    fail 'versions.lock is an untracked conflict; refusing to replace it'
-  fi
+  preflight_lock "$root"
   lock_temp=$(mktemp "$root/.state/private/versions.lock.XXXXXX")
   {
     printf '%s\n' '# M0B reproducible source and toolchain lock'
@@ -211,7 +202,7 @@ write_lock() {
     printf 'PYTHON_VERSION=%s\n' "$(python3 --version | awk '{ print $2 }')"
     printf 'JDK_VERSION=%s\n' "$("$JAVA_HOME/bin/java" -version 2>&1 |
       sed -nE '1{s/.*version "([^"]+)".*/\1/p;}')"
-    printf 'ANDROID_NDK_VERSION=%s\n' "$ANDROID_NDK_VERSION"
+    printf 'ANDROID_NDK_VERSION=%s\n' "$DUSK_REQUIRED_NDK_VERSION"
     printf 'ANDROID_NINJA_VERSION=%s\n' "$("$ANDROID_NINJA" --version)"
     printf 'ADB_VERSION=%s\n' "$("$ANDROID_ADB" version |
       awk '/^Android Debug Bridge version/ { print $NF; exit }')"
@@ -220,6 +211,18 @@ write_lock() {
   } >"$lock_temp"
   chmod 644 "$lock_temp"
   mv -f -- "$lock_temp" "$root/versions.lock"
+}
+
+preflight_lock() {
+  local root=$1
+  if git -C "$root" ls-files --error-unmatch -- versions.lock >/dev/null 2>&1; then
+    git -C "$root" diff --quiet -- versions.lock ||
+      fail 'versions.lock has tracked changes; refusing to replace it'
+    git -C "$root" diff --cached --quiet -- versions.lock ||
+      fail 'versions.lock has staged changes; refusing to replace it'
+  elif [[ -e "$root/versions.lock" || -L "$root/versions.lock" ]]; then
+    fail 'versions.lock is an untracked conflict; refusing to replace it'
+  fi
 }
 
 report_adb_target() {
@@ -240,93 +243,106 @@ report_adb_target() {
   printf '%s\n' 'ADB: AYN Thor, Android 13, arm64-v8a'
 }
 
-root=$(root_from_goal) || fail 'cannot locate docs/90-GOAL-PROMPT.md'
-cd -- "$root"
-if [[ -e docs/ra.md || -L docs/ra.md ]]; then
-  [[ -f docs/ra.md && ! -L docs/ra.md ]] ||
-    fail 'docs/ra.md: present but not a regular file'
-  chmod 600 docs/ra.md || fail 'docs/ra.md: present but mode could not be secured'
-  printf '%s\n' 'docs/ra.md: present'
-else
-  printf '%s\n' 'docs/ra.md: absent'
+main() {
+  set -Eeuo pipefail
+  IFS=$'\n\t'
+  umask 077
+
+  local root ignored_path directory sdk_root candidate java_home sdkmanager_status
+  root=$(root_from_goal) || fail 'cannot locate docs/90-GOAL-PROMPT.md'
+  cd -- "$root"
+  if [[ -e docs/ra.md || -L docs/ra.md ]]; then
+    [[ -f docs/ra.md && ! -L docs/ra.md ]] ||
+      fail 'docs/ra.md: present but not a regular file'
+    chmod 600 docs/ra.md || fail 'docs/ra.md: present but mode could not be secured'
+    printf '%s\n' 'docs/ra.md: present'
+  else
+    printf '%s\n' 'docs/ra.md: absent'
+  fi
+  require_command git
+  require_command clang
+  require_command cmake
+  require_command python3
+
+  # Validate M0A protections before creating or fetching any checkout.
+  for ignored_path in \
+    docs/ra.md \
+    src/dusklight/.git \
+    third_party/rcheevos/.git \
+    .state/private/m0b-probe \
+    example.iso \
+    logs/private/m0b-probe \
+    device-captures/private/m0b-probe; do
+    must_ignore "$ignored_path"
+  done
+
+  for directory in \
+    src/dusklight \
+    src/ra-integration \
+    third_party/rcheevos \
+    tools/rhash-cli \
+    tools/ra-catalog \
+    scripts \
+    tests/unit \
+    tests/fixtures \
+    tests/device \
+    artifacts/apk \
+    artifacts/mods \
+    artifacts/reports \
+    logs/private \
+    device-captures/private \
+    .state/private; do
+    mkdir -p -- "$directory"
+  done
+  chmod 700 logs/private device-captures/private .state/private
+
+  sync_dusklight "$root/src/dusklight"
+  sync_rcheevos "$root/third_party/rcheevos"
+
+  [[ -f "$root/src/dusklight/platforms/android/README.md" ]] ||
+    fail 'Dusklight Android documentation is missing'
+  if ! grep -Fq "ANDROID_NDK_VERSION=\"$DUSK_REQUIRED_NDK_VERSION\"" \
+    "$root/src/dusklight/platforms/android/README.md"; then
+    fail "Dusklight Android docs do not require NDK $DUSK_REQUIRED_NDK_VERSION"
+  fi
+
+  sdk_root=
+  for candidate in \
+    "${ANDROID_SDK_ROOT:-}" \
+    "${ANDROID_HOME:-}" \
+    "$HOME/Library/Android/sdk" \
+    "$HOME/Android/Sdk" \
+    "/opt/homebrew/share/android-commandlinetools"; do
+    [[ -n "$candidate" && -x "$candidate/cmdline-tools/latest/bin/sdkmanager" ]] || continue
+    sdk_root=$candidate
+    break
+  done
+  [[ -n "$sdk_root" ]] || fail 'Android SDK with sdkmanager is required'
+  if [[ ! -f "$sdk_root/ndk/$DUSK_REQUIRED_NDK_VERSION/source.properties" ]]; then
+    java_home=${JAVA_HOME:-/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home}
+    [[ -x "$java_home/bin/java" ]] || fail 'JDK 17 or newer is required for sdkmanager'
+    export JAVA_HOME=$java_home
+    set +o pipefail
+    /usr/bin/yes |
+      "$sdk_root/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$sdk_root" \
+        --install "ndk;$DUSK_REQUIRED_NDK_VERSION"
+    sdkmanager_status=${PIPESTATUS[1]}
+    set -o pipefail
+    [[ "$sdkmanager_status" -eq 0 ]] ||
+      fail "sdkmanager could not install NDK $DUSK_REQUIRED_NDK_VERSION"
+  fi
+
+  # shellcheck source=env-android.sh
+  source "$root/scripts/env-android.sh"
+  [[ "$ANDROID_NDK_VERSION" == "$DUSK_REQUIRED_NDK_VERSION" ]] ||
+    fail 'env-android selected an unexpected NDK version'
+  write_lock "$root" "$root/src/dusklight" "$root/third_party/rcheevos"
+  "$root/scripts/check-no-secrets.sh" --tree --artifacts ||
+    fail 'secret scan failed'
+  report_adb_target
+  printf '%s\n' 'bootstrap: complete'
+}
+
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+  main "$@"
 fi
-require_command git
-require_command clang
-require_command cmake
-require_command python3
-
-# Validate M0A protections before creating or fetching any checkout.
-for ignored_path in \
-  docs/ra.md \
-  src/dusklight/.git \
-  third_party/rcheevos/.git \
-  .state/private/m0b-probe \
-  example.iso \
-  logs/private/m0b-probe \
-  device-captures/private/m0b-probe; do
-  must_ignore "$ignored_path"
-done
-
-for directory in \
-  src/dusklight \
-  src/ra-integration \
-  third_party/rcheevos \
-  tools/rhash-cli \
-  tools/ra-catalog \
-  scripts \
-  tests/unit \
-  tests/fixtures \
-  tests/device \
-  artifacts/apk \
-  artifacts/mods \
-  artifacts/reports \
-  logs/private \
-  device-captures/private \
-  .state/private; do
-  mkdir -p -- "$directory"
-done
-chmod 700 logs/private device-captures/private .state/private
-
-sync_dusklight "$root/src/dusklight"
-sync_rcheevos "$root/third_party/rcheevos"
-
-[[ -f "$root/src/dusklight/platforms/android/README.md" ]] ||
-  fail 'Dusklight Android documentation is missing'
-if ! grep -Fq "ANDROID_NDK_VERSION=\"$ANDROID_NDK_VERSION\"" \
-  "$root/src/dusklight/platforms/android/README.md"; then
-  fail "Dusklight Android docs do not require NDK $ANDROID_NDK_VERSION"
-fi
-
-sdk_root=
-for candidate in \
-  "${ANDROID_SDK_ROOT:-}" \
-  "${ANDROID_HOME:-}" \
-  "$HOME/Library/Android/sdk" \
-  "$HOME/Android/Sdk" \
-  "/opt/homebrew/share/android-commandlinetools"; do
-  [[ -n "$candidate" && -x "$candidate/cmdline-tools/latest/bin/sdkmanager" ]] || continue
-  sdk_root=$candidate
-  break
-done
-[[ -n "$sdk_root" ]] || fail 'Android SDK with sdkmanager is required'
-if [[ ! -f "$sdk_root/ndk/$ANDROID_NDK_VERSION/source.properties" ]]; then
-  java_home=${JAVA_HOME:-/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home}
-  [[ -x "$java_home/bin/java" ]] || fail 'JDK 17 or newer is required for sdkmanager'
-  export JAVA_HOME=$java_home
-  set +o pipefail
-  /usr/bin/yes |
-    "$sdk_root/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$sdk_root" \
-      --install "ndk;$ANDROID_NDK_VERSION"
-  sdkmanager_status=${PIPESTATUS[1]}
-  set -o pipefail
-  [[ "$sdkmanager_status" -eq 0 ]] ||
-    fail "sdkmanager could not install NDK $ANDROID_NDK_VERSION"
-fi
-
-# shellcheck source=env-android.sh
-source "$root/scripts/env-android.sh"
-write_lock "$root" "$root/src/dusklight" "$root/third_party/rcheevos"
-"$root/scripts/check-no-secrets.sh" --tree --artifacts ||
-  fail 'secret scan failed'
-report_adb_target
-printf '%s\n' 'bootstrap: complete'
