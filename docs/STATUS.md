@@ -3,12 +3,12 @@
 ## Samenvatting
 
 - Datum/tijd: 2026-08-06, Europe/Amsterdam
-- Huidige fase: Phase 2 / M2B1 - offline RA-catalogustooling gereed
+- Huidige fase: Phase 2 / M2B - live RA-catalogussync geblokkeerd
 - Baseline: igawa6 `v1.4.1-ds-2.6`, commit `0e181e7f201cdad2430b4c9a974984ee95d3078f`
 - Projecthistorie: M0B-bootstrapserie; actuele SHA via `git rev-parse HEAD`
 - Buildstatus: M1A baseline en M1B default/dev Android-debugbuilds geslaagd; M1B bouwde ook de Android ARM64 full-tree en `template_mod_package`; M1C sloot template-mod en daadwerkelijke gameplay op het device af
 - Device status: M1C gebruikte uitsluitend de bestaande development package `dev.dusklight.ra.dev`; de afwezige vendorpackage is niet geinstalleerd of aangeraakt
-- RA catalogussyncstatus: niet gestart; M2B1 bevat alleen offline code en synthetische tests
+- RA catalogussyncstatus: M2B1 offline tooling is geaccepteerd; live catalogus- en aantalgate blijft open na twee niet-herhaalde eenmalige wrapperaanroepen
 - Mappingcoverage: niet gestart
 - Release readiness: niet beoordeeld
 
@@ -48,6 +48,7 @@
 - M2B1 gebruikt de publieke rcheevos requestbuilders/parsers met function/data sections en macOS dead-strip. De productie-audit met `nm` en `strings` bevestigde dat start-session, fetch-unlocks, ping, award en leaderboard-submit niet in de binary aanwezig zijn; er was geen marker-begrensde bron-slice nodig.
 - M2B1 leest later uitsluitend het vaste `docs/ra.md` via een testbare credentialgrens met `O_NOFOLLOW`, regulier bestand/current UID/exact `0600`, 16 KiB-limiet en strikte UTF-8-labelparser. Deze milestone heeft `docs/ra.md` niet gelezen, geen netwerk gebruikt en geen gegenereerde catalogus in de projectboom gemaakt.
 - M2B1 rendert catalogus, Markdown, stubs en vaste-label-diff onder een gecontroleerde tijdelijke map in `generated/`, draait daar de bestaande artifact-secret-scan en installeert daarna per bestand atomair met vierbestanden-rollback. De offline tests gebruiken uitsluitend synthetische placeholders en tijdelijke Git-fixtures; er zijn geen dynamische catalogusaantallen vastgelegd.
+- De eerste live wrapperaanroep faalde voor transport omdat het private bestand uit twee kale niet-lege regels bestond. Dit genegeerde bestand is atomair genormaliseerd naar de gedocumenteerde gebruikers- en wachtwoordlabels met mode `0600`; daarna faalde de ene netwerkcapabele wrapperaanroep onder generieke diagnostiek en is niet herhaald. Er zijn geen catalogus- of stagingoutputs gemaakt. Er is geen session-, ping-, award- of leaderboard-submitpad aanwezig of uitgevoerd.
 
 ## Bevestigde pins en omgeving
 
@@ -62,7 +63,7 @@
 
 ## Openstaande gates
 
-- M2B1 heeft uitsluitend offline catalogustooling afgerond. Een live catalogussync, runtime `DiscService`, RA-core, Android-integratie en elke session-, ping-, award- of leaderboardactie blijven buiten scope.
+- M2B1 offline catalogustooling is geaccepteerd. De M2B live catalogussync en dynamische aantallen blijven open na de niet-herhaalde initiële pre-transportfout en de niet-herhaalde netwerkcapabele generieke fout; runtime `DiscService`, RA-core, Android-integratie en elke session-, ping-, award- of leaderboardactie blijven buiten scope.
 - De vendor package `dev.twilitrealm.dusk` was voor en na M1C afwezig volgens package metadata. Daarom blijft coexistence van beide package identities/provider authorities een externe open gate; M1C heeft de vendor package niet geinstalleerd of aangeraakt.
 - De companion visual gate blijft open: display-4-telemetrie is aanwezig, maar elke fysieke display-4-capture was zwart en de debug-DUMP broadcast leverde geen screenshotbestand op. Visuele companion-output is niet aangetoond.
 
