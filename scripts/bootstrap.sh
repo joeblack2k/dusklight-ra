@@ -44,22 +44,53 @@ must_ignore() {
 }
 
 set_remote() {
-  local repository=$1 name=$2 url=$3 actual
+  local repository=$1 name=$2 url=$3 label=$4 actual
   actual=$(git -C "$repository" remote get-url "$name" 2>/dev/null || true)
   if [[ -z "$actual" ]]; then
     git -C "$repository" remote add "$name" "$url"
   elif [[ "$actual" != "$url" ]]; then
-    fail "$repository remote $name does not match its pinned URL"
+    fail "$label remote $name does not match its pinned URL"
   fi
 }
 
-init_checkout() {
-  local repository=$1
+checkout_must_be_clean() {
+  local repository=$1 label=$2 state
+  state=$(git -C "$repository" status --porcelain --untracked-files=all) ||
+    fail "$label worktree state is unavailable"
+  [[ -z "$state" ]] ||
+    fail "$label has tracked or untracked changes; preserve them and resolve outside M0B"
+}
+
+preflight_checkout() {
+  local repository=$1 expected=$2 label=$3 branch=${4:-} head branch_head
+  checkout_must_be_clean "$repository" "$label"
+  if head=$(git -C "$repository" rev-parse --verify HEAD 2>/dev/null); then
+    [[ "$head" == "$expected" ]] ||
+      fail "$label HEAD differs from its pin; refusing to switch it"
+  fi
+  if [[ -n "$branch" ]] &&
+     branch_head=$(git -C "$repository" rev-parse --verify "refs/heads/$branch" 2>/dev/null); then
+    [[ "$branch_head" == "$expected" ]] ||
+      fail "$label branch $branch differs from its pin; refusing to move it"
+  fi
+}
+
+prepare_checkout() {
+  local repository=$1 expected=$2 label=$3 branch=${4:-}
   [[ -d "$repository" ]] || mkdir -p -- "$repository"
-  if [[ ! -d "$repository/.git" ]]; then
+  if ! git -C "$repository" rev-parse --git-dir >/dev/null 2>&1; then
     [[ -z "$(find "$repository" -mindepth 1 -maxdepth 1 -print -quit)" ]] ||
-      fail "$repository is not an empty Git checkout"
+      fail "$label path is neither empty nor a Git checkout"
     git init -q "$repository"
+  fi
+  preflight_checkout "$repository" "$expected" "$label" "$branch"
+}
+
+local_ref_must_be_absent_or_equal() {
+  local repository=$1 reference=$2 expected=$3 label=$4 actual
+  if actual=$(git -C "$repository" rev-parse --verify "$reference" 2>/dev/null); then
+    [[ "$actual" == "$expected" ]] ||
+      fail "$label local $reference differs from its pin; refusing to replace it"
   fi
 }
 
@@ -71,41 +102,64 @@ remote_ref_must_equal() {
     fail "remote $reference does not equal its pinned object"
 }
 
-checkout_must_be_clean() {
-  [[ -z "$(git -C "$1" status --porcelain)" ]] ||
-    fail "$1 has local changes; preserve them and resolve outside M0B"
+preflight_existing_submodules() {
+  local repository=$1 state line expected path nested head
+  state=$(git -C "$repository" submodule status --recursive) ||
+    fail 'Dusklight submodule state is unavailable'
+  [[ -n "$state" ]] || return 0
+  while IFS= read -r line; do
+    expected=${line:1:40}
+    path=${line:42}
+    path=${path%% *}
+    nested="$repository/$path"
+    if git -C "$nested" rev-parse --git-dir >/dev/null 2>&1; then
+      checkout_must_be_clean "$nested" "Dusklight submodule $path"
+      head=$(git -C "$nested" rev-parse --verify HEAD 2>/dev/null) ||
+        fail "Dusklight submodule $path has no HEAD"
+      [[ "$head" == "$expected" ]] ||
+        fail "Dusklight submodule $path HEAD differs from its pin"
+    elif [[ -d "$nested" &&
+            -n "$(find "$nested" -mindepth 1 -maxdepth 1 -print -quit)" ]]; then
+      fail "Dusklight submodule $path is not an empty checkout"
+    fi
+  done <<<"$state"
 }
 
 sync_dusklight() {
   local repository=$1
-  init_checkout "$repository"
-  set_remote "$repository" vendor "$DUSKLIGHT_URL"
-  set_remote "$repository" upstream "$DUSKLIGHT_UPSTREAM_URL"
+  prepare_checkout "$repository" "$DUSKLIGHT_COMMIT" Dusklight "$DUSKLIGHT_BRANCH"
+  local_ref_must_be_absent_or_equal \
+    "$repository" "refs/tags/$DUSKLIGHT_TAG" "$DUSKLIGHT_COMMIT" Dusklight
+  set_remote "$repository" vendor "$DUSKLIGHT_URL" Dusklight
+  set_remote "$repository" upstream "$DUSKLIGHT_UPSTREAM_URL" Dusklight
   remote_ref_must_equal "$DUSKLIGHT_URL" "refs/tags/$DUSKLIGHT_TAG" "$DUSKLIGHT_COMMIT"
-  git -C "$repository" fetch -q --force vendor \
+  git -C "$repository" fetch -q vendor \
     "refs/tags/$DUSKLIGHT_TAG:refs/tags/$DUSKLIGHT_TAG"
   git -C "$repository" checkout -q -B "$DUSKLIGHT_BRANCH" "$DUSKLIGHT_COMMIT"
+  preflight_existing_submodules "$repository"
   git -C "$repository" submodule sync --recursive
   git -C "$repository" submodule update --init --recursive
   [[ "$(git -C "$repository" rev-parse HEAD)" == "$DUSKLIGHT_COMMIT" ]] ||
     fail 'Dusklight checkout commit differs from its pin'
-  checkout_must_be_clean "$repository"
+  checkout_must_be_clean "$repository" Dusklight
 }
 
 sync_rcheevos() {
   local repository=$1
-  init_checkout "$repository"
-  set_remote "$repository" origin "$RCHEEVOS_URL"
+  prepare_checkout "$repository" "$RCHEEVOS_COMMIT" rcheevos
+  local_ref_must_be_absent_or_equal \
+    "$repository" "refs/tags/$RCHEEVOS_TAG" "$RCHEEVOS_TAG_OBJECT" rcheevos
+  set_remote "$repository" origin "$RCHEEVOS_URL" rcheevos
   remote_ref_must_equal "$RCHEEVOS_URL" "refs/tags/$RCHEEVOS_TAG" "$RCHEEVOS_TAG_OBJECT"
   remote_ref_must_equal "$RCHEEVOS_URL" "refs/tags/$RCHEEVOS_TAG^{}" "$RCHEEVOS_COMMIT"
-  git -C "$repository" fetch -q --force origin \
+  git -C "$repository" fetch -q origin \
     "refs/tags/$RCHEEVOS_TAG:refs/tags/$RCHEEVOS_TAG"
   git -C "$repository" checkout -q --detach "$RCHEEVOS_COMMIT"
   [[ "$(git -C "$repository" rev-parse HEAD)" == "$RCHEEVOS_COMMIT" ]] ||
     fail 'rcheevos checkout commit differs from its pin'
   [[ "$(git -C "$repository" rev-parse "refs/tags/$RCHEEVOS_TAG")" == "$RCHEEVOS_TAG_OBJECT" ]] ||
     fail 'rcheevos tag object differs from its pin'
-  checkout_must_be_clean "$repository"
+  checkout_must_be_clean "$repository" rcheevos
 }
 
 record_submodules() {
@@ -124,6 +178,14 @@ record_submodules() {
 
 write_lock() {
   local root=$1 dusk=$2 rcheevos=$3 lock_temp
+  if git -C "$root" ls-files --error-unmatch -- versions.lock >/dev/null 2>&1; then
+    git -C "$root" diff --quiet -- versions.lock ||
+      fail 'versions.lock has tracked changes; refusing to replace it'
+    git -C "$root" diff --cached --quiet -- versions.lock ||
+      fail 'versions.lock has staged changes; refusing to replace it'
+  elif [[ -e "$root/versions.lock" || -L "$root/versions.lock" ]]; then
+    fail 'versions.lock is an untracked conflict; refusing to replace it'
+  fi
   lock_temp=$(mktemp "$root/.state/private/versions.lock.XXXXXX")
   {
     printf '%s\n' '# M0B reproducible source and toolchain lock'
@@ -180,6 +242,14 @@ report_adb_target() {
 
 root=$(root_from_goal) || fail 'cannot locate docs/90-GOAL-PROMPT.md'
 cd -- "$root"
+if [[ -e docs/ra.md || -L docs/ra.md ]]; then
+  [[ -f docs/ra.md && ! -L docs/ra.md ]] ||
+    fail 'docs/ra.md: present but not a regular file'
+  chmod 600 docs/ra.md || fail 'docs/ra.md: present but mode could not be secured'
+  printf '%s\n' 'docs/ra.md: present'
+else
+  printf '%s\n' 'docs/ra.md: absent'
+fi
 require_command git
 require_command clang
 require_command cmake
@@ -196,11 +266,6 @@ for ignored_path in \
   device-captures/private/m0b-probe; do
   must_ignore "$ignored_path"
 done
-if [[ -e docs/ra.md ]]; then
-  printf '%s\n' 'docs/ra.md: present (not read)'
-else
-  printf '%s\n' 'docs/ra.md: absent'
-fi
 
 for directory in \
   src/dusklight \
@@ -261,5 +326,7 @@ fi
 # shellcheck source=env-android.sh
 source "$root/scripts/env-android.sh"
 write_lock "$root" "$root/src/dusklight" "$root/third_party/rcheevos"
+"$root/scripts/check-no-secrets.sh" --tree --artifacts ||
+  fail 'secret scan failed'
 report_adb_target
 printf '%s\n' 'bootstrap: complete'
