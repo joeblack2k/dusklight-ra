@@ -31,7 +31,7 @@
 - M1B development APK gebruikt `dev.dusklight.ra.dev`, versie `1.4.1-ds-2.6-ra.0.1.0` / `1040126010`, provider `dev.dusklight.ra.dev.documents`, vaste launcherclass `dev.twilitrealm.dusk.DuskLauncherActivity`, alleen `arm64-v8a` en Android Debug/v2-signing.
 - `DuskDocumentsProvider` bouwt beide DocumentsContract-authorities vanuit de runtime package identity; de debug dump receiver gebruikt eveneens de runtime package identity. De ADB-runbook broadcast is package-beperkt.
 - M1B bouwde de bestaande officiële `template_mod_package` tegen de Android ARM64 full-tree. Het archive is ZIP-getest, bevat AArch64 code en de drie lifecycle exports. De huidige upstream ModSDK-packageopdracht bevat de identieke `android-aarch64.so` tweemaal; dit is gelogd maar niet buiten scope aangepast.
-- M1B streamde uitsluitend `template_mod.dusk` naar private development-app storage via ADB stdin/run-as, startte alleen de development `DuskActivity` met Vulkan en zonder DVD/media, en behield PID-gefilterde geredigeerde log-, state- en screenshotcapturen in ignored private directories.
+- M1B streamde uitsluitend `template_mod.dusk` naar private development-app storage via ADB stdin/run-as, startte alleen de development `DuskActivity` met Vulkan en zonder DVD/media, en behield PID-gefilterde geredigeerde log-, launch-, state- en screenshotcapturen als ignored private evidence met mode `0600`.
 - M1B observeerde een koude development launch met actieve foreground process/provider en geen crash/ANR-marker. Daarna is uitsluitend de development package geforce-stopt; deze blijft geinstalleerd.
 
 ## Bevestigde pins en omgeving
@@ -55,7 +55,7 @@
 
 - `ra.md` ignored: `docs/ra.md` is aanwezig, genegeerd, mode `0600`; de inhoud is niet gelezen.
 - ISO ignored: regels dekken ISO, CISO en RVZ op iedere diepte.
-- Secret scan: M0A scanner en synthetische regressietest aanwezig; M1B `--tree` is geslaagd. M1B `--artifacts` blokkeert op de vereiste private log/state/screenshotcapturen omdat de scanner deze toegestane private evidencepaden zelf als credential/signing filename classificeert; scannerbron ligt buiten M1B ownership.
+- Secret scan: M0A scanner en synthetische regressietest aanwezig; M1B `--staged --tree --artifacts` is geslaagd. Artifact mode scant ordinary local evidence onder de twee private evidence roots inhoudelijk, maar blijft media, signingmateriaal, credential/nested-private namen, symlinks, onleesbare bestanden, ongeldige archives, archive-memberovertredingen en secretcontent weigeren. Staged/tracked private paden blijven geblokkeerd.
 - Token storage: nog niet geimplementeerd; gepland voor Android Keystore.
 - Production test flags absent: M1A gebruikte de ongewijzigde baselinepreset met `DUSK_ENABLE_SENTRY_NATIVE=OFF`; er zijn geen production-, Sentry- of credentialflags gezet.
 
@@ -66,7 +66,7 @@
 - Mods: `template_mod.dusk`, SHA-256 `8ee41859ade23e875f356084107c52a24f1f289e0a39fb788d756699519cd5bd`, genegeerd onder `artifacts/mods/`.
 - Reports: `m1a-baseline-build.md` en `m1b-dev-package-device.md`, genegeerd onder `artifacts/reports/`.
 - Checksums: native `libmain.so` `1cafe4d0ca17c9d655648f8a94c55c3e8f1551951266ac6ed1bae240b3b0bf79`; staged/APK-library `ce576c23cbc4730229f906857b7a50942318ee1421e94f5090e43a5c3586c9e8`.
-- Device captures: geen.
+- Device captures: M1B private, mode `0600`; redacted PID-log, launchresultaat, activity/process state en screenshot/dimensies.
 
 ## Materiele keuze
 

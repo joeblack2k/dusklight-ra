@@ -195,6 +195,58 @@ ln -s ../external-safe.zip artifacts/archive-link.zip
 expect_fail ./scripts/check-no-secrets.sh --artifacts
 rm artifacts/archive-link.zip "$temporary/external-safe.zip"
 
+mkdir -p logs/private device-captures/private
+printf '%s\n' 'safe redacted log evidence' > logs/private/redacted.log
+printf '%s\n' 'safe screenshot metadata' > device-captures/private/screenshot.txt
+expect_pass ./scripts/check-no-secrets.sh --artifacts
+
+write_archive logs/private/redacted.zip 'safe.txt' 'safe archive evidence'
+expect_pass ./scripts/check-no-secrets.sh --artifacts
+rm logs/private/redacted.zip
+
+write_archive logs/private/private-entry.zip 'docs/ra.md' 'safe archive evidence'
+expect_fail ./scripts/check-no-secrets.sh --artifacts
+rm logs/private/private-entry.zip
+
+printf '%s\n' "token=$synthetic_token" > logs/private/secret.log
+expect_fail ./scripts/check-no-secrets.sh --artifacts
+rm logs/private/secret.log
+
+: > logs/private/release.keystore
+expect_fail ./scripts/check-no-secrets.sh --artifacts
+rm logs/private/release.keystore
+
+: > device-captures/private/disc.rvz
+expect_fail ./scripts/check-no-secrets.sh --artifacts
+rm device-captures/private/disc.rvz
+
+mkdir -p logs/private/.secrets logs/private/.state/private
+printf '%s\n' 'safe nested secret path' > logs/private/.secrets/evidence.txt
+expect_fail ./scripts/check-no-secrets.sh --artifacts
+rm -rf logs/private/.secrets
+
+printf '%s\n' 'safe nested private state path' > logs/private/.state/private/evidence.txt
+expect_fail ./scripts/check-no-secrets.sh --artifacts
+rm -rf logs/private/.state
+
+mkdir -p logs/private/.git
+printf '%s\n' 'safe nested git path' > logs/private/.git/evidence.txt
+expect_fail ./scripts/check-no-secrets.sh --artifacts
+rm -rf logs/private/.git
+
+printf '%s\n' 'safe symlink target' > evidence-target.txt
+ln -s ../../evidence-target.txt logs/private/evidence-link.txt
+expect_fail ./scripts/check-no-secrets.sh --artifacts
+rm logs/private/evidence-link.txt evidence-target.txt
+
+printf '%s\n' 'safe tracked private evidence' > logs/private/tracked.log
+git add -f logs/private/tracked.log
+expect_fail ./scripts/check-no-secrets.sh --staged
+git commit -qm 'tracked private evidence fixture'
+expect_fail ./scripts/check-no-secrets.sh --tree
+git rm -q --cached -- logs/private/tracked.log
+rm logs/private/tracked.log
+
 for extension in zip apk dusk; do
   archive="artifacts/compressed-secret.$extension"
   write_archive "$archive" 'payload.txt' "pass: $synthetic_token"

@@ -57,6 +57,11 @@ is_media() {
   [[ "$path" =~ \.(iso|gcm|rvz|wia|wbfs|ciso)$ || "$path" == *.nkit.iso ]]
 }
 
+is_local_evidence_path() {
+  local path=$1
+  [[ "$path" == logs/private/* || "$path" == device-captures/private/* ]]
+}
+
 is_private_name() {
   local path=$1
   [[ "$path" == docs/ra.md || "$path" == docs/ra.local.md ||
@@ -65,8 +70,6 @@ is_private_name() {
      "$path" == */docs/*.token* || "$path" == */docs/*.secret* ||
      "$path" == */.secrets/* || "$path" == .secrets/* ||
      "$path" == */.state/private/* || "$path" == .state/private/* ||
-     "$path" == */logs/private/* || "$path" == logs/private/* ||
-     "$path" == */device-captures/private/* || "$path" == device-captures/private/* ||
      "$path" == .git || "$path" == .git/* ||
      "$path" == */.git || "$path" == */.git/* ||
      "$path" =~ \.(jks|keystore|p12|pem|key)$ ||
@@ -117,17 +120,18 @@ scan_content() {
 }
 
 scan_path() {
-  local path=$1
+  local path=$1 allow_local_evidence=${2:-false}
   if is_media "$path"; then
     block 'disc image filename'
-  elif is_private_name "$path"; then
+  elif is_private_name "$path" ||
+       { ! "$allow_local_evidence" && is_local_evidence_path "$path"; }; then
     block 'private credential or signing filename'
   fi
 }
 
 scan_file() {
-  local path=$1
-  scan_path "$path"
+  local path=$1 allow_local_evidence=${2:-false}
+  scan_path "$path" "$allow_local_evidence"
   is_media "$path" && return
   if [[ -L "$path" ]]; then
     block 'symlink file'
@@ -288,13 +292,13 @@ scan_archive_entry() {
 }
 
 scan_archive() {
-  local path=$1
+  local path=$1 allow_local_evidence=${2:-false}
   local listing
   local index
   local entry
   local kind
 
-  scan_path "$path"
+  scan_path "$path" "$allow_local_evidence"
   is_media "$path" && return
   make_scratch || return
   listing=$(mktemp "$scratch/archive-list.XXXXXX" 2>/dev/null) ||
@@ -327,6 +331,7 @@ scan_artifact_directory() {
   local directory=$1
   local listing
   local path
+  local allow_local_evidence
 
   [[ -e "$directory" || -L "$directory" ]] || return 0
   if [[ ! -d "$directory" || -L "$directory" ]]; then
@@ -340,10 +345,12 @@ scan_artifact_directory() {
     block 'artifact traversal failure'
   else
     while IFS= read -r -d '' path; do
-      [[ -L "$path" ]] && { scan_file "$path"; continue; }
+      allow_local_evidence=false
+      is_local_evidence_path "$path" && allow_local_evidence=true
+      [[ -L "$path" ]] && { scan_file "$path" "$allow_local_evidence"; continue; }
       case "$path" in
-        *.apk|*.zip|*.dusk) scan_archive "$path" ;;
-        *) scan_file "$path" ;;
+        *.apk|*.zip|*.dusk) scan_archive "$path" "$allow_local_evidence" ;;
+        *) scan_file "$path" "$allow_local_evidence" ;;
       esac
     done < "$listing"
   fi
