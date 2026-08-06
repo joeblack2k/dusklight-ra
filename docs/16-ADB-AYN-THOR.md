@@ -103,7 +103,7 @@ Gebruik daarnaast tags voor Java helpers en native logs. Redigeer logs voordat z
 Debugbuilds ondersteunen:
 
 ```bash
-adb shell am broadcast -a dev.twilitrealm.dusk.DUMP --es name ra-smoke.png
+adb shell am broadcast -a "$PACKAGE.DUMP" -p "$PACKAGE" --es name ra-smoke.png
 ```
 
 Zoek de externe files directory en pull de afbeelding. Gebruik screenshotvalidatie voor UI-aanwezigheid, niet voor achievementbewijs.

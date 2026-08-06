@@ -3,11 +3,11 @@
 ## Samenvatting
 
 - Datum/tijd: 2026-08-06, Europe/Amsterdam
-- Huidige fase: Phase 1 / M1A - schone Android ARM64-baselinebuild
+- Huidige fase: Phase 1 / M1B - generiek development package en dev-only devicebewijs
 - Baseline: igawa6 `v1.4.1-ds-2.6`, commit `0e181e7f201cdad2430b4c9a974984ee95d3078f`
 - Projecthistorie: M0B-bootstrapserie; actuele SHA via `git rev-parse HEAD`
-- Buildstatus: M1A native en ARM64-debug-APK geslaagd
-- Device status: M1A heeft geen ADB-, installatie-, launch- of andere apparaatmutatie uitgevoerd
+- Buildstatus: M1A baseline en M1B default/dev Android-debugbuilds geslaagd; M1B bouwde ook de Android ARM64 full-tree en `template_mod_package`
+- Device status: M1B installeerde en startte uitsluitend `dev.dusklight.ra.dev`; de vendorpackage is niet aangeraakt
 - RA session teststatus: niet gestart
 - Mappingcoverage: niet gestart
 - Release readiness: niet beoordeeld
@@ -27,6 +27,12 @@
 - M1A stage-de uitsluitend `arm64-v8a` met het ongewijzigde upstreamscript en bouwde de pinned Gradle-wrappertaak `:app:assembleDebug`; geen x86_64- of universal APK is gekopieerd.
 - De baseline-APK behoudt application ID `dev.twilitrealm.dusk`, versie `1.4.1-ds-2.6` / `10401260`, min/target SDK `26` / `36`, debugstatus en launch activity `dev.twilitrealm.dusk.DuskLauncherActivity`.
 - De baseline-APK is debug-ondertekend met APK Signature Scheme v2. De certificate SHA-256 en artifacthashes staan uitsluitend in het genegeerde M1A-bewijsrapport.
+- M1B laat `DUSK_APPLICATION_ID` uitsluitend Gradle `applicationId` overschrijven. De namespace en volledig namespace-gekwalificeerde Java/JNI classnamen blijven `dev.twilitrealm.dusk`; standaardgedrag blijft package `dev.twilitrealm.dusk` met provider `dev.twilitrealm.dusk.documents`.
+- M1B development APK gebruikt `dev.dusklight.ra.dev`, versie `1.4.1-ds-2.6-ra.0.1.0` / `1040126010`, provider `dev.dusklight.ra.dev.documents`, vaste launcherclass `dev.twilitrealm.dusk.DuskLauncherActivity`, alleen `arm64-v8a` en Android Debug/v2-signing.
+- `DuskDocumentsProvider` bouwt beide DocumentsContract-authorities vanuit de runtime package identity; de debug dump receiver gebruikt eveneens de runtime package identity. De ADB-runbook broadcast is package-beperkt.
+- M1B bouwde de bestaande officiële `template_mod_package` tegen de Android ARM64 full-tree. Het archive is ZIP-getest, bevat AArch64 code en de drie lifecycle exports. De huidige upstream ModSDK-packageopdracht bevat de identieke `android-aarch64.so` tweemaal; dit is gelogd maar niet buiten scope aangepast.
+- M1B streamde uitsluitend `template_mod.dusk` naar private development-app storage via ADB stdin/run-as, startte alleen de development `DuskActivity` met Vulkan en zonder DVD/media, en behield PID-gefilterde geredigeerde log-, state- en screenshotcapturen in ignored private directories.
+- M1B observeerde een koude development launch met actieve foreground process/provider en geen crash/ANR-marker. Daarna is uitsluitend de development package geforce-stopt; deze blijft geinstalleerd.
 
 ## Bevestigde pins en omgeving
 
@@ -40,23 +46,25 @@
 
 ## Openstaande gates
 
-- M1A baseline native build en ARM64-debug-APK zijn voltooid. rcheevos-build, discidentiteit, media-inspectie, RA-code, installatie en launch blijven buiten M1A en zijn niet gestart.
+- M1B heeft geen rcheevos-build, discidentiteit, media-inspectie of RA-code gestart. M2 blijft de eerste mogelijke disc-start gate.
 - Compressed CISO/RVZ-media vereisen later logische NOD-toegang; er is geen media-inhoud geinspecteerd.
-- ADB is alleen read-only geverifieerd: AYN Thor, Android 13, `arm64-v8a`; geen APK- of apparaatmutatie binnen M0B.
+- De development package is op AYN Thor / `arm64-v8a` geinstalleerd en dev-only gestart. De vendor package `dev.twilitrealm.dusk` was voor en na M1B afwezig volgens package metadata. Daarom is coexistence van beide package identities/provider authorities een externe open gate; M1B heeft de vendor package niet geinstalleerd of aangeraakt.
+- De template-mod marker blijft formeel pending M2: zonder bruikbare DVD staat de host bewust in de prelaunch loop voordat `ModLoader::init()` wordt aangeroepen. De marker is niet als zonder-disc succes geclaimd.
 
 ## Securitystatus
 
 - `ra.md` ignored: `docs/ra.md` is aanwezig, genegeerd, mode `0600`; de inhoud is niet gelezen.
 - ISO ignored: regels dekken ISO, CISO en RVZ op iedere diepte.
-- Secret scan: M0A scanner en synthetische regressietest aanwezig; M1A `--tree --artifacts` is geslaagd.
+- Secret scan: M0A scanner en synthetische regressietest aanwezig; M1B `--tree` is geslaagd. M1B `--artifacts` blokkeert op de vereiste private log/state/screenshotcapturen omdat de scanner deze toegestane private evidencepaden zelf als credential/signing filename classificeert; scannerbron ligt buiten M1B ownership.
 - Token storage: nog niet geimplementeerd; gepland voor Android Keystore.
 - Production test flags absent: M1A gebruikte de ongewijzigde baselinepreset met `DUSK_ENABLE_SENTRY_NATIVE=OFF`; er zijn geen production-, Sentry- of credentialflags gezet.
 
 ## Artifactindex
 
 - APK: `dusklight-v1.4.1-ds-2.6-baseline-arm64-debug.apk`, SHA-256 `dc1743590997d49d71c5a542a8dcb682dd4c2f199327208e4e7feba6e830aba7`, genegeerd onder `artifacts/apk/`.
-- Mods: geen.
-- Reports: `m1a-baseline-build.md`, genegeerd onder `artifacts/reports/`.
+- APK: `dusklight-ra-dev-v1.4.1-ds-2.6-ra.0.1.0-arm64-debug.apk`, SHA-256 `f0f8dcd0b509cde22a119a4785ec940ff27381797cf08cf5c46ef406afe90280`, genegeerd onder `artifacts/apk/`.
+- Mods: `template_mod.dusk`, SHA-256 `8ee41859ade23e875f356084107c52a24f1f289e0a39fb788d756699519cd5bd`, genegeerd onder `artifacts/mods/`.
+- Reports: `m1a-baseline-build.md` en `m1b-dev-package-device.md`, genegeerd onder `artifacts/reports/`.
 - Checksums: native `libmain.so` `1cafe4d0ca17c9d655648f8a94c55c3e8f1551951266ac6ed1bae240b3b0bf79`; staged/APK-library `ce576c23cbc4730229f906857b7a50942318ee1421e94f5090e43a5c3586c9e8`.
 - Device captures: geen.
 
@@ -64,3 +72,4 @@
 
 - M0B gebruikt geen lockfile-generator of externe framework: `bootstrap.sh` herleidt de root via `docs/90-GOAL-PROMPT.md`, controleert release-tagobjecten rechtstreeks bij de remotes, bewaart lokale checkout- en lockfilewijzigingen door te stoppen, schrijft `versions.lock` atomair en draait daarna de root-secretguard.
 - M1A behoudt de upstream CMake- en Gradle-commando's exact. Omdat de via `env-android.sh` gevonden Homebrew Rust geen lokaal `aarch64-linux-android` target had, koos de build uitsluitend de reeds geinstalleerde rustup-stable Cargo/Rustc via `PATH`; er is geen toolchain geinstalleerd, geen source aangepast en geen wrapper toegevoegd.
+- M1B gebruikt een afzonderlijke development package identity in plaats van een vendorpackage te vervangen. De provider en debug dump action volgen runtime package identity zodat beide APKs naast elkaar kunnen bestaan wanneer de vendorpackage werkelijk aanwezig is. De M1B devicegate houdt de feitelijke vendor-afwezigheid zichtbaar en vult die niet aan door installatie of launch.
