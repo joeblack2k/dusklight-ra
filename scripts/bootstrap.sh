@@ -6,6 +6,9 @@ readonly DUSKLIGHT_TAG=v1.4.1-ds-2.6
 readonly DUSKLIGHT_COMMIT=0e181e7f201cdad2430b4c9a974984ee95d3078f
 readonly DUSKLIGHT_BRANCH=baseline/v1.4.1-ds-2.6
 readonly DUSKLIGHT_M1B_COMMIT=6616937e17dfcd81159c07131333c95de7447b4e
+readonly DUSKLIGHT_M1B_BRANCH=feature/ra-development-package-v1
+readonly DUSKLIGHT_M3A_COMMIT=1ab2d03e3c1946f3768fc0c836376ef1af0c1b86
+readonly DUSKLIGHT_M3A_BRANCH=feature/host-services-v1
 readonly RCHEEVOS_URL=https://github.com/RetroAchievements/rcheevos.git
 readonly RCHEEVOS_TAG=v12.4.0
 readonly RCHEEVOS_TAG_OBJECT=7572a3b86e7dac4b2f053f4a21b7793af093e97b
@@ -135,11 +138,17 @@ preflight_existing_submodules() {
 }
 
 sync_dusklight() {
-  local repository=$1
+  local repository=$1 head
   if is_git_checkout "$repository" &&
-     [[ "$(git -C "$repository" rev-parse HEAD)" == "$DUSKLIGHT_M1B_COMMIT" ]]; then
-    checkout_must_be_clean "$repository" Dusklight
-    return
+      head=$(git -C "$repository" rev-parse --verify HEAD 2>/dev/null); then
+    if [[ "$head" == "$DUSKLIGHT_M3A_COMMIT" ]]; then
+      preflight_checkout "$repository" "$DUSKLIGHT_M3A_COMMIT" Dusklight "$DUSKLIGHT_M3A_BRANCH"
+      return
+    fi
+    if [[ "$head" == "$DUSKLIGHT_M1B_COMMIT" ]]; then
+      preflight_checkout "$repository" "$DUSKLIGHT_M1B_COMMIT" Dusklight "$DUSKLIGHT_M1B_BRANCH"
+      return
+    fi
   fi
   prepare_checkout "$repository" "$DUSKLIGHT_COMMIT" Dusklight "$DUSKLIGHT_BRANCH"
   local_ref_must_be_absent_or_equal \
@@ -164,9 +173,15 @@ verify_dusklight_offline() {
   is_git_checkout "$repository" ||
     fail 'Dusklight path is not a Git checkout'
   head=$(git -C "$repository" rev-parse HEAD)
-  [[ "$head" == "$DUSKLIGHT_COMMIT" || "$head" == "$DUSKLIGHT_M1B_COMMIT" ]] ||
+  if [[ "$head" == "$DUSKLIGHT_M3A_COMMIT" ]]; then
+    preflight_checkout "$repository" "$DUSKLIGHT_M3A_COMMIT" Dusklight "$DUSKLIGHT_M3A_BRANCH"
+  elif [[ "$head" == "$DUSKLIGHT_M1B_COMMIT" ]]; then
+    preflight_checkout "$repository" "$DUSKLIGHT_M1B_COMMIT" Dusklight "$DUSKLIGHT_M1B_BRANCH"
+  elif [[ "$head" == "$DUSKLIGHT_COMMIT" ]]; then
+    preflight_checkout "$repository" "$DUSKLIGHT_COMMIT" Dusklight "$DUSKLIGHT_BRANCH"
+  else
     fail 'Dusklight HEAD differs from its accepted pins'
-  checkout_must_be_clean "$repository" Dusklight
+  fi
 }
 
 sync_rcheevos() {
@@ -274,6 +289,7 @@ write_lock() {
     printf 'ADB_VERSION=%s\n' "$("$ANDROID_ADB" version |
       awk '/^Android Debug Bridge version/ { print $NF; exit }')"
     printf 'DUSKLIGHT_CHECKOUT_COMMIT=%s\n' "$(git -C "$dusk" rev-parse HEAD)"
+    printf 'DUSKLIGHT_CHECKOUT_BRANCH=%s\n' "$(git -C "$dusk" branch --show-current)"
     printf 'RCHEEVOS_CHECKOUT_COMMIT=%s\n' "$(git -C "$rcheevos" rev-parse HEAD)"
     printf 'NOD_CHECKOUT_COMMIT=%s\n' "$(git -C "$nod" rev-parse HEAD)"
   } >"$lock_temp"

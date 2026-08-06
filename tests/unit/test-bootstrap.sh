@@ -7,6 +7,9 @@ root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)
 # shellcheck source=../../scripts/bootstrap.sh
 source "$root/scripts/bootstrap.sh"
 
+[[ "$DUSKLIGHT_M3A_COMMIT" == '1ab2d03e3c1946f3768fc0c836376ef1af0c1b86' ]]
+[[ "$DUSKLIGHT_M3A_BRANCH" == 'feature/host-services-v1' ]]
+
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/dusk-bootstrap-test.XXXXXX")
 trap 'rm -rf "$scratch"' EXIT
 
@@ -35,6 +38,21 @@ expect_failure() {
   set -e
   [[ "$status" -ne 0 && "$output" == *"$expected"* ]]
 }
+
+unborn_checkout="$scratch/unborn-checkout"
+init_repo "$unborn_checkout"
+set +e
+(
+  prepare_checkout() {
+    printf '%s\n' 'prepare_checkout_reached'
+    exit 42
+  }
+  sync_dusklight "$unborn_checkout"
+) >"$scratch/unborn-checkout.out" 2>&1
+unborn_status=$?
+set -e
+[[ "$unborn_status" == 42 ]]
+[[ "$(cat "$scratch/unborn-checkout.out")" == *prepare_checkout_reached* ]]
 
 top="$scratch/top"
 init_repo "$top"

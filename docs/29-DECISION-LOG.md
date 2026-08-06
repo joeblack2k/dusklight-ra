@@ -101,6 +101,22 @@ Tests/migratie: synthetische requestserialisatie, responseownership, UTF-8/hashv
 
 Supersedes: none.
 
+### D-013 — Offline HttpService-contract vóór transport
+
+Status: accepted.
+
+Context: M3A heeft een versioned generieke hostservice nodig voor latere mod-consumenten, terwijl de live catalogusgate open blijft en bestaande Dusklight HTTP-backends buiten scope zijn.
+
+Beslissing: `HttpService@1` definieert uitsluitend de bounded C-ABI en lifecycle voor HTTPS GET/POST. De host deep-copiet requestdata, verwerkt werk op één worker, levert de enige completion op de game-thread frame-boundary en verwijdert callerwerk zonder callback bij mod detach. De ingebouwde executor doet geen DNS of netwerk en voltooit via het gewone asynchrone pad met `HTTP_RESULT_UNAVAILABLE`.
+
+Alternatieven: een bestaande live HTTP-backend hergebruiken, redirects of transportgedrag alvast definiëren, of een test-only directe callback uitvoeren.
+
+Gevolgen: de service is offline bewijsbaar zonder credentials of device en houdt live transport als een afzonderlijke volgende gate. De volledige gekoppelde gamebinary bevat al `GZ2E01` ISO/assetstrings uit de accepted baseline; M3A capability-audits scannen daarom de volledige M3A-diff, nieuwe HTTP-objecten en testartefacten, terwijl die baseline-inhoud expliciet geen M3A capabilitybewijs is.
+
+Tests/migratie: standalone CMake/CTest met C-ABI compile-unit, expliciete ASCII header-token/folding- en active-shutdown-join-lifecycletests; offline Android ARM64 targetbuild; diff/object/test textual capability scan.
+
+Supersedes: none.
+
 ## Format voor nieuwe beslissingen
 
 ```text
