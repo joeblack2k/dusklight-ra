@@ -28,6 +28,7 @@ keystore.properties
 /build/
 /out/
 /artifacts/
+/tools/rhash-cli/build/
 /.cache/
 /.gradle/
 /local.properties
