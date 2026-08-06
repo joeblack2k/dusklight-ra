@@ -5,10 +5,14 @@ readonly DUSKLIGHT_UPSTREAM_URL=https://github.com/TwilitRealm/dusklight.git
 readonly DUSKLIGHT_TAG=v1.4.1-ds-2.6
 readonly DUSKLIGHT_COMMIT=0e181e7f201cdad2430b4c9a974984ee95d3078f
 readonly DUSKLIGHT_BRANCH=baseline/v1.4.1-ds-2.6
+readonly DUSKLIGHT_M1B_COMMIT=6616937e17dfcd81159c07131333c95de7447b4e
 readonly RCHEEVOS_URL=https://github.com/RetroAchievements/rcheevos.git
 readonly RCHEEVOS_TAG=v12.4.0
 readonly RCHEEVOS_TAG_OBJECT=7572a3b86e7dac4b2f053f4a21b7793af093e97b
 readonly RCHEEVOS_COMMIT=2ad0b8672f68a48148620164510b963039e49eb1
+readonly NOD_URL=https://github.com/encounter/nod.git
+readonly NOD_TAG=v2.0.0-alpha.10
+readonly NOD_COMMIT=dc18d2ff129f05228b8510ea092d8b24c290a49a
 readonly DUSK_REQUIRED_NDK_VERSION=29.0.14206865
 
 fail() {
@@ -33,6 +37,13 @@ root_from_goal() {
 
 require_command() {
   command -v "$1" >/dev/null 2>&1 || fail "required command unavailable: $1"
+}
+
+is_git_checkout() {
+  local repository=$1 actual expected
+  expected=$(cd -- "$repository" && pwd -P) || return 1
+  actual=$(git -C "$repository" rev-parse --show-toplevel 2>/dev/null) || return 1
+  [[ "$actual" == "$expected" ]]
 }
 
 must_ignore() {
@@ -76,7 +87,7 @@ preflight_checkout() {
 prepare_checkout() {
   local repository=$1 expected=$2 label=$3 branch=${4:-}
   [[ -d "$repository" ]] || mkdir -p -- "$repository"
-  if ! git -C "$repository" rev-parse --git-dir >/dev/null 2>&1; then
+  if ! is_git_checkout "$repository"; then
     [[ -z "$(find "$repository" -mindepth 1 -maxdepth 1 -print -quit)" ]] ||
       fail "$label path is neither empty nor a Git checkout"
     git init -q "$repository"
@@ -110,7 +121,7 @@ preflight_existing_submodules() {
     path=${line:42}
     path=${path%% *}
     nested="$repository/$path"
-    if git -C "$nested" rev-parse --git-dir >/dev/null 2>&1; then
+    if is_git_checkout "$nested"; then
       checkout_must_be_clean "$nested" "Dusklight submodule $path" all
       head=$(git -C "$nested" rev-parse --verify HEAD 2>/dev/null) ||
         fail "Dusklight submodule $path has no HEAD"
@@ -125,6 +136,11 @@ preflight_existing_submodules() {
 
 sync_dusklight() {
   local repository=$1
+  if is_git_checkout "$repository" &&
+     [[ "$(git -C "$repository" rev-parse HEAD)" == "$DUSKLIGHT_M1B_COMMIT" ]]; then
+    checkout_must_be_clean "$repository" Dusklight
+    return
+  fi
   prepare_checkout "$repository" "$DUSKLIGHT_COMMIT" Dusklight "$DUSKLIGHT_BRANCH"
   local_ref_must_be_absent_or_equal \
     "$repository" "refs/tags/$DUSKLIGHT_TAG" "$DUSKLIGHT_COMMIT" Dusklight
@@ -139,6 +155,17 @@ sync_dusklight() {
   git -C "$repository" submodule update --init --recursive
   [[ "$(git -C "$repository" rev-parse HEAD)" == "$DUSKLIGHT_COMMIT" ]] ||
     fail 'Dusklight checkout commit differs from its pin'
+  checkout_must_be_clean "$repository" Dusklight
+}
+
+verify_dusklight_offline() {
+  local repository=$1 head
+  [[ -d "$repository" ]] || fail 'Dusklight checkout is absent'
+  is_git_checkout "$repository" ||
+    fail 'Dusklight path is not a Git checkout'
+  head=$(git -C "$repository" rev-parse HEAD)
+  [[ "$head" == "$DUSKLIGHT_COMMIT" || "$head" == "$DUSKLIGHT_M1B_COMMIT" ]] ||
+    fail 'Dusklight HEAD differs from its accepted pins'
   checkout_must_be_clean "$repository" Dusklight
 }
 
@@ -160,6 +187,35 @@ sync_rcheevos() {
   checkout_must_be_clean "$repository" rcheevos
 }
 
+sync_nod() {
+  local repository=$1
+  prepare_checkout "$repository" "$NOD_COMMIT" NOD
+  local_ref_must_be_absent_or_equal \
+    "$repository" "refs/tags/$NOD_TAG" "$NOD_COMMIT" NOD
+  set_remote "$repository" origin "$NOD_URL" NOD
+  remote_ref_must_equal "$NOD_URL" "refs/tags/$NOD_TAG" "$NOD_COMMIT"
+  git -C "$repository" fetch -q origin \
+    "refs/tags/$NOD_TAG:refs/tags/$NOD_TAG"
+  git -C "$repository" checkout -q --detach "$NOD_COMMIT"
+  [[ "$(git -C "$repository" rev-parse HEAD)" == "$NOD_COMMIT" ]] ||
+    fail 'NOD checkout commit differs from its pin'
+  [[ "$(git -C "$repository" rev-parse "refs/tags/$NOD_TAG")" == "$NOD_COMMIT" ]] ||
+    fail 'NOD tag differs from its pin'
+  checkout_must_be_clean "$repository" NOD
+}
+
+verify_nod_offline() {
+  local repository=$1
+  [[ -d "$repository" ]] || fail 'NOD checkout is absent'
+  is_git_checkout "$repository" ||
+    fail 'NOD path is not a Git checkout'
+  [[ "$(git -C "$repository" rev-parse HEAD)" == "$NOD_COMMIT" ]] ||
+    fail 'NOD checkout commit differs from its pin'
+  [[ "$(git -C "$repository" rev-parse "refs/tags/$NOD_TAG")" == "$NOD_COMMIT" ]] ||
+    fail 'NOD tag differs from its pin'
+  checkout_must_be_clean "$repository" NOD
+}
+
 record_submodules() {
   git -C "$1" submodule status --recursive |
     awk '
@@ -175,7 +231,7 @@ record_submodules() {
 }
 
 write_lock() {
-  local root=$1 dusk=$2 rcheevos=$3 lock_temp
+  local root=$1 dusk=$2 rcheevos=$3 nod=$4 lock_temp
   preflight_lock "$root"
   lock_temp=$(mktemp "$root/.state/private/versions.lock.XXXXXX")
   {
@@ -194,6 +250,11 @@ write_lock() {
     printf 'RCHEEVOS_TAG=%s\n' "$RCHEEVOS_TAG"
     printf 'RCHEEVOS_TAG_OBJECT=%s\n' "$RCHEEVOS_TAG_OBJECT"
     printf 'RCHEEVOS_PEELED_COMMIT=%s\n' "$RCHEEVOS_COMMIT"
+    printf 'NOD_URL=%s\n' "$NOD_URL"
+    printf '%s\n' 'NOD_REMOTE=origin'
+    printf 'NOD_TAG=%s\n' "$NOD_TAG"
+    printf '%s\n' 'NOD_TAG_TYPE=lightweight'
+    printf 'NOD_COMMIT=%s\n' "$NOD_COMMIT"
     printf 'HOST_OS=%s\n' "$(uname -s)"
     printf 'HOST_CPU=%s\n' "$(uname -m)"
     printf 'GIT_VERSION=%s\n' "$(git --version | awk '{ print $3 }')"
@@ -208,6 +269,7 @@ write_lock() {
       awk '/^Android Debug Bridge version/ { print $NF; exit }')"
     printf 'DUSKLIGHT_CHECKOUT_COMMIT=%s\n' "$(git -C "$dusk" rev-parse HEAD)"
     printf 'RCHEEVOS_CHECKOUT_COMMIT=%s\n' "$(git -C "$rcheevos" rev-parse HEAD)"
+    printf 'NOD_CHECKOUT_COMMIT=%s\n' "$(git -C "$nod" rev-parse HEAD)"
   } >"$lock_temp"
   chmod 644 "$lock_temp"
   mv -f -- "$lock_temp" "$root/versions.lock"
@@ -248,7 +310,12 @@ main() {
   IFS=$'\n\t'
   umask 077
 
-  local root ignored_path directory sdk_root candidate java_home sdkmanager_status
+  local root ignored_path directory sdk_root candidate java_home sdkmanager_status offline=false
+  if [[ "${1:-}" == '--offline' ]]; then
+    offline=true
+    shift
+  fi
+  [[ "$#" -eq 0 ]] || fail 'usage: bootstrap.sh [--offline]'
   root=$(root_from_goal) || fail 'cannot locate docs/90-GOAL-PROMPT.md'
   cd -- "$root"
   if [[ -e docs/ra.md || -L docs/ra.md ]]; then
@@ -269,6 +336,7 @@ main() {
     docs/ra.md \
     src/dusklight/.git \
     third_party/rcheevos/.git \
+    third_party/nod/.git \
     .state/private/m0b-probe \
     example.iso \
     logs/private/m0b-probe \
@@ -280,6 +348,7 @@ main() {
     src/dusklight \
     src/ra-integration \
     third_party/rcheevos \
+    third_party/nod \
     tools/rhash-cli \
     tools/ra-catalog \
     scripts \
@@ -296,8 +365,15 @@ main() {
   done
   chmod 700 logs/private device-captures/private .state/private
 
-  sync_dusklight "$root/src/dusklight"
-  sync_rcheevos "$root/third_party/rcheevos"
+  if "$offline"; then
+    verify_dusklight_offline "$root/src/dusklight"
+    preflight_checkout "$root/third_party/rcheevos" "$RCHEEVOS_COMMIT" rcheevos
+    verify_nod_offline "$root/third_party/nod"
+  else
+    sync_dusklight "$root/src/dusklight"
+    sync_rcheevos "$root/third_party/rcheevos"
+    sync_nod "$root/third_party/nod"
+  fi
 
   [[ -f "$root/src/dusklight/platforms/android/README.md" ]] ||
     fail 'Dusklight Android documentation is missing'
@@ -336,7 +412,7 @@ main() {
   source "$root/scripts/env-android.sh"
   [[ "$ANDROID_NDK_VERSION" == "$DUSK_REQUIRED_NDK_VERSION" ]] ||
     fail 'env-android selected an unexpected NDK version'
-  write_lock "$root" "$root/src/dusklight" "$root/third_party/rcheevos"
+  write_lock "$root" "$root/src/dusklight" "$root/third_party/rcheevos" "$root/third_party/nod"
   "$root/scripts/check-no-secrets.sh" --tree --artifacts ||
     fail 'secret scan failed'
   report_adb_target

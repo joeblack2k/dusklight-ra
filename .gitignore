@@ -37,6 +37,7 @@ compile_commands.json
 # Vendor checkouts stay outside the outer project history.
 /src/dusklight/
 /third_party/rcheevos/
+/third_party/nod/
 
 # Device captures may contain personal data.
 /device-captures/private/
