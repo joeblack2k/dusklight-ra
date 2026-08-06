@@ -41,12 +41,24 @@ target_include_directories(ra_catalog_lib PRIVATE
 )
 target_link_libraries(ra_catalog_lib PUBLIC rcheevos_catalog CURL::libcurl)
 
+add_library(ra_catalog_test_lib STATIC catalog.cpp)
+target_compile_definitions(ra_catalog_test_lib PRIVATE DUSK_RA_CATALOG_TESTING)
+target_compile_options(ra_catalog_test_lib PRIVATE -ffunction-sections -fdata-sections)
+target_include_directories(ra_catalog_test_lib PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
+target_include_directories(ra_catalog_test_lib PRIVATE
+  "${RCHEEVOS_ROOT}/include"
+  "${RCHEEVOS_ROOT}/src"
+  "${RCHEEVOS_ROOT}/src/rapi"
+)
+target_link_libraries(ra_catalog_test_lib PUBLIC rcheevos_catalog CURL::libcurl)
+
 add_executable(ra-catalog main.cpp)
 target_link_libraries(ra-catalog PRIVATE ra_catalog_lib)
 target_link_options(ra-catalog PRIVATE -Wl,-dead_strip)
 
 add_executable(ra-catalog-test "${DUSK_ROOT}/tests/unit/ra_catalog_test.cpp")
-target_link_libraries(ra-catalog-test PRIVATE ra_catalog_lib)
+target_compile_definitions(ra-catalog-test PRIVATE DUSK_RA_CATALOG_TESTING)
+target_link_libraries(ra-catalog-test PRIVATE ra_catalog_test_lib)
 target_link_options(ra-catalog-test PRIVATE -Wl,-dead_strip)
 
 enable_testing()

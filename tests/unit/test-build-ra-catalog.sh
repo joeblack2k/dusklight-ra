@@ -33,4 +33,19 @@ git -C "$temporary/third_party/rcheevos" checkout -q --detach 2ad0b8672f68a48148
 printf '%s\n' 'synthetic' > "$temporary/third_party/rcheevos/untracked-probe"
 expect_preflight_failure dirty
 
+rm -f "$temporary/third_party/rcheevos/untracked-probe"
+mkdir -p "$temporary/bin"
+real_git=$(command -v git)
+cat > "$temporary/bin/git" <<EOF
+#!/usr/bin/env bash
+for argument in "\$@"; do
+  if [[ "\$argument" == status ]]; then
+    exit 42
+  fi
+done
+exec "$real_git" "\$@"
+EOF
+chmod +x "$temporary/bin/git"
+PATH="$temporary/bin:$PATH" expect_preflight_failure broken-status
+
 printf '%s\n' 'ra-catalog build preflight tests: passed'

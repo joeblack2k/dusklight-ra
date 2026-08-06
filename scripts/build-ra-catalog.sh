@@ -14,7 +14,11 @@ readonly rcheevos_tag_object=7572a3b86e7dac4b2f053f4a21b7793af093e97b
   { printf '%s\n' 'ra-catalog build: rcheevos tag' >&2; exit 1; }
 [[ "$(git -C "$rcheevos" rev-parse 'refs/tags/v12.4.0^{}' 2>/dev/null)" == "$rcheevos_commit" ]] ||
   { printf '%s\n' 'ra-catalog build: rcheevos tag peel' >&2; exit 1; }
-[[ -z "$(git -C "$rcheevos" status --porcelain=v1 --untracked-files=all 2>/dev/null)" ]] ||
+if ! rcheevos_status=$(git -C "$rcheevos" status --porcelain=v1 --untracked-files=all 2>/dev/null); then
+  printf '%s\n' 'ra-catalog build: rcheevos status' >&2
+  exit 1
+fi
+[[ -z "$rcheevos_status" ]] ||
   { printf '%s\n' 'ra-catalog build: rcheevos dirty' >&2; exit 1; }
 
 build="$root/tools/ra-catalog/build"
@@ -27,8 +31,11 @@ source "$root/scripts/env-android.sh"
 binary="$build/ra-catalog"
 forbidden_symbols='rc_api_(init|process)_(start_session|fetch_user_unlocks|ping|award_achievement|submit_lboard_entry)'
 forbidden_strings='startsession|(^|[^[:alpha:]])unlocks([^[:alpha:]]|$)|(^|[^[:alpha:]])ping([^[:alpha:]]|$)|awardachievement|submitlbentry'
+test_hook_names='(_for_test|DUSK_RA_CATALOG_TESTING|cleanup_events|install_failure)'
 if nm "$binary" | LC_ALL=C grep -Eqi "$forbidden_symbols" ||
-  strings "$binary" | LC_ALL=C grep -Eqi "$forbidden_strings"; then
+  strings "$binary" | LC_ALL=C grep -Eqi "$forbidden_strings" ||
+  nm "$binary" | LC_ALL=C grep -Eqi "$test_hook_names" ||
+  strings "$binary" | LC_ALL=C grep -Eqi "$test_hook_names"; then
   printf '%s\n' 'ra-catalog build: forbidden protocol code detected' >&2
   exit 1
 fi

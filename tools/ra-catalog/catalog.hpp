@@ -67,6 +67,7 @@ class NativeCurlTransport final : public HttpTransport {
 
 bool valid_catalog_form_body(const std::string& body);
 
+#ifdef DUSK_RA_CATALOG_TESTING
 struct RequestShape {
   std::string url;
   std::string content_type;
@@ -77,6 +78,9 @@ RequestShape build_login_request_for_test(const std::string& username,
                                           const std::string& password);
 RequestShape build_fetch_game_sets_request_for_test(const std::string& username,
                                                     const std::string& token);
+using CredentialReadHookForTest = void (*)(int);
+void set_credential_read_hook_for_test(CredentialReadHookForTest hook);
+#endif
 
 struct Achievement {
   uint32_t id = 0;
@@ -134,9 +138,12 @@ std::string render_mapping_stubs_yaml(const Catalog& catalog);
 
 void sync_catalog(CredentialSource& credentials, HttpTransport& transport,
                   const std::filesystem::path& project_root);
+#ifdef DUSK_RA_CATALOG_TESTING
 void set_install_failure_after_for_test(int successful_renames);
 size_t cleanup_events_for_test();
 void reset_cleanup_events_for_test();
+bool cleanup_buffers_were_zeroized_for_test();
+#endif
 
 }  // namespace dusk::ra_catalog
 #endif

@@ -33,8 +33,12 @@ constexpr size_t kMaxResponseBytes = 1024 * 1024;
 constexpr size_t kMaxRequestBytes = 64 * 1024;
 constexpr const char* kOfficialUrl = "https://retroachievements.org/dorequest.php";
 constexpr const char* kUserAgent = "Dusk-ra-catalog/1.0";
+#ifdef DUSK_RA_CATALOG_TESTING
 size_t g_cleanup_events_for_test = 0;
+bool g_cleanup_buffers_zeroized_for_test = true;
 int g_install_failure_after_for_test = -1;
+CredentialReadHookForTest g_credential_read_hook_for_test = nullptr;
+#endif
 
 [[noreturn]] void fail(const char* category) {
   throw std::runtime_error(category);
@@ -53,14 +57,31 @@ void wipe_rc_buffer(rc_buffer_t& buffer) {
   }
 }
 
+#ifdef DUSK_RA_CATALOG_TESTING
+bool rc_buffer_is_zeroized(const rc_buffer_t& buffer) {
+  for (const rc_buffer_chunk_t* chunk = &buffer.chunk; chunk; chunk = chunk->next)
+    for (const uint8_t* cursor = chunk->start; cursor && chunk->write && cursor < chunk->write; ++cursor)
+      if (*cursor)
+        return false;
+  return true;
+}
+
+void observe_rc_buffer_cleanup(const rc_buffer_t& buffer) {
+  g_cleanup_buffers_zeroized_for_test &= rc_buffer_is_zeroized(buffer);
+  ++g_cleanup_events_for_test;
+}
+#endif
+
 struct SecureRequest {
   rc_api_request_t value {};
   bool initialized = false;
   ~SecureRequest() {
     if (initialized) {
       wipe_rc_buffer(value.buffer);
+#ifdef DUSK_RA_CATALOG_TESTING
+      observe_rc_buffer_cleanup(value.buffer);
+#endif
       rc_api_destroy_request(&value);
-      ++g_cleanup_events_for_test;
     }
   }
 };
@@ -71,8 +92,10 @@ struct SecureLoginResponse {
   ~SecureLoginResponse() {
     if (initialized) {
       wipe_rc_buffer(value.response.buffer);
+#ifdef DUSK_RA_CATALOG_TESTING
+      observe_rc_buffer_cleanup(value.response.buffer);
+#endif
       rc_api_destroy_login_response(&value);
-      ++g_cleanup_events_for_test;
     }
   }
 };
@@ -83,8 +106,10 @@ struct SecureFetchResponse {
   ~SecureFetchResponse() {
     if (initialized) {
       wipe_rc_buffer(value.response.buffer);
+#ifdef DUSK_RA_CATALOG_TESTING
+      observe_rc_buffer_cleanup(value.response.buffer);
+#endif
       rc_api_destroy_fetch_game_sets_response(&value);
-      ++g_cleanup_events_for_test;
     }
   }
 };
@@ -93,7 +118,7 @@ bool ascii_space(unsigned char value) {
   return value == ' ' || (value >= '\t' && value <= '\r');
 }
 
-std::string trim(std::string value) {
+std::string_view trim_view(std::string_view value) {
   size_t start = 0;
   while (start < value.size() && ascii_space(static_cast<unsigned char>(value[start])))
     ++start;
@@ -103,13 +128,17 @@ std::string trim(std::string value) {
   return value.substr(start, end - start);
 }
 
-std::string lower_ascii(std::string value) {
-  for (char& character : value)
-    character = static_cast<char>(std::tolower(static_cast<unsigned char>(character)));
-  return value;
+bool ascii_case_starts_with(std::string_view value, std::string_view label) {
+  if (value.size() < label.size())
+    return false;
+  for (size_t index = 0; index < label.size(); ++index)
+    if (std::tolower(static_cast<unsigned char>(value[index])) !=
+        std::tolower(static_cast<unsigned char>(label[index])))
+      return false;
+  return true;
 }
 
-bool valid_utf8(const std::string& value) {
+bool valid_utf8(std::string_view value) {
   for (size_t index = 0; index < value.size();) {
     const unsigned char first = static_cast<unsigned char>(value[index]);
     if (first < 0x80) {
@@ -148,6 +177,16 @@ bool valid_utf8(const std::string& value) {
   return true;
 }
 
+bool same_credential_metadata(const struct stat& first, const struct stat& second) {
+  return second.st_dev == first.st_dev && second.st_ino == first.st_ino &&
+         second.st_uid == first.st_uid && second.st_mode == first.st_mode &&
+         second.st_nlink == first.st_nlink && second.st_size == first.st_size &&
+         second.st_mtimespec.tv_sec == first.st_mtimespec.tv_sec &&
+         second.st_mtimespec.tv_nsec == first.st_mtimespec.tv_nsec &&
+         second.st_ctimespec.tv_sec == first.st_ctimespec.tv_sec &&
+         second.st_ctimespec.tv_nsec == first.st_ctimespec.tv_nsec;
+}
+
 std::string read_secure_file(const std::filesystem::path& path) {
   const int descriptor = open(path.c_str(), O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
   if (descriptor < 0)
@@ -171,12 +210,14 @@ std::string read_secure_file(const std::filesystem::path& path) {
     }
     offset += static_cast<size_t>(received);
   }
+#ifdef DUSK_RA_CATALOG_TESTING
+  if (g_credential_read_hook_for_test)
+    g_credential_read_hook_for_test(descriptor);
+#endif
   char extra;
   struct stat final_metadata {};
   if (read(descriptor, &extra, 1) != 0 || fstat(descriptor, &final_metadata) != 0 ||
-      final_metadata.st_dev != metadata.st_dev || final_metadata.st_ino != metadata.st_ino ||
-      final_metadata.st_uid != metadata.st_uid || final_metadata.st_mode != metadata.st_mode ||
-      final_metadata.st_nlink != 1 || final_metadata.st_size != metadata.st_size) {
+      !same_credential_metadata(metadata, final_metadata)) {
     wipe(value);
     close(descriptor);
     fail("credential");
@@ -316,10 +357,12 @@ bool valid_form_body(const std::string& body) {
   return false;
 }
 
+#ifdef DUSK_RA_CATALOG_TESTING
 RequestShape copy_request(const SecureRequest& request) {
   return {optional_string(request.value.url), optional_string(request.value.content_type),
           optional_string(request.value.post_data)};
 }
+#endif
 
 void json_string(std::string& output, const std::string& value) {
   output.push_back('"');
@@ -648,43 +691,102 @@ std::string head_catalog(const std::filesystem::path& root) {
   return "";
 }
 
-bool safe_directory(const std::filesystem::path& path, bool create_if_missing) {
+struct DirectoryIdentity {
+  dev_t device;
+  ino_t inode;
+};
+
+bool same_directory(const struct stat& metadata, const DirectoryIdentity& identity) {
+  return S_ISDIR(metadata.st_mode) && metadata.st_uid == getuid() &&
+         metadata.st_dev == identity.device && metadata.st_ino == identity.inode;
+}
+
+bool close_checked(int& descriptor) {
+  if (descriptor < 0)
+    return true;
+  const int result = close(descriptor);
+  descriptor = -1;
+  return result == 0;
+}
+
+int open_owned_directory(const std::filesystem::path& path, DirectoryIdentity* identity = nullptr) {
+  const int descriptor = open(path.c_str(), O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
   struct stat metadata {};
-  if (lstat(path.c_str(), &metadata) != 0) {
-    if (errno != ENOENT || !create_if_missing || mkdir(path.c_str(), 0755) != 0 ||
-        lstat(path.c_str(), &metadata) != 0)
-      return false;
+  if (descriptor < 0 || fstat(descriptor, &metadata) != 0 || !S_ISDIR(metadata.st_mode) ||
+      metadata.st_uid != getuid()) {
+    if (descriptor >= 0)
+      close(descriptor);
+    return -1;
   }
-  return S_ISDIR(metadata.st_mode) && !S_ISLNK(metadata.st_mode) && metadata.st_uid == getuid();
+  if (identity)
+    *identity = {metadata.st_dev, metadata.st_ino};
+  return descriptor;
 }
 
-bool safe_regular_or_absent(const std::filesystem::path& path) {
+int open_owned_directory_at(int parent, const char* name, DirectoryIdentity* identity = nullptr) {
+  const int descriptor = openat(parent, name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
   struct stat metadata {};
-  if (lstat(path.c_str(), &metadata) != 0)
-    return errno == ENOENT;
-  return S_ISREG(metadata.st_mode) && !S_ISLNK(metadata.st_mode) && metadata.st_uid == getuid();
+  if (descriptor < 0 || fstat(descriptor, &metadata) != 0 || !S_ISDIR(metadata.st_mode) ||
+      metadata.st_uid != getuid()) {
+    if (descriptor >= 0)
+      close(descriptor);
+    return -1;
+  }
+  if (identity)
+    *identity = {metadata.st_dev, metadata.st_ino};
+  return descriptor;
 }
 
-void write_staged_file(const std::filesystem::path& path, const std::string& value) {
-  const int descriptor = open(path.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
+bool directory_path_is_stable(const std::filesystem::path& root, const DirectoryIdentity& root_identity,
+                              int root_descriptor, const DirectoryIdentity& generated_identity,
+                              const char* staging_name, const DirectoryIdentity& staging_identity) {
+  int reopened_root = open_owned_directory(root);
+  if (reopened_root < 0)
+    return false;
+  struct stat root_metadata {};
+  bool valid = fstat(reopened_root, &root_metadata) == 0 &&
+               same_directory(root_metadata, root_identity);
+  int reopened_generated = valid ? open_owned_directory_at(reopened_root, "generated") : -1;
+  struct stat generated_metadata {};
+  valid = valid && reopened_generated >= 0 && fstat(reopened_generated, &generated_metadata) == 0 &&
+          same_directory(generated_metadata, generated_identity);
+  struct stat staging_metadata {};
+  valid = valid &&
+          fstatat(root_descriptor, "generated", &generated_metadata, AT_SYMLINK_NOFOLLOW) == 0 &&
+          same_directory(generated_metadata, generated_identity) &&
+          fstatat(reopened_generated, staging_name, &staging_metadata, AT_SYMLINK_NOFOLLOW) == 0 &&
+          same_directory(staging_metadata, staging_identity);
+  const bool generated_closed = close_checked(reopened_generated);
+  const bool root_closed = close_checked(reopened_root);
+  return valid && generated_closed && root_closed;
+}
+
+bool safe_regular_or_absent_at(int directory, const char* name) {
+  struct stat metadata {};
+  if (fstatat(directory, name, &metadata, AT_SYMLINK_NOFOLLOW) != 0)
+    return errno == ENOENT;
+  return S_ISREG(metadata.st_mode) && metadata.st_uid == getuid() && metadata.st_nlink == 1;
+}
+
+void write_staged_file(int directory, const char* name, const std::string& value) {
+  int descriptor = openat(directory, name, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
   if (descriptor < 0)
     fail("output");
   size_t offset = 0;
   while (offset < value.size()) {
     const ssize_t written = write(descriptor, value.data() + offset, value.size() - offset);
     if (written <= 0) {
-      close(descriptor);
-      unlink(path.c_str());
+      close_checked(descriptor);
       fail("output");
     }
     offset += static_cast<size_t>(written);
   }
   if (fsync(descriptor) != 0) {
-    close(descriptor);
-    unlink(path.c_str());
+    close_checked(descriptor);
     fail("output");
   }
-  close(descriptor);
+  if (!close_checked(descriptor))
+    fail("output");
 }
 
 bool run_secret_scanner(const std::filesystem::path& root) {
@@ -713,79 +815,144 @@ void install_outputs(const Catalog& catalog, const std::filesystem::path& root) 
   const std::string yaml = render_mapping_stubs_yaml(catalog);
   const std::string patch = make_patch(head_catalog(root), json);
 
-  const std::filesystem::path output = root / "generated";
-  if (!safe_directory(root, false) || !safe_directory(output, true))
-    fail("output");
-  std::string template_path = (output / ".ra-catalog.XXXXXX").string();
-  std::vector<char> template_bytes(template_path.begin(), template_path.end());
-  template_bytes.push_back('\0');
-  char* temporary_dir = mkdtemp(template_bytes.data());
-  if (!temporary_dir)
-    fail("output");
-  const std::filesystem::path temporary(temporary_dir);
-  try {
-    struct Output {
-      const char* name;
-      const std::string* content;
-      std::filesystem::path staged;
-      std::filesystem::path target;
-      std::filesystem::path backup;
-      bool had_previous = false;
-      bool installed = false;
-    };
-    std::array<Output, 4> outputs {{
-      {"ra-game-3934.json", &json, temporary / "ra-game-3934.json", output / "ra-game-3934.json",
-       temporary / "old-ra-game-3934.json"},
-      {"achievement-catalog.md", &markdown, temporary / "achievement-catalog.md",
-       output / "achievement-catalog.md", temporary / "old-achievement-catalog.md"},
-      {"core-mapping-stubs.yaml", &yaml, temporary / "core-mapping-stubs.yaml",
-       output / "core-mapping-stubs.yaml", temporary / "old-core-mapping-stubs.yaml"},
-      {"catalog-diff.patch", &patch, temporary / "catalog-diff.patch", output / "catalog-diff.patch",
-       temporary / "old-catalog-diff.patch"},
-    }};
-    for (const Output& entry : outputs) {
-      if (!safe_regular_or_absent(entry.target))
-        fail("output");
-      write_staged_file(entry.staged, *entry.content);
+  int root_descriptor = -1;
+  int generated_descriptor = -1;
+  int staging_descriptor = -1;
+  DirectoryIdentity root_identity {};
+  DirectoryIdentity generated_identity {};
+  DirectoryIdentity staging_identity {};
+  std::string staging_name;
+  struct Output {
+    const char* name;
+    const std::string* content;
+    std::string backup;
+    bool had_previous = false;
+    bool installed = false;
+  };
+  std::array<Output, 4> outputs {{
+    {"ra-game-3934.json", &json, "old-ra-game-3934.json"},
+    {"achievement-catalog.md", &markdown, "old-achievement-catalog.md"},
+    {"core-mapping-stubs.yaml", &yaml, "old-core-mapping-stubs.yaml"},
+    {"catalog-diff.patch", &patch, "old-catalog-diff.patch"},
+  }};
+  const auto cleanup_staging = [&]() {
+    bool clean = true;
+    if (staging_descriptor >= 0) {
+      for (const Output& output : outputs) {
+        if (unlinkat(staging_descriptor, output.name, 0) != 0 && errno != ENOENT)
+          clean = false;
+        if (unlinkat(staging_descriptor, output.backup.c_str(), 0) != 0 && errno != ENOENT)
+          clean = false;
+      }
+      clean &= close_checked(staging_descriptor);
     }
-    if (!run_secret_scanner(root))
+    if (!staging_name.empty() && generated_descriptor >= 0 &&
+        unlinkat(generated_descriptor, staging_name.c_str(), AT_REMOVEDIR) != 0)
+      clean = false;
+    clean &= close_checked(generated_descriptor);
+    clean &= close_checked(root_descriptor);
+    return clean;
+  };
+  const auto rollback = [&]() {
+    bool restored = true;
+    for (auto iterator = outputs.rbegin(); iterator != outputs.rend(); ++iterator) {
+      if (iterator->installed && unlinkat(generated_descriptor, iterator->name, 0) != 0)
+        restored = false;
+      if (iterator->had_previous &&
+          renameat(staging_descriptor, iterator->backup.c_str(), generated_descriptor, iterator->name) != 0)
+        restored = false;
+    }
+    const bool cleaned = cleanup_staging();
+    return restored && cleaned;
+  };
+  try {
+    root_descriptor = open_owned_directory(root, &root_identity);
+    if (root_descriptor < 0)
       fail("output");
-    for (Output& entry : outputs) {
-      if (access(entry.target.c_str(), F_OK) == 0) {
-        if (rename(entry.target.c_str(), entry.backup.c_str()) != 0) {
-          for (auto iterator = outputs.rbegin(); iterator != outputs.rend(); ++iterator)
-            if (iterator->had_previous)
-              rename(iterator->backup.c_str(), iterator->target.c_str());
+    generated_descriptor = open_owned_directory_at(root_descriptor, "generated", &generated_identity);
+    if (generated_descriptor < 0 && errno == ENOENT && mkdirat(root_descriptor, "generated", 0755) == 0)
+      generated_descriptor = open_owned_directory_at(root_descriptor, "generated", &generated_identity);
+    if (generated_descriptor < 0)
+      fail("output");
+    for (int attempt = 0; attempt < 32 && staging_descriptor < 0; ++attempt) {
+      std::array<unsigned char, 12> random {};
+      arc4random_buf(random.data(), random.size());
+      static constexpr char kHex[] = "0123456789abcdef";
+      staging_name = ".ra-catalog.";
+      for (unsigned char byte : random) {
+        staging_name.push_back(kHex[byte >> 4]);
+        staging_name.push_back(kHex[byte & 0x0F]);
+      }
+      if (mkdirat(generated_descriptor, staging_name.c_str(), 0700) == 0)
+        staging_descriptor = open_owned_directory_at(generated_descriptor, staging_name.c_str(), &staging_identity);
+      else if (errno != EEXIST)
+        fail("output");
+    }
+    if (staging_descriptor < 0)
+      fail("output");
+    for (const Output& output : outputs) {
+      if (!safe_regular_or_absent_at(generated_descriptor, output.name))
+        fail("output");
+      write_staged_file(staging_descriptor, output.name, *output.content);
+    }
+    if (!directory_path_is_stable(root, root_identity, root_descriptor, generated_identity,
+                                  staging_name.c_str(), staging_identity) ||
+        !run_secret_scanner(root) ||
+        !directory_path_is_stable(root, root_identity, root_descriptor, generated_identity,
+                                  staging_name.c_str(), staging_identity)) {
+      const bool clean = cleanup_staging();
+      if (!clean)
+        fail("output-cleanup");
+      fail("output");
+    }
+    for (Output& output : outputs) {
+      struct stat metadata {};
+      if (fstatat(generated_descriptor, output.name, &metadata, AT_SYMLINK_NOFOLLOW) == 0) {
+        if (!safe_regular_or_absent_at(generated_descriptor, output.name) ||
+            renameat(generated_descriptor, output.name, staging_descriptor, output.backup.c_str()) != 0) {
+          const bool clean = rollback();
+          if (!clean)
+            fail("output-cleanup");
           fail("output");
         }
-        entry.had_previous = true;
+        output.had_previous = true;
+      } else if (errno != ENOENT) {
+        const bool clean = rollback();
+        if (!clean)
+          fail("output-cleanup");
+        fail("output");
       }
     }
     int successful_renames = 0;
-    try {
-      for (Output& entry : outputs) {
-        if (g_install_failure_after_for_test == successful_renames ||
-            chmod(entry.staged.c_str(), 0644) != 0 || rename(entry.staged.c_str(), entry.target.c_str()) != 0)
-          fail("output");
-        entry.installed = true;
-        ++successful_renames;
+    for (Output& output : outputs) {
+#ifdef DUSK_RA_CATALOG_TESTING
+      if (g_install_failure_after_for_test == successful_renames) {
+        const bool clean = rollback();
+        if (!clean)
+          fail("output-cleanup");
+        fail("output");
       }
-    } catch (...) {
-      for (auto iterator = outputs.rbegin(); iterator != outputs.rend(); ++iterator) {
-        if (iterator->installed)
-          unlink(iterator->target.c_str());
-        if (iterator->had_previous)
-          rename(iterator->backup.c_str(), iterator->target.c_str());
+#endif
+      if (!safe_regular_or_absent_at(staging_descriptor, output.name) ||
+          fchmodat(staging_descriptor, output.name, 0644, 0) != 0 ||
+          renameat(staging_descriptor, output.name, generated_descriptor, output.name) != 0) {
+        const bool clean = rollback();
+        if (!clean)
+          fail("output-cleanup");
+        fail("output");
       }
-      throw;
+      output.installed = true;
+      ++successful_renames;
     }
-    for (const Output& entry : outputs)
-      if (entry.had_previous)
-        unlink(entry.backup.c_str());
-    rmdir(temporary.c_str());
+    const bool clean = cleanup_staging();
+    if (!clean)
+      fail("output-cleanup");
   } catch (...) {
-    std::error_code ignored;
-    std::filesystem::remove_all(temporary, ignored);
+    if (staging_descriptor >= 0 || generated_descriptor >= 0 || root_descriptor >= 0) {
+      const bool clean = cleanup_staging();
+      if (!clean)
+        fail("output-cleanup");
+    }
     throw;
   }
 }
@@ -819,6 +986,52 @@ Catalog fetch_catalog(const std::string& username, std::string& token, HttpTrans
   return catalog;
 }
 
+struct Auth {
+  std::string username;
+  std::string token;
+  ~Auth() {
+    wipe(username);
+    wipe(token);
+  }
+  Auth() = default;
+  Auth(const Auth&) = delete;
+  Auth& operator=(const Auth&) = delete;
+  Auth(Auth&&) noexcept = default;
+  Auth& operator=(Auth&&) noexcept = default;
+};
+
+Auth login(CredentialSource& credential_source, HttpTransport& transport) {
+  Credentials credentials = credential_source.read();
+  rc_api_login_request_t parameters {};
+  parameters.username = credentials.username.c_str();
+  parameters.password = credentials.password.c_str();
+  SecureRequest request;
+  request.initialized = true;
+  if (rc_api_init_login_request(&request.value, &parameters) != RC_OK)
+    fail("request");
+  std::string url = optional_string(request.value.url);
+  std::string content_type = optional_string(request.value.content_type);
+  std::string post = optional_string(request.value.post_data);
+  StringWiper wipe_post {post};
+  HttpResponse response = transport.post(url, content_type, post);
+  wipe(credentials.password);
+  rc_api_server_response_t server_response {response.body.data(), response.body.size(),
+                                            static_cast<int>(response.status)};
+  SecureLoginResponse parsed;
+  parsed.initialized = true;
+  const int result = rc_api_process_login_server_response(&parsed.value, &server_response);
+  wipe(response.body);
+  if (result != RC_OK || !parsed.value.response.succeeded || !parsed.value.api_token ||
+      !parsed.value.username || !parsed.value.username[0])
+    fail("response");
+  Auth auth;
+  auth.username = parsed.value.username;
+  auth.token = parsed.value.api_token;
+  if (auth.username.empty() || auth.token.empty())
+    fail("response");
+  return auth;
+}
+
 }  // namespace
 
 void wipe(std::string& value) {
@@ -848,28 +1061,30 @@ Credentials FixedCredentialSource::read() {
   if (!valid_utf8(raw)) {
     fail("credential");
   }
-  if (raw.size() >= 3 && static_cast<unsigned char>(raw[0]) == 0xEF &&
-      static_cast<unsigned char>(raw[1]) == 0xBB && static_cast<unsigned char>(raw[2]) == 0xBF)
-    raw.erase(0, 3);
+  std::string_view source(raw);
+  if (source.size() >= 3 && static_cast<unsigned char>(source[0]) == 0xEF &&
+      static_cast<unsigned char>(source[1]) == 0xBB && static_cast<unsigned char>(source[2]) == 0xBF)
+    source.remove_prefix(3);
   Credentials credentials;
   size_t offset = 0;
-  while (offset <= raw.size()) {
-    const size_t end = raw.find('\n', offset);
-    std::string line = trim(raw.substr(offset, end - offset));
+  while (offset <= source.size()) {
+    const size_t end = source.find('\n', offset);
+    const std::string_view line = trim_view(source.substr(offset, end - offset));
     if (!line.empty() && line[0] != '#') {
-      const std::string lower = lower_ascii(line);
-      constexpr const char* kUserLabel = "retroachievements user:";
-      constexpr const char* kPassLabel = "pass:";
-      if (lower.rfind(kUserLabel, 0) == 0) {
+      constexpr std::string_view kUserLabel = "retroachievements user:";
+      constexpr std::string_view kPassLabel = "pass:";
+      if (ascii_case_starts_with(line, kUserLabel)) {
         if (!credentials.username.empty())
           fail("credential");
-        credentials.username = trim(line.substr(std::strlen(kUserLabel)));
+        const std::string_view value = trim_view(line.substr(kUserLabel.size()));
+        credentials.username.assign(value.data(), value.size());
         if (credentials.username.empty())
           fail("credential");
-      } else if (lower.rfind(kPassLabel, 0) == 0) {
+      } else if (ascii_case_starts_with(line, kPassLabel)) {
         if (!credentials.password.empty())
           fail("credential");
-        credentials.password = trim(line.substr(std::strlen(kPassLabel)));
+        const std::string_view value = trim_view(line.substr(kPassLabel.size()));
+        credentials.password.assign(value.data(), value.size());
         if (credentials.password.empty())
           fail("credential");
       } else {
@@ -890,52 +1105,60 @@ HttpResponse NativeCurlTransport::post(const std::string& url, const std::string
   if (url != kOfficialUrl || content_type != "application/x-www-form-urlencoded" ||
       !valid_form_body(body))
     fail("transport");
-  CURL* curl = curl_easy_init();
-  if (!curl)
+  struct CurlHandle {
+    CURL* value = curl_easy_init();
+    ~CurlHandle() {
+      if (value)
+        curl_easy_cleanup(value);
+    }
+  } curl;
+  struct CurlHeaders {
+    curl_slist* value = nullptr;
+    ~CurlHeaders() { curl_slist_free_all(value); }
+    bool append(const char* header) {
+      curl_slist* appended = curl_slist_append(value, header);
+      if (!appended)
+        return false;
+      value = appended;
+      return true;
+    }
+  } headers;
+  if (!curl.value)
     fail("transport");
   HttpResponse response;
-  struct curl_slist* headers = nullptr;
-  headers = curl_slist_append(headers, "Content-Type: application/x-www-form-urlencoded");
-  if (!headers)
+  if (!headers.append("Content-Type: application/x-www-form-urlencoded"))
     fail("transport");
   const std::string user_agent_header = std::string("User-Agent: ") + kUserAgent;
-  struct curl_slist* with_user_agent = curl_slist_append(headers, user_agent_header.c_str());
-  if (!with_user_agent) {
-    curl_slist_free_all(headers);
+  if (!headers.append(user_agent_header.c_str()))
     fail("transport");
-  }
-  headers = with_user_agent;
   const bool setup_failed =
-      curl_easy_setopt(curl, CURLOPT_URL, url.c_str()) ||
-      curl_easy_setopt(curl, CURLOPT_POST, 1L) ||
-      curl_easy_setopt(curl, CURLOPT_POSTFIELDS, body.data()) ||
-      curl_easy_setopt(curl, CURLOPT_POSTFIELDSIZE, static_cast<long>(body.size())) ||
-      curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers) ||
-      curl_easy_setopt(curl, CURLOPT_PROTOCOLS_STR, "https") ||
-      curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 1L) ||
-      curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 2L) ||
-      curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 0L) ||
-      curl_easy_setopt(curl, CURLOPT_VERBOSE, 0L) ||
-      curl_easy_setopt(curl, CURLOPT_PROXY, "") ||
-      curl_easy_setopt(curl, CURLOPT_NOPROXY, "*") ||
-      curl_easy_setopt(curl, CURLOPT_NETRC, CURL_NETRC_IGNORED) ||
-      curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 10L) ||
-      curl_easy_setopt(curl, CURLOPT_TIMEOUT, 30L) ||
-      curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, curl_write) ||
-      curl_easy_setopt(curl, CURLOPT_WRITEDATA, &response.body);
-  if (setup_failed || curl_easy_perform(curl) != CURLE_OK ||
-      curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &response.status) != CURLE_OK ||
+      curl_easy_setopt(curl.value, CURLOPT_URL, url.c_str()) ||
+      curl_easy_setopt(curl.value, CURLOPT_POST, 1L) ||
+      curl_easy_setopt(curl.value, CURLOPT_POSTFIELDS, body.data()) ||
+      curl_easy_setopt(curl.value, CURLOPT_POSTFIELDSIZE, static_cast<long>(body.size())) ||
+      curl_easy_setopt(curl.value, CURLOPT_HTTPHEADER, headers.value) ||
+      curl_easy_setopt(curl.value, CURLOPT_PROTOCOLS_STR, "https") ||
+      curl_easy_setopt(curl.value, CURLOPT_SSL_VERIFYPEER, 1L) ||
+      curl_easy_setopt(curl.value, CURLOPT_SSL_VERIFYHOST, 2L) ||
+      curl_easy_setopt(curl.value, CURLOPT_FOLLOWLOCATION, 0L) ||
+      curl_easy_setopt(curl.value, CURLOPT_VERBOSE, 0L) ||
+      curl_easy_setopt(curl.value, CURLOPT_PROXY, "") ||
+      curl_easy_setopt(curl.value, CURLOPT_NOPROXY, "*") ||
+      curl_easy_setopt(curl.value, CURLOPT_NETRC, CURL_NETRC_IGNORED) ||
+      curl_easy_setopt(curl.value, CURLOPT_CONNECTTIMEOUT, 10L) ||
+      curl_easy_setopt(curl.value, CURLOPT_TIMEOUT, 30L) ||
+      curl_easy_setopt(curl.value, CURLOPT_WRITEFUNCTION, curl_write) ||
+      curl_easy_setopt(curl.value, CURLOPT_WRITEDATA, &response.body);
+  if (setup_failed || curl_easy_perform(curl.value) != CURLE_OK ||
+      curl_easy_getinfo(curl.value, CURLINFO_RESPONSE_CODE, &response.status) != CURLE_OK ||
       response.status < 200 || response.status >= 300) {
-    curl_slist_free_all(headers);
-    curl_easy_cleanup(curl);
     wipe(response.body);
     fail("transport");
   }
-  curl_slist_free_all(headers);
-  curl_easy_cleanup(curl);
   return response;
 }
 
+#ifdef DUSK_RA_CATALOG_TESTING
 RequestShape build_login_request_for_test(const std::string& username, const std::string& password) {
   rc_api_login_request_t parameters {};
   parameters.username = username.c_str();
@@ -959,6 +1182,7 @@ RequestShape build_fetch_game_sets_request_for_test(const std::string& username,
     fail("request");
   return copy_request(request);
 }
+#endif
 
 bool valid_catalog_form_body(const std::string& body) {
   return valid_form_body(body);
@@ -1143,36 +1367,15 @@ std::string render_mapping_stubs_yaml(const Catalog& catalog) {
 
 void sync_catalog(CredentialSource& credential_source, HttpTransport& transport,
                   const std::filesystem::path& project_root) {
-  Credentials credentials = credential_source.read();
-  rc_api_login_request_t parameters {};
-  parameters.username = credentials.username.c_str();
-  parameters.password = credentials.password.c_str();
-  SecureRequest request;
-  request.initialized = true;
-  if (rc_api_init_login_request(&request.value, &parameters) != RC_OK)
-    fail("request");
-  std::string url = optional_string(request.value.url);
-  std::string content_type = optional_string(request.value.content_type);
-  std::string post = optional_string(request.value.post_data);
-  StringWiper wipe_post {post};
-  HttpResponse response = transport.post(url, content_type, post);
-  wipe(credentials.password);
-  rc_api_server_response_t server_response {response.body.data(), response.body.size(),
-                                            static_cast<int>(response.status)};
-  SecureLoginResponse login;
-  login.initialized = true;
-  const int result = rc_api_process_login_server_response(&login.value, &server_response);
-  wipe(response.body);
-  if (result != RC_OK || !login.value.response.succeeded || !login.value.api_token ||
-      !login.value.username || !login.value.username[0])
-    fail("response");
-  std::string token = login.value.api_token;
-  StringWiper wipe_token {token};
-  const std::string corrected_username = login.value.username;
-  Catalog catalog = fetch_catalog(corrected_username, token, transport);
+  Catalog catalog;
+  {
+    Auth auth = login(credential_source, transport);
+    catalog = fetch_catalog(auth.username, auth.token, transport);
+  }
   install_outputs(catalog, project_root);
 }
 
+#ifdef DUSK_RA_CATALOG_TESTING
 void set_install_failure_after_for_test(int successful_renames) {
   g_install_failure_after_for_test = successful_renames;
 }
@@ -1183,6 +1386,16 @@ size_t cleanup_events_for_test() {
 
 void reset_cleanup_events_for_test() {
   g_cleanup_events_for_test = 0;
+  g_cleanup_buffers_zeroized_for_test = true;
 }
+
+bool cleanup_buffers_were_zeroized_for_test() {
+  return g_cleanup_buffers_zeroized_for_test;
+}
+
+void set_credential_read_hook_for_test(CredentialReadHookForTest hook) {
+  g_credential_read_hook_for_test = hook;
+}
+#endif
 
 }  // namespace dusk::ra_catalog

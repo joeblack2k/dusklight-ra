@@ -39,6 +39,28 @@ void write_file(const fs::path& path, const std::string& contents, mode_t mode =
   chmod(path.c_str(), mode);
 }
 
+bool has_staging_directory(const fs::path& generated) {
+  if (!fs::is_directory(generated))
+    return false;
+  for (const fs::directory_entry& entry : fs::directory_iterator(generated))
+    if (entry.path().filename().string().rfind(".ra-catalog.", 0) == 0)
+      return true;
+  return false;
+}
+
+void mutate_credential_metadata(int descriptor) {
+  struct stat metadata {};
+  if (fstat(descriptor, &metadata) != 0)
+    fail("credential mutation setup failed");
+  std::array<timespec, 2> times {{metadata.st_atimespec, metadata.st_mtimespec}};
+  if (++times[1].tv_nsec == 1000000000L) {
+    times[1].tv_nsec = 0;
+    ++times[1].tv_sec;
+  }
+  if (futimens(descriptor, times.data()) != 0)
+    fail("credential mutation failed");
+}
+
 bool throws(const std::function<void()>& action) {
   try {
     action();
@@ -120,6 +142,9 @@ void test_credentials(const fs::path& root) {
   auto values = source.read();
   require(values.username == "placeholder-user" && values.password == "placeholder-password",
           "credential parsing failed");
+  dusk::ra_catalog::set_credential_read_hook_for_test(mutate_credential_metadata);
+  require(throws([&] { source.read(); }), "credential metadata mutation accepted");
+  dusk::ra_catalog::set_credential_read_hook_for_test(nullptr);
 
   chmod(credentials.c_str(), 0644);
   require(throws([&] { source.read(); }), "credential mode accepted");
@@ -271,6 +296,7 @@ void test_sync_outputs(const fs::path& root, const std::string& fixture) {
               transport.calls()[1].find("u=Placeholder+Corrected") != std::string::npos,
           "sync request sequence failed");
   const std::string first_json = read_file(root / "generated/ra-game-3934.json");
+  require(!has_staging_directory(root / "generated"), "success left staging output");
   require(read_file(root / "generated/catalog-diff.patch").find("--- a/generated/ra-game-3934.json") == 0,
           "changed diff labels missing");
   write_file(root / "generated/ra-game-3934.json", "{\"old\":true}\n", 0644);
@@ -286,6 +312,7 @@ void test_sync_outputs(const fs::path& root, const std::string& fixture) {
   require(read_file(root / "generated/ra-game-3934.json") == first_json &&
               read_file(root / "generated/catalog-diff.patch").empty(),
           "no-change diff failed");
+  require(!has_staging_directory(root / "generated"), "no-change left staging output");
   const std::string changed = replace_once(fixture, "Synthetic Game", "Synthetic Game Changed");
   FakeTransport changed_transport(changed);
   dusk::ra_catalog::sync_catalog(credentials, changed_transport, root);
@@ -294,6 +321,7 @@ void test_sync_outputs(const fs::path& root, const std::string& fixture) {
   require(std::system(("git -C " + root.string() +
                        " apply --check generated/catalog-diff.patch").c_str()) == 0,
           "changed diff is not applyable");
+  require(!has_staging_directory(root / "generated"), "changed output left staging");
   write_file(root / "generated/ra-game-3934.json",
              read_file(root / "generated/ra-game-3934.json"), 0644);
 
@@ -312,6 +340,14 @@ void test_sync_outputs(const fs::path& root, const std::string& fixture) {
   dusk::ra_catalog::set_install_failure_after_for_test(-1);
   for (const auto& entry : preserved)
     require(read_file(root / "generated" / entry.first) == entry.second, "rename rollback lost output");
+  require(!has_staging_directory(root / "generated"), "rollback left staging output");
+
+  FakeTransport invalid(replace_once(fixture, "\"ConsoleId\": 16", "\"ConsoleId\": 1"));
+  require(throws([&] { dusk::ra_catalog::sync_catalog(credentials, invalid, root); }),
+          "catalog validation failure accepted");
+  for (const auto& entry : preserved)
+    require(read_file(root / "generated" / entry.first) == entry.second, "validation failure replaced output");
+  require(!has_staging_directory(root / "generated"), "validation failure left staging output");
 
   const std::string synthetic_token = "1234567890123456" "7890123456789012";
   const std::string secret_fixture = replace_once(
@@ -322,6 +358,23 @@ void test_sync_outputs(const fs::path& root, const std::string& fixture) {
           "scanner accepted synthetic metadata secret");
   for (const auto& entry : preserved)
     require(read_file(root / "generated" / entry.first) == entry.second, "scanner failure replaced output");
+  require(!has_staging_directory(root / "generated"), "scanner failure left staging output");
+
+  fs::remove(root / "generated/catalog-diff.patch");
+  fs::create_symlink(root / "generated-target", root / "generated/catalog-diff.patch");
+  FakeTransport target_symlink(fixture);
+  require(throws([&] { dusk::ra_catalog::sync_catalog(credentials, target_symlink, root); }),
+          "individual output symlink accepted");
+  for (const auto& entry : preserved) {
+    const fs::path output = root / "generated" / entry.first;
+    if (std::string(entry.first) == "catalog-diff.patch")
+      require(fs::is_symlink(output), "output symlink was replaced");
+    else
+      require(read_file(output) == entry.second, "output symlink failure replaced output");
+  }
+  require(!has_staging_directory(root / "generated"), "target symlink failure left staging output");
+  fs::remove(root / "generated/catalog-diff.patch");
+  write_file(root / "generated/catalog-diff.patch", "old-patch\n", 0644);
 
   fs::remove_all(root / "generated");
   fs::create_directory(root / "generated-target");
@@ -329,6 +382,7 @@ void test_sync_outputs(const fs::path& root, const std::string& fixture) {
   FakeTransport symlinked(fixture);
   require(throws([&] { dusk::ra_catalog::sync_catalog(credentials, symlinked, root); }),
           "generated symlink accepted");
+  require(!has_staging_directory(root / "generated-target"), "output directory symlink left staging");
 }
 
 void test_transport_cleanup(const fs::path& root) {
@@ -339,6 +393,8 @@ void test_transport_cleanup(const fs::path& root) {
   require(throws([&] { dusk::ra_catalog::sync_catalog(credentials, transport, root); }),
           "throwing transport accepted");
   require(dusk::ra_catalog::cleanup_events_for_test() >= 3, "RAII cleanup guard was not reached");
+  require(dusk::ra_catalog::cleanup_buffers_were_zeroized_for_test(),
+          "RAII cleanup did not zeroize rcheevos buffers");
 }
 
 }  // namespace
