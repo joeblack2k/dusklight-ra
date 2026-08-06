@@ -3,10 +3,10 @@
 ## Samenvatting
 
 - Datum/tijd: 2026-08-06, Europe/Amsterdam
-- Huidige fase: Phase 0 / M0A - lokale Git- en secretgrens
+- Huidige fase: Phase 0 / M0B - reproduceerbare bron- en toolchainbootstrap
 - Baseline: igawa6 `v1.4.1-ds-2.6`, commit `0e181e7f201cdad2430b4c9a974984ee95d3078f`
 - Eigen commit: lokale M0A-baseline
-- Buildstatus: niet gestart
+- Buildstatus: niet gestart (M1)
 - Device status: geautoriseerde AYN Thor, Android 13, `arm64-v8a`
 - RA session teststatus: niet gestart
 - Mappingcoverage: niet gestart
@@ -17,20 +17,25 @@
 - Root Git-ignore dekt discimages op iedere diepte, private state, signingmaterialen, buildoutput, private logs, private device captures en de buitenste vendor-clone roots.
 - Secret guard weigert staged en tracked gitlinks, verwerkt staged typewijzigingen en controleert archive entries plus gestreamde gedecomprimeerde inhoud zonder waarden of paden te rapporteren.
 - Unit-test gebruikt uitsluitend synthetische placeholders en representatieve verboden categorieen, waaronder archives en ongebruikelijke bestandsnamen.
+- `scripts/bootstrap.sh` maakt de vastgelegde werkmappen idempotent, valideert M0A-ignores voor elke fetch, en leest of verwerkt geen discimages of credentialinhoud.
+- Dusklight staat in de genegeerde checkout `src/dusklight/` op lokale branch `baseline/v1.4.1-ds-2.6`, exact commit `0e181e7f201cdad2430b4c9a974984ee95d3078f`; remotes zijn `vendor=igawa6` en `upstream=TwilitRealm`.
+- De verplichte recursive submodule is gematerialiseerd op `extern/aurora` commit `2b8de352d327b2c690bf701f7b7aba36d3a99b83`.
+- rcheevos staat in de genegeerde checkout `third_party/rcheevos/` detached op `2ad0b8672f68a48148620164510b963039e49eb1`; annotated tag `v12.4.0` heeft object `7572a3b86e7dac4b2f053f4a21b7793af093e97b`.
+- De Android-bron vereist NDK `29.0.14206865`; die ontbrekende, expliciet vereiste SDK-package is lokaal met `sdkmanager` geinstalleerd. Geen ander pakket is door M0B geinstalleerd.
 
 ## Bevestigde pins en omgeving
 
 - Dusklight: igawa6 `v1.4.1-ds-2.6` op commit `0e181e7f201cdad2430b4c9a974984ee95d3078f`.
-- rcheevos: `v12.4.0`; volledige commit-SHA is nog niet onafhankelijk geverifieerd.
-- Host: macOS arm64 met JDK 17, CMake, Python, Clang en ADB beschikbaar.
-- Standalone Ninja ontbreekt.
-- `docs/ra.md` ontbreekt en blijft local-only.
+- rcheevos: annotated tag `v12.4.0`, tag object `7572a3b86e7dac4b2f053f4a21b7793af093e97b`, gepelde commit `2ad0b8672f68a48148620164510b963039e49eb1`.
+- Host: macOS arm64 met Apple Clang 21.0.0, CMake 4.4.1, Python 3.14.6, JDK 17.0.20, Android NDK 29.0.14206865, SDK-Ninja 1.10.2 en ADB 1.0.41.
+- Android SDK/CMake package 3.22.1 levert de geselecteerde Ninja; de source gebruikt de host-CMake 4.4.1, omdat de source minimaal CMake 3.25 vereist.
+- `docs/ra.md` is aanwezig, genegeerd en door M0B alleen op aanwezigheid gecontroleerd.
 
 ## Openstaande gates
 
-- Vendorbronnen, rcheevos-bron en builds zijn nog niet opgehaald of uitgevoerd.
+- Baseline-build, rcheevos-build, discidentiteit en APK zijn M1 en nog niet gestart.
 - Compressed CISO/RVZ-media vereisen later logische NOD-toegang; er is geen media-inhoud geinspecteerd.
-- Geen ADB-, APK- of apparaatmutatie binnen M0A.
+- ADB is alleen read-only geverifieerd: AYN Thor, Android 13, `arm64-v8a`; geen APK- of apparaatmutatie binnen M0B.
 
 ## Securitystatus
 
@@ -50,4 +55,4 @@
 
 ## Materiele keuze
 
-- M0A gebruikt alleen Git en standaard aanwezige command-line tools; geen hook, CI-configuratie, clone of dependency is toegevoegd omdat die buiten de begrensde mijlpaal vallen.
+- M0B gebruikt geen lockfile-generator of externe framework: `bootstrap.sh` herleidt de root via `docs/90-GOAL-PROMPT.md`, controleert release-tagobjecten rechtstreeks bij de remotes en schrijft de compacte, niet-secrete `versions.lock` atomair.
