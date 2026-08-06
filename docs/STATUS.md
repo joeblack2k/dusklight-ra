@@ -2,8 +2,8 @@
 
 ## Samenvatting
 
-- Datum/tijd: 2026-08-06, Europe/Amsterdam
-- Huidige fase: Phase 2 / M2B - live RA-catalogussync geblokkeerd
+- Datum/tijd: 2026-08-07, Europe/Amsterdam
+- Huidige fase: Phase 4 / M4A - offline ra-core Casual session kernel geimplementeerd
 - Baseline: igawa6 `v1.4.1-ds-2.6`, commit `0e181e7f201cdad2430b4c9a974984ee95d3078f`
 - Projecthistorie: M0B-bootstrapserie; actuele SHA via `git rev-parse HEAD`
 - Buildstatus: M1A baseline en M1B default/dev Android-debugbuilds geslaagd; M1B bouwde ook de Android ARM64 full-tree en `template_mod_package`; M1C sloot template-mod en daadwerkelijke gameplay op het device af
@@ -85,6 +85,7 @@
 - M3B sluit de generic HTTP-transportbinding voor `HttpService@1`. WinHTTP build/runtimebewijs blijft platformafhankelijk open, tenzij lokaal al een compiler beschikbaar is; geen RA-catalogus-, session-, ping-, award- of leaderboardpad is toegevoegd of uitgevoerd.
 - M3C heeft macOS-coretestbewijs en Android ARM64-native buildbewijs. De bestaande macOS-productioncache kan niet bouwen omdat zijn Ninja-programma ontbreekt; er is niet geherconfigureerd om fetch te vermijden. Windows-reparse/replacementgedrag is brongeimplementeerd maar hier niet met Windows compiler/runtime uitgevoerd.
 - M3D heeft source-, hosttest-, cached ARM64-native build- en APK-isolatiebewijs. Een ongewijzigde offline `:app:assembleRelease` blijft open: de lokale Gradle-cache mist `com.android.tools.lint:lint-gradle:31.13.2`. De offline Release-package/manifest/DEX-check is uitgevoerd met alleen de drie lint-vital-taken uitgesloten; er is niet gefetcht. Fysieke Android Keystore-persistentie/invalidation, AtomicFile `.bak`/`.new` recovery, debug-provider runtime-call en Release in-app login blijven expliciet open.
+- M4A is bewust alleen host-side protocolkernbewijs. `.dusk` package/ABI, HTTP/transport/live sessie, device-integratie, catalogus, opslag, queue, provider, UI, ping en award blijven open en zijn niet geimplementeerd of uitgevoerd.
 - De vendor package `dev.twilitrealm.dusk` was voor en na M1C afwezig volgens package metadata. Daarom blijft coexistence van beide package identities/provider authorities een externe open gate; M1C heeft de vendor package niet geinstalleerd of aangeraakt.
 - De companion visual gate blijft open: display-4-telemetrie is aanwezig, maar elke fysieke display-4-capture was zwart en de debug-DUMP broadcast leverde geen screenshotbestand op. Visuele companion-output is niet aangetoond.
 
@@ -104,6 +105,7 @@
 - Reports: `m1a-baseline-build.md`, `m1b-dev-package-device.md` en `m1c-approved-disc-device.md`, genegeerd onder `artifacts/reports/`.
 - Reports: `m3c-persistent-storage-service.md`, genegeerd onder `artifacts/reports/`, mode `0600`, SHA-256 `358f81d80f3e10c1fd056d0f3ed6ef6bdb1e7b575686778ce5c4d11cd0449b89`.
 - Reports: `m3d-secret-storage-service.md`, genegeerd onder `artifacts/reports/`, mode `0600`, SHA-256 `9db5ba65bd151fe45dc05a55029a43c4a9efacc29b8c41a9984a19620f62b6f2`.
+- Reports: `m4a-ra-core-session-kernel.md`, genegeerd onder `artifacts/reports/`, mode `0600`, SHA-256 `92c52e5cebfdc351e804bc029bf27afef877578846476c2b0e12b772b39cdb0e`; M4A-correctie wist volledige request-payloads en weigert generation-overflow zonder herhaalde mutatie.
 - Checksums: M3D current native `build/android-arm64/libmain.so` `1a9288523db6c3b55c4be6b4120801866ffc2c7979df11d7ad719548148a9988`; M3D current staged/APK ARM64-library `936de9e03849ed2f91e1ff1ee2a2a6b9737e91df6fa4804e48eb4d6444b2e477`.
 - Device captures: M1B en M1C private, mode `0600`; geredigeerde PID-log-, launch-, state-, telemetrie- en screenshotcapturen.
 
@@ -114,3 +116,4 @@
 - M1B gebruikt een afzonderlijke development package identity in plaats van een vendorpackage te vervangen. De provider en debug dump action volgen runtime package identity zodat beide APKs naast elkaar kunnen bestaan wanneer de vendorpackage werkelijk aanwezig is. De M1B devicegate houdt de feitelijke vendor-afwezigheid zichtbaar en vult die niet aan door installatie of launch.
 - M2A gebruikt NOD uitsluitend achter de hosttool-adapter; de hashgrens kent alleen `LogicalDiscView`. De hostbuild gebruikt NOD's eigen statische compressiefeatures omdat de standaard macOS-linkvariant een niet-geinstalleerde `libzstd` vereiste. Online bootstrap voert voor de gepinde checkout `cargo fetch --locked` uit; `tests/unit/test-rhash-repro.sh` bewijst daarna een offline hostbuild/CTest met dezelfde verse geisoleerde Cargo-cache. Dit houdt de build offline na bootstrap en voegt geen aparte dependency toe.
 - M2B1 gebruikt geen rcheevos-fork of handmatige source-slice: de normale pinned API-bronnen worden met function/data sections gebouwd en de macOS-linker verwijdert de niet-bereikbare protocolsecties. Definitionhashes zijn CommonCrypto SHA-256 over exact na JSON-unescaping gekopieerde UTF-8 bytes tot de eerste NUL; geen trim, normalisatie of newlineconversie.
+- M4A compileert alleen `rc_compat.c`, `rc_util.c`, `rc_api_common.c` en `rc_api_user.c`; `rc_api_runtime.c` en alle award/leaderboardimplementatie blijven buiten de hostbinary. De kernel gebruikt uitsluitend publieke startsession builder/parser-API's, houdt worker-completions onder een mutex vast en muteert ze pas op de creator/game-thread.
