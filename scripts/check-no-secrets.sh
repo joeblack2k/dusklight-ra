@@ -102,7 +102,7 @@ has_secret_content() {
           $0 ~ /(^|[?&[:space:]])(t|token|api_token)=[A-Za-z0-9_-]{32,64}([&[:space:]]|$)/) found = 1
     }
     END { exit(found ? 0 : 1) }
-  '
+  ' 2>/dev/null
 }
 
 scan_content() {
@@ -205,14 +205,14 @@ import zipfile
 MAX_UNCOMPRESSED = 64 * 1024 * 1024
 
 def unsafe(name):
-    if not name or "\0" in name or name.startswith(("/", "\\")):
+    if not name or name.startswith("/"):
         return True
     if re.match(r"^[A-Za-z]:", name):
         return True
-    body = name.rstrip("/\\")
+    body = name.rstrip("/")
     if not body:
         return True
-    return any(part in ("", ".", "..") for part in re.split(r"[/\\]", body))
+    return any(part in ("", ".", "..") for part in body.split("/"))
 
 try:
     with zipfile.ZipFile(sys.argv[1]) as archive:
@@ -220,17 +220,21 @@ try:
         total = 0
         records = []
         for index, info in enumerate(entries):
-            if unsafe(info.filename) or info.flag_bits & 1:
+            raw_name = info.orig_filename
+            if not raw_name or "\0" in raw_name:
+                raise ValueError
+            name = raw_name.replace("\\", "/")
+            if unsafe(name) or info.flag_bits & 1:
                 raise ValueError
             total += info.file_size
             if total > MAX_UNCOMPRESSED:
                 raise ValueError
             mode = stat.S_IFMT(info.external_attr >> 16)
             kind = b"D" if info.is_dir() else b"F" if mode in (0, stat.S_IFREG) else b"X"
-            name = os.fsencode(info.filename)
-            if b"\0" in name:
+            encoded_name = os.fsencode(name)
+            if b"\0" in encoded_name:
                 raise ValueError
-            records.append((index, name, kind))
+            records.append((index, encoded_name, kind))
         output = sys.stdout.buffer
         for index, name, kind in records:
             output.write(str(index).encode("ascii") + b"\0" + name + b"\0" + kind + b"\0")

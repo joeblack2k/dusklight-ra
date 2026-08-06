@@ -26,6 +26,8 @@ private_path=$'private synthetic\nfilename.txt'
 
 expect_fail() {
   local stderr_file="$temporary/scanner-stderr"
+  local line
+  local lines=0
   if "$@" >/dev/null 2>"$stderr_file"; then
     printf '%s\n' 'expected secret scanner failure' >&2
     exit 1
@@ -33,6 +35,17 @@ expect_fail() {
   if LC_ALL=C grep -Fq -- "$synthetic_token" "$stderr_file" ||
     LC_ALL=C grep -Fq -- "$private_path" "$stderr_file"; then
     printf '%s\n' 'secret scanner leaked synthetic test data' >&2
+    exit 1
+  fi
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    lines=$((lines + 1))
+    if [[ "$line" != 'secret scan: blocked category: '* ]]; then
+      printf '%s\n' 'secret scanner emitted non-category diagnostics' >&2
+      exit 1
+    fi
+  done < "$stderr_file"
+  if [[ "$lines" -eq 0 ]]; then
+    printf '%s\n' 'secret scanner emitted no failure category' >&2
     exit 1
   fi
 }
@@ -51,6 +64,42 @@ with zipfile.ZipFile(sys.argv[1], "w", compression=zipfile.ZIP_DEFLATED) as arch
 PY
 }
 
+write_raw_nul_archive() {
+  python3 - "$1" <<'PY'
+import sys
+import zipfile
+
+path = sys.argv[1]
+original = b"rawXnul.txt"
+crafted = b"raw\0nul.txt"
+with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+    archive.writestr(original.decode(), b"safe")
+data = bytearray(open(path, "rb").read())
+if data.count(original) != 2:
+    raise SystemExit(1)
+data = data.replace(original, crafted)
+with open(path, "wb") as output:
+    output.write(data)
+with zipfile.ZipFile(path) as archive:
+    info = archive.infolist()[0]
+    if "\0" not in info.orig_filename or "\0" in info.filename:
+        raise SystemExit(1)
+PY
+}
+
+write_large_archive() {
+  python3 - "$1" <<'PY'
+import sys
+import zipfile
+
+chunk = b"\0" * (1024 * 1024)
+with zipfile.ZipFile(sys.argv[1], "w", compression=zipfile.ZIP_DEFLATED) as archive:
+    with archive.open("large.bin", "w") as member:
+        for _ in range(65):
+            member.write(chunk)
+PY
+}
+
 printf '%s\n' \
   'RetroAchievements user: VUL_HIER_DE_GEBRUIKERSNAAM_IN' \
   'pass: VUL_HIER_HET_WACHTWOORD_IN' > safe.txt
@@ -61,15 +110,20 @@ git commit -qm 'safe baseline'
 expect_pass ./scripts/check-no-secrets.sh --tree
 
 mkdir "$temporary/failing-bin"
-printf '%s\n' '#!/usr/bin/env bash' 'exit 42' > "$temporary/failing-bin/awk"
+printf '%s\n' \
+  '#!/usr/bin/env bash' \
+  'printf "%s\n" "${LEAK_TOKEN:-}" "${LEAK_PATH:-}" >&2' \
+  'exit 42' > "$temporary/failing-bin/awk"
 chmod +x "$temporary/failing-bin/awk"
-PATH="$temporary/failing-bin:$PATH" expect_fail ./scripts/check-no-secrets.sh --tree
+LEAK_TOKEN="$synthetic_token" LEAK_PATH="$private_path" PATH="$temporary/failing-bin:$PATH" \
+  expect_fail ./scripts/check-no-secrets.sh --tree
 
 unusual_path=$'unusual name\nwith tab\tand spaces.txt'
 printf '%s\n' 'pass: VUL_HIER_HET_WACHTWOORD_IN' > "$unusual_path"
 git add -- "$unusual_path"
 expect_pass ./scripts/check-no-secrets.sh --staged
-PATH="$temporary/failing-bin:$PATH" expect_fail ./scripts/check-no-secrets.sh --staged
+LEAK_TOKEN="$synthetic_token" LEAK_PATH="$private_path" PATH="$temporary/failing-bin:$PATH" \
+  expect_fail ./scripts/check-no-secrets.sh --staged
 real_git=$(command -v git)
 printf '%s\n' \
   '#!/usr/bin/env bash' \
@@ -146,7 +200,8 @@ done
 weird_member=$'folder/*?[]\nexact.txt'
 write_archive artifacts/unusual-members.zip "$weird_member" 'pass: VUL_HIER_HET_WACHTWOORD_IN'
 expect_pass ./scripts/check-no-secrets.sh --artifacts
-PATH="$temporary/failing-bin:$PATH" expect_fail ./scripts/check-no-secrets.sh --artifacts
+LEAK_TOKEN="$synthetic_token" LEAK_PATH="$private_path" PATH="$temporary/failing-bin:$PATH" \
+  expect_fail ./scripts/check-no-secrets.sh --artifacts
 rm artifacts/unusual-members.zip
 
 write_archive artifacts/private-entry.zip 'docs/ra.md' 'pass: VUL_HIER_HET_WACHTWOORD_IN'
@@ -160,6 +215,22 @@ rm artifacts/posix-traversal.zip
 write_archive artifacts/windows-traversal.zip 'folder\..\escape.txt' 'safe'
 expect_fail ./scripts/check-no-secrets.sh --artifacts
 rm artifacts/windows-traversal.zip
+
+write_raw_nul_archive artifacts/raw-nul.zip
+expect_fail ./scripts/check-no-secrets.sh --artifacts
+rm artifacts/raw-nul.zip
+
+write_archive artifacts/backslash-private.zip 'docs\ra.md' 'safe'
+expect_fail ./scripts/check-no-secrets.sh --artifacts
+rm artifacts/backslash-private.zip
+
+write_archive artifacts/media-entry.zip 'game/disc.rvz' 'safe'
+expect_fail ./scripts/check-no-secrets.sh --artifacts
+rm artifacts/media-entry.zip
+
+write_large_archive artifacts/oversized.zip
+expect_fail ./scripts/check-no-secrets.sh --artifacts
+rm artifacts/oversized.zip
 
 printf '%s\n' 'not a zip archive' > artifacts/corrupt.zip
 expect_fail ./scripts/check-no-secrets.sh --artifacts
