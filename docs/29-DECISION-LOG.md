@@ -161,6 +161,35 @@ ARM64 native bouwt de productieobjecten uit bestaande cache.
 
 Supersedes: de PersistentStorageService-schets in `docs/14-HOST-SERVICE-PATCHES.md` met exists/list/fsync-optie.
 
+### D-016 — M3D SecretStorageService@1
+
+Status: accepted.
+
+Context: hostmods hadden bounded durable storage, maar geen generieke grens voor kleine secrets zonder
+callercontrolled filepaths, accountlogica of een onveilig desktopfallbackpad.
+
+Beslissing: M3D voegt een vierfunctie-ABI toe met exact `get/free/put/remove`, owner-aware gewiste
+`ResourceBuffer`-allocaties en een thin native core die alleen Android aan een Java Keystore-facade bindt. De
+Android-vrije crypto core berekent SHA-256 over fixed-domain plus drie exact little-endian length-prefixed bytevelden,
+gebruikt één per-identity AES-256-GCM AndroidKeyStore-key en valideert een volledig AAD-authenticated envelope.
+Metadata is private no-backup AtomicFile base/`.new`/`.bak`; de state-machine bewaart corrupt en
+key-invalidated evidence totdat remove ze expliciet verwijdert. Alle niet-Android calls zijn `UNAVAILABLE`.
+
+Alternatieven: `exists` of list toevoegen, KeyStore-aliasen met raw callerinput maken, desktopfilefallback,
+callerchosen paths, account/RA-specialisatie of bootstrapcode in main/release sources.
+
+Gevolgen: HostService-, loader- en HTTP-ABI blijven onaangeraakt. Debug-only bootstrapcode zit uitsluitend onder
+`app/src/debug`; Release bevat geen provider, parser, authority, frame magic of cachepad. M3D levert geen in-app
+login en geen device-Keystorebewijs.
+
+Tests/migratie: C-table/native core tests, JCE fake-repository tests, debug frame parser, fake-ADB stdin/provider
+trigger regression, default/Debug/Release standalone hostservices CTest, cached Android ARM64 native compile en
+offline Gradle manifest/DEX inspection. De fake metadatarepository test state outcomes; `AtomicFile` backup/new
+recovery heeft alleen Android bron-/compile-audit en geen runtimedevicebewijs.
+
+Supersedes: de SecretStorageService-schets in `docs/03-SECURITY-AND-CREDENTIALS.md` en
+`docs/14-HOST-SERVICE-PATCHES.md` met `exists`/desktopfallback.
+
 ## Format voor nieuwe beslissingen
 
 ```text

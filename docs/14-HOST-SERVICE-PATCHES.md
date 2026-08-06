@@ -109,14 +109,25 @@ Windows gebruikt reparse-point-checks, `FlushFileBuffers`, `ReplaceFileW` of eer
 
 ## `SecretStorageService@1`
 
-Functies:
+Status: gerealiseerd in M3D. Dit vervangt de eerdere schets met `delete`, `exists` en desktopfallback.
 
-- put bytes;
-- get bytes;
-- delete;
-- exists.
+Vaste tabelvolgorde: `get(ctx,key,ResourceBuffer*)`, owner-aware `free(ctx,buffer)`,
+`put(ctx,key,const void*,size_t)`, `remove(ctx,key)`. Resultcodes zijn in ABI-volgorde `OK`, `NOT_FOUND`,
+`INVALID_ARGUMENT`, `TOO_LARGE`, `UNAVAILABLE`, `CORRUPT`, `KEY_INVALIDATED`, `IO_ERROR`. Keys zijn 1..128
+lowercase ASCII `[a-z0-9_.-]` zonder leading dot; waarden zijn maximaal 64 KiB. De service accepteert alleen
+lowercase puntgescheiden mod-ID-labels `[a-z0-9_]`, maximaal 240 bytes totaal en 64 bytes per label, en normaliseert
+nooit legacy uppercase. Lege values lezen als `NULL`/0. Iedere get/failure leegt `out_buffer` zonder een oude buffer
+te free-en; caller freet eerst. Returned buffers zijn owner-bound en worden bij free en detach best effort gewist.
 
-De caller kiest een keynaam, geen pad. Android gebruikt Keystore. Desktop debug gebruikt een private filefallback met duidelijke warning, maar openbare Android-release vereist Keystore.
+Android gebruikt alleen per-identity nonexportable AES-256-GCM AndroidKeyStore-keys. Identiteit en alias komen uit
+de exact length-prefixed runtime application ID, mod-ID en key onder het vaste v1-domain. Private no-backup metadata
+gebruikt een begrensde, volledig geauthenticeerde envelope met 12-byte provider-IV en 128-bit tag. De group is
+base/`.new`/legacy `.bak`: `AtomicFile.openRead` herstelt aanwezige legacy `.bak` vóór de bounded read, base wint
+over stale `.new` en `.new` alleen is uncommitted cleanup. Non-regular artifacts weigeren fail-closed.
+Corrupt/key-invalidated evidence wordt door get niet verwijderd en blokkeert put tot expliciete remove. Remove
+verwijdert en verifieert eerst alle metadata-artifacts, daarna de alias; mislukte aliasdelete laat een herstelbare
+orphan achter. Dit is bron- en compilebewijs; Android-runtime recovery blijft een open fysieke gate. Niet-Android
+retourneert uitsluitend `UNAVAILABLE`, zonder filesystemfallback.
 
 ## `DiscService@1`
 

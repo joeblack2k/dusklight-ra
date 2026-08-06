@@ -41,40 +41,48 @@ Extra lege regels en Markdown-koppen mogen worden genegeerd. Ontbrekende, dubbel
 
 ## Android Keystore-ontwerp
 
-Maak een Java-helper, bijvoorbeeld `DuskSecretStore`, met:
+M3D gebruikt `SecretStorageService@1`, geen account- of RA-specifieke opslag. De vaste C-ABI exposeert exact
+`get`, owner-aware `free`, `put` en `remove`; er zijn geen `exists`, list, async of callergekozen paden. Keys zijn
+1..128 bytes lowercase `[a-z0-9_.-]` zonder leading dot, waarden maximaal 65536 bytes, en de service weigert
+legacy uppercase mod-ID's zonder normalisatie. Mod-ID's zijn lowercase `[a-z0-9_]` labels, maximaal 240 bytes totaal
+en 64 bytes per label.
 
-- een niet-exported API die alleen via JNI bereikbaar is;
-- een AES-256-GCM key in provider `AndroidKeyStore`;
-- alias per application ID en schema, bijvoorbeeld `dusklight-ra-secrets-v1`;
-- random IV per write;
-- ciphertext, IV en schema in private appstorage;
-- atomische write via tijdelijk bestand en rename;
-- delete- en rotatefunctie;
-- geen cloud backup voor tokenbestanden.
+`DuskSecretStoreCore` is Android-vrije Java 17-crypto met smalle key- en metadatarepositories. De Android-facade
+gebruikt per identiteit een niet-exportable AES-256-key in `AndroidKeyStore`, met alleen
+`PURPOSE_ENCRYPT|PURPOSE_DECRYPT`, GCM, `NoPadding`, verplichte gerandomiseerde encryptie en geen user-authentication
+of StrongBox-request. De identiteit is exact SHA-256 van het ASCII-v1-domain gevolgd door little-endian lengtes en de
+exacte UTF-8 runtime application ID, mod-ID en key. Alias is `dusk.secret.v1.<64 lowercase hex>`; metadata staat als
+`<hex>.bin` in private no-backup storage.
 
-De native `SecretStorageService` exposeert alleen `put`, `get`, `delete` en `exists`. Bufferownership en lengte zijn expliciet. Callers kunnen nooit een pad kiezen.
+Een envelope bevat vaste magic, little-endian versie/algoritme/IV-lengte/ciphertextlengte, 32-byte identity, 12-byte
+IV en ciphertext plus 16-byte GCM-tag. De volledige vaste header is AAD. Alle lengtechecks gebeuren voor allocatie;
+identityvergelijking is constant-time. Malformed records, tagfouten en trailing bytes zijn `CORRUPT`; committed
+metadata met ontbrekende of permanent ongeldige key is `KEY_INVALIDATED`. Een bestaande corrupt of
+key-invalidated record blokkeert `put` totdat `remove` expliciet alle metadata-artifacts en daarna de alias verwijdert.
+Niet-Android backends geven uitsluitend `UNAVAILABLE`; er bestaat geen desktopfallback.
 
 ## Debug-bootstrap via ADB
 
-Voor een debuggable build mag de agent een one-shot bootstrapbestand via stdin in private appstorage schrijven:
+Alleen de debug source-set bevat `DuskSecretBootstrapCore` en de niet-geexporteerde
+`DuskSecretBootstrapProvider`, met authority `${applicationId}.dusklight-secret-bootstrap-v1`. Het frame ligt op
+exact `getCacheDir()/dusklight-secret-bootstrap-v1/frame.bin`: magic, little-endian versie/mod/key/valuelengtes en
+exacte bytes, zonder trailing data. De parser valideert mod-ID en key opnieuw omdat dit pad native overslaat.
 
-```bash
-python3 scripts/render-ra-bootstrap.py docs/ra.md | \
-  adb shell "run-as $PACKAGE sh -c 'umask 077; mkdir -p files/bootstrap; cat > files/bootstrap/ra.json'"
-```
-
-Regels:
-
-- het JSON komt niet in `/sdcard` of `/data/local/tmp`;
-- het commando bevat geen secret in argv;
-- de app leest het slechts eenmaal;
-- na succesvolle of definitief mislukte verwerking wordt het bestand verwijderd;
-- releasebuilds ondersteunen deze bootstrap niet;
-- een debug-bootstrap mag geen testmodus activeren en geen achievement awarderen.
+`platforms/android/scripts/bootstrap-secret.py` accepteert uitsluitend gevalideerde package/mod/key-argumenten en
+leest de waarde beperkt tot 64 KiB van stdin. Het frame bestaat alleen in memory en gaat via exact
+`adb shell run-as <package> sh -c <fixed script>` naar een private `umask 077`-tempfile, `chmod 600` en atomische
+rename. Diezelfde vaste script roept daarna de niet-geexporteerde provider via `/system/bin/content` als de run-as UID
+aan, accepteert alleen providerresultaat `code=0` en heeft een trap voor de tempfile. Er zijn geen secretbytes in
+argv, environment, stdout/stderr, hostbestand, `/sdcard` of `/data/local/tmp`. De provider verwijdert en verifieert
+het frame op `OK`, `INVALID_ARGUMENT`, `TOO_LARGE`, `CORRUPT` of `KEY_INVALIDATED`, en bewaart het alleen bij
+transient `UNAVAILABLE`/`IO_ERROR` voor retry. Releasebronnen, manifest en DEX bevatten geen bootstrapclass,
+authority, frame magic of cachepad.
 
 ## Productielogin
 
-De release krijgt een eenvoudige in-app loginpagina. Wachtwoordinvoer gebruikt masked text, wordt niet gecachet en verdwijnt na login. Logout verwijdert token, accountcache en pending intents pas nadat de gebruiker de actie expliciet heeft gekozen; de lokale achievementmapping zelf blijft behouden.
+**OPEN:** de release heeft nog geen in-app login. M3D bewijst uitsluitend de algemene Keystore-opslaggrens en dat
+Release geen debug-bootstrap of desktopfallback bevat. Een toekomstige login moet masked invoer gebruiken, geen
+wachtwoord cachen en token/accountcache pas na expliciete logout verwijderen; die productflow valt buiten M3D.
 
 ## Tokenfouten
 
