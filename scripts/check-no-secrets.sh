@@ -340,6 +340,7 @@ scan_artifact_directory() {
     block 'artifact traversal failure'
   else
     while IFS= read -r -d '' path; do
+      [[ -L "$path" ]] && { scan_file "$path"; continue; }
       case "$path" in
         *.apk|*.zip|*.dusk) scan_archive "$path" ;;
         *) scan_file "$path" ;;

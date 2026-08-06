@@ -190,6 +190,11 @@ git commit -qm 'gitlink fixture'
 expect_fail ./scripts/check-no-secrets.sh --tree
 
 mkdir artifacts
+write_archive "$temporary/external-safe.zip" 'safe.txt' 'pass: VUL_HIER_HET_WACHTWOORD_IN'
+ln -s ../external-safe.zip artifacts/archive-link.zip
+expect_fail ./scripts/check-no-secrets.sh --artifacts
+rm artifacts/archive-link.zip "$temporary/external-safe.zip"
+
 for extension in zip apk dusk; do
   archive="artifacts/compressed-secret.$extension"
   write_archive "$archive" 'payload.txt' "pass: $synthetic_token"
