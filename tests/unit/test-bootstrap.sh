@@ -9,6 +9,8 @@ source "$root/scripts/bootstrap.sh"
 
 [[ "$DUSKLIGHT_M3A_COMMIT" == '1ab2d03e3c1946f3768fc0c836376ef1af0c1b86' ]]
 [[ "$DUSKLIGHT_M3A_BRANCH" == 'feature/host-services-v1' ]]
+[[ "$DUSKLIGHT_M3B_COMMIT" == '13bf0618864d03eb080120c542ea29d38fc990bc' ]]
+[[ "$DUSKLIGHT_M3B_BRANCH" == 'feature/host-services-v1' ]]
 
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/dusk-bootstrap-test.XXXXXX")
 trap 'rm -rf "$scratch"' EXIT

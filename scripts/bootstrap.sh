@@ -9,6 +9,8 @@ readonly DUSKLIGHT_M1B_COMMIT=6616937e17dfcd81159c07131333c95de7447b4e
 readonly DUSKLIGHT_M1B_BRANCH=feature/ra-development-package-v1
 readonly DUSKLIGHT_M3A_COMMIT=1ab2d03e3c1946f3768fc0c836376ef1af0c1b86
 readonly DUSKLIGHT_M3A_BRANCH=feature/host-services-v1
+readonly DUSKLIGHT_M3B_COMMIT=13bf0618864d03eb080120c542ea29d38fc990bc
+readonly DUSKLIGHT_M3B_BRANCH=feature/host-services-v1
 readonly RCHEEVOS_URL=https://github.com/RetroAchievements/rcheevos.git
 readonly RCHEEVOS_TAG=v12.4.0
 readonly RCHEEVOS_TAG_OBJECT=7572a3b86e7dac4b2f053f4a21b7793af093e97b
@@ -141,6 +143,10 @@ sync_dusklight() {
   local repository=$1 head
   if is_git_checkout "$repository" &&
       head=$(git -C "$repository" rev-parse --verify HEAD 2>/dev/null); then
+    if [[ "$head" == "$DUSKLIGHT_M3B_COMMIT" ]]; then
+      preflight_checkout "$repository" "$DUSKLIGHT_M3B_COMMIT" Dusklight "$DUSKLIGHT_M3B_BRANCH"
+      return
+    fi
     if [[ "$head" == "$DUSKLIGHT_M3A_COMMIT" ]]; then
       preflight_checkout "$repository" "$DUSKLIGHT_M3A_COMMIT" Dusklight "$DUSKLIGHT_M3A_BRANCH"
       return
@@ -173,7 +179,9 @@ verify_dusklight_offline() {
   is_git_checkout "$repository" ||
     fail 'Dusklight path is not a Git checkout'
   head=$(git -C "$repository" rev-parse HEAD)
-  if [[ "$head" == "$DUSKLIGHT_M3A_COMMIT" ]]; then
+  if [[ "$head" == "$DUSKLIGHT_M3B_COMMIT" ]]; then
+    preflight_checkout "$repository" "$DUSKLIGHT_M3B_COMMIT" Dusklight "$DUSKLIGHT_M3B_BRANCH"
+  elif [[ "$head" == "$DUSKLIGHT_M3A_COMMIT" ]]; then
     preflight_checkout "$repository" "$DUSKLIGHT_M3A_COMMIT" Dusklight "$DUSKLIGHT_M3A_BRANCH"
   elif [[ "$head" == "$DUSKLIGHT_M1B_COMMIT" ]]; then
     preflight_checkout "$repository" "$DUSKLIGHT_M1B_COMMIT" Dusklight "$DUSKLIGHT_M1B_BRANCH"

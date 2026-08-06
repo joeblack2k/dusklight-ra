@@ -117,6 +117,22 @@ Tests/migratie: standalone CMake/CTest met C-ABI compile-unit, expliciete ASCII 
 
 Supersedes: none.
 
+### D-014 — M3B HttpService transportbinding
+
+Status: accepted.
+
+Context: M3A had de stabiele `HttpService@1` C-ABI, lifecycle en enkele worker al vastgelegd maar beëindigde iedere request offline als unavailable.
+
+Beslissing: M3B bindt de standaardexecutor aan de bestaande synchrone Dusklight-transportlaag zonder C-ABI-, worker- of lifecyclewijziging. GET blijft source-compatible; de interne request draagt methode en bytebody. De publieke service accepteert alleen zichtbare ASCII-URLbytes en HTAB/printbare ASCII headerwaarden. Iedere backend hanteert HTTPS-only targets, maximaal vijf redirects onder één deadline, uitsluitend POST-conversie op 301/302/303, methode/bodybehoud op 307/308 en cross-origin credentialstripping. WinHTTP ververst operationele time-outs op de request-handle. Responses worden tijdens ontvangst begrensd en de kern wist elke foutpayload.
+
+Alternatieven: een tweede async transportlaag, een productie-factory, platformonafhankelijke sockets of een ABI-minorbump.
+
+Gevolgen: mods krijgen transportuitkomst via de bestaande M3A completionroute; non-2xx HTTP-statussen blijven geldige transportuitkomsten. Android `HttpURLConnection` blijft niet onderbreekbaar tijdens een call, waardoor cancellation pas na de begrensde call als canceled completion zichtbaar wordt.
+
+Tests/migratie: default/Debug/Release hostservices CTest met fake native en Java HTTPS-transport, inclusief URL/header-bytegrenzen en redirected GET-contentheaders, macOS NSURLSession/libcurl gerichte compile, offline Android ARM64 native build en Debug-APK. WinHTTP is bron-geaudit; er was op de macOS-host geen Windows cross-compiler of runtime.
+
+Supersedes: D-013's offline-executorbeslissing, niet de v1 C-ABI of lifecycle.
+
 ## Format voor nieuwe beslissingen
 
 ```text
