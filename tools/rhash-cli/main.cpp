@@ -36,7 +36,7 @@ ExitCode fail(ExitCode code, const char* category) {
 bool read_private_path(const std::string& filename, std::string& path) {
   struct stat metadata {};
   if (stat(filename.c_str(), &metadata) != 0 || !S_ISREG(metadata.st_mode) ||
-      (metadata.st_mode & 0077) != 0) {
+      (metadata.st_mode & 0077) != 0 || metadata.st_size < 1 || metadata.st_size > 4097) {
     return false;
   }
 

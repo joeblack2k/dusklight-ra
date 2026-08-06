@@ -69,6 +69,22 @@ Status: definitief scopebesluit.
 
 Catalogiseren is toegestaan; submitten vereist later een afzonderlijk ontwerp.
 
+### D-011 — Logische disc-hashgrens
+
+Status: accepted.
+
+Context: rcheevos verwacht een file-reader met callbacks zonder `userdata` op `open`, terwijl GameCube-media via NOD als logische bytes uit ISO, CISO en RVZ moet worden gelezen.
+
+Beslissing: `LogicalDiscView` bevat uitsluitend context, logische grootte en exact `read_at`. De GameCube-adapter initialiseert een eigen rcheevos-iterator, installeert daarop de vijf file callbacks en gebruikt scoped `thread_local` invocation context. Fouten bij open/seek/read blijven sticky; de callback vult een mislukte read met nul zodat rcheevos niet op ongedefinieerde bytes doorparset, en accepteert daarna nooit de hash.
+
+Alternatieven: globale/deprecated rcheevos filereadercallbacks, padgebaseerde directe IO, of een afgeleide GameCube-hashimplementatie.
+
+Gevolgen: NOD blijft een CLI/containeradapterdetail; runtime kan later dezelfde grens via `DiscService` invullen. De hosttool bouwt NOD met zijn statische compressiefeatures om offline te linken zonder lokale `libzstd`.
+
+Tests/migratie: synthetische gefragmenteerde/exacte reads en seek/read/EOF-fouten; CISO- en RVZ-eindcontrole via de CLI.
+
+Supersedes: none.
+
 ## Format voor nieuwe beslissingen
 
 ```text

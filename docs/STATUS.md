@@ -3,7 +3,7 @@
 ## Samenvatting
 
 - Datum/tijd: 2026-08-06, Europe/Amsterdam
-- Huidige fase: Phase 1 / M1B - generiek development package en dev-only devicebewijs
+- Huidige fase: Phase 2 / M2A - host GameCube-discidentiteit en rcheevos-hash
 - Baseline: igawa6 `v1.4.1-ds-2.6`, commit `0e181e7f201cdad2430b4c9a974984ee95d3078f`
 - Projecthistorie: M0B-bootstrapserie; actuele SHA via `git rev-parse HEAD`
 - Buildstatus: M1A baseline en M1B default/dev Android-debugbuilds geslaagd; M1B bouwde ook de Android ARM64 full-tree en `template_mod_package`
@@ -33,11 +33,18 @@
 - M1B bouwde de bestaande officiële `template_mod_package` tegen de Android ARM64 full-tree. Het archive is ZIP-getest, bevat AArch64 code en de drie lifecycle exports. De huidige upstream ModSDK-packageopdracht bevat de identieke `android-aarch64.so` tweemaal; dit is gelogd maar niet buiten scope aangepast.
 - M1B streamde uitsluitend `template_mod.dusk` naar private development-app storage via ADB stdin/run-as, startte alleen de development `DuskActivity` met Vulkan en zonder DVD/media, en behield PID-gefilterde geredigeerde log-, launch-, state- en screenshotcapturen als ignored private evidence met mode `0600`.
 - M1B observeerde een koude development launch met actieve foreground process/provider en geen crash/ANR-marker. Daarna is uitsluitend de development package geforce-stopt; deze blijft geinstalleerd.
+- M2A pinte NOD `v2.0.0-alpha.10` op `dc18d2ff129f05228b8510ea092d8b24c290a49a` in de genegeerde `third_party/nod/` checkout. De bootstrap accepteert de expliciet geaccepteerde M1B Dusklight-commit read-only en initialiseert lege genegeerde checkoutdoelen niet langer als outer Git-worktree.
+- M2A bouwde `tools/rhash-cli` offline met host-CMake/Ninja, rcheevos `v12.4.0` hashsubset en de gepinde NOD-FFI met NOD's statische compressiefeatures. Er is geen Dolphin-code, globale/deprecated rcheevos-filereadercallback of NOD-type in de herbruikbare hashgrens gebruikt.
+- De container-agnostische `LogicalDiscView` installeert na iteratorinitialisatie alle vijf per-iterator callbacks. Callbackfouten zijn sticky, bounds-gecontroleerd en vullen de genegeerde readbuffer deterministisch met nul, zodat rcheevos na een fout geen ongedefinieerde bytes kan verwerken; een gegenereerde hash met enige callbackfout wordt verworpen.
+- Synthetische adaptertests bewijzen de onafhankelijk berekende GameCube-MD5, gefragmenteerde exacte reads en fail-closed seek/read/EOF-fouten. CLI/selectorprocesstests bewijzen exit/status, compact rode JSON, padredactie, private inputbestanden, prioriteit ISO/CISO/RVZ en conflictweigering.
+- De read-only eindcontrole via de voltooide CLI bevestigde afzonderlijk voor één lokale CISO en één lokale RVZ: `GZ2E01`, `0d02d0c796d09d6df9109ffba0dca877`, `supported=true`. Er zijn geen mediapaden, titels of NOD-fouten gelogd.
+- `scripts/select-disc.sh` scant maximaal twee directoryniveaus, weigert conflicterende rode identiteiten en schrijft alleen de gekozen approved path naar `.state/private/disc-path` met mode `0600`. Het scanbare rode bewijs staat atomair in `.state/disc-identity.json`; het bevat geen pad.
 
 ## Bevestigde pins en omgeving
 
 - Dusklight: igawa6 `v1.4.1-ds-2.6` op commit `0e181e7f201cdad2430b4c9a974984ee95d3078f`.
 - rcheevos: annotated tag `v12.4.0`, tag object `7572a3b86e7dac4b2f053f4a21b7793af093e97b`, gepelde commit `2ad0b8672f68a48148620164510b963039e49eb1`.
+- NOD: lightweight tag `v2.0.0-alpha.10`, commit `dc18d2ff129f05228b8510ea092d8b24c290a49a`.
 - Host: macOS arm64 met Apple Clang 21.0.0, CMake 4.4.1, Python 3.14.6, JDK 17.0.20, Android NDK 29.0.14206865, SDK-Ninja 1.10.2 en ADB 1.0.41.
 - Android SDK/CMake package 3.22.1 levert de geselecteerde Ninja; de source gebruikt de host-CMake 4.4.1, omdat de source minimaal CMake 3.25 vereist.
 - M1A gebruikte Gradle wrapper 8.13 en Android SDK Build Tools 35.0.0. Gradle heeft dit vereiste Build Tools-package tijdens de officiele build opgelost.
@@ -46,8 +53,7 @@
 
 ## Openstaande gates
 
-- M1B heeft geen rcheevos-build, discidentiteit, media-inspectie of RA-code gestart. M2 blijft de eerste mogelijke disc-start gate.
-- Compressed CISO/RVZ-media vereisen later logische NOD-toegang; er is geen media-inhoud geinspecteerd.
+- M2A heeft uitsluitend host-side identity/hash afgerond. Runtime `DiscService`, RA-core, catalogus, Android-integratie en elke netwerk- of awardactie blijven buiten scope.
 - De development package is op AYN Thor / `arm64-v8a` geinstalleerd en dev-only gestart. De vendor package `dev.twilitrealm.dusk` was voor en na M1B afwezig volgens package metadata. Daarom is coexistence van beide package identities/provider authorities een externe open gate; M1B heeft de vendor package niet geinstalleerd of aangeraakt.
 - De template-mod marker blijft formeel pending M2: zonder bruikbare DVD staat de host bewust in de prelaunch loop voordat `ModLoader::init()` wordt aangeroepen. De marker is niet als zonder-disc succes geclaimd.
 
@@ -73,3 +79,4 @@
 - M0B gebruikt geen lockfile-generator of externe framework: `bootstrap.sh` herleidt de root via `docs/90-GOAL-PROMPT.md`, controleert release-tagobjecten rechtstreeks bij de remotes, bewaart lokale checkout- en lockfilewijzigingen door te stoppen, schrijft `versions.lock` atomair en draait daarna de root-secretguard.
 - M1A behoudt de upstream CMake- en Gradle-commando's exact. Omdat de via `env-android.sh` gevonden Homebrew Rust geen lokaal `aarch64-linux-android` target had, koos de build uitsluitend de reeds geinstalleerde rustup-stable Cargo/Rustc via `PATH`; er is geen toolchain geinstalleerd, geen source aangepast en geen wrapper toegevoegd.
 - M1B gebruikt een afzonderlijke development package identity in plaats van een vendorpackage te vervangen. De provider en debug dump action volgen runtime package identity zodat beide APKs naast elkaar kunnen bestaan wanneer de vendorpackage werkelijk aanwezig is. De M1B devicegate houdt de feitelijke vendor-afwezigheid zichtbaar en vult die niet aan door installatie of launch.
+- M2A gebruikt NOD uitsluitend achter de hosttool-adapter; de hashgrens kent alleen `LogicalDiscView`. De hostbuild gebruikt NOD's eigen statische compressiefeatures omdat de standaard macOS-linkvariant een niet-geinstalleerde `libzstd` vereiste. Dit houdt de build offline na bootstrap en voegt geen aparte dependency toe.
