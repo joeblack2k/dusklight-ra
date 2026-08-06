@@ -11,6 +11,27 @@ source "$root/scripts/bootstrap.sh"
 [[ "$DUSKLIGHT_M3A_BRANCH" == 'feature/host-services-v1' ]]
 [[ "$DUSKLIGHT_M3B_COMMIT" == '13bf0618864d03eb080120c542ea29d38fc990bc' ]]
 [[ "$DUSKLIGHT_M3B_BRANCH" == 'feature/host-services-v1' ]]
+[[ "$DUSKLIGHT_M3C_COMMIT" == "$(git -C "$root/src/dusklight" rev-parse HEAD)" ]]
+[[ "$DUSKLIGHT_M3C_BRANCH" == 'feature/host-services-v1' ]]
+[[ "$M3C_PERSISTENT_STORAGE_SERVICE_ID" == 'dev.twilitrealm.dusklight.persistent_storage' ]]
+[[ "$M3C_PERSISTENT_STORAGE_QUOTA_MAX" == 16777216 ]]
+[[ "$M3C_PERSISTENT_STORAGE_QUOTA_FILES" == 256 ]]
+
+m3c_lock=$(write_m3c_lock_fields)
+for field in \
+  "DUSKLIGHT_M3C_COMMIT=$DUSKLIGHT_M3C_COMMIT" \
+  "DUSKLIGHT_M3C_BRANCH=$DUSKLIGHT_M3C_BRANCH" \
+  "M3C_PERSISTENT_STORAGE_SERVICE_ID=$M3C_PERSISTENT_STORAGE_SERVICE_ID" \
+  "M3C_PERSISTENT_STORAGE_SERVICE_VERSION=$M3C_PERSISTENT_STORAGE_SERVICE_VERSION" \
+  "M3C_PERSISTENT_STORAGE_PATH_MAX=$M3C_PERSISTENT_STORAGE_PATH_MAX" \
+  "M3C_PERSISTENT_STORAGE_SEGMENT_MAX=$M3C_PERSISTENT_STORAGE_SEGMENT_MAX" \
+  "M3C_PERSISTENT_STORAGE_FILE_MAX=$M3C_PERSISTENT_STORAGE_FILE_MAX" \
+  "M3C_PERSISTENT_STORAGE_QUOTA_MAX=$M3C_PERSISTENT_STORAGE_QUOTA_MAX" \
+  "M3C_PERSISTENT_STORAGE_QUOTA_FILES=$M3C_PERSISTENT_STORAGE_QUOTA_FILES" \
+  "M3C_HOSTSERVICES_CTEST_CONFIGS=$M3C_HOSTSERVICES_CTEST_CONFIGS"; do
+  [[ "$m3c_lock" == *"$field"* ]]
+  grep -Fxq "$field" "$root/versions.lock"
+done
 
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/dusk-bootstrap-test.XXXXXX")
 trap 'rm -rf "$scratch"' EXIT
@@ -40,6 +61,13 @@ expect_failure() {
   set -e
   [[ "$status" -ne 0 && "$output" == *"$expected"* ]]
 }
+
+verify_dusklight_offline "$root/src/dusklight"
+sync_dusklight "$root/src/dusklight"
+wrong_dusklight="$scratch/wrong-dusklight"
+init_repo "$wrong_dusklight"
+commit_file "$wrong_dusklight" state.txt wrong >/dev/null
+expect_failure 'accepted pins' verify_dusklight_offline "$wrong_dusklight"
 
 unborn_checkout="$scratch/unborn-checkout"
 init_repo "$unborn_checkout"

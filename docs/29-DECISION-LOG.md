@@ -133,6 +133,34 @@ Tests/migratie: default/Debug/Release hostservices CTest met fake native en Java
 
 Supersedes: D-013's offline-executorbeslissing, niet de v1 C-ABI of lifecycle.
 
+### D-015 — M3C PersistentStorageService@1
+
+Status: accepted; corrected M3C pin `e07b33ffe50ab00031ccd6788b2de66539466857`.
+
+Context: code mods hadden alleen een startup-wiped `HostService::mod_dir`, terwijl durable generieke moddata een
+bounded, recoverybare hostgrens nodig heeft zonder de HostService- of loader-ABI te verbreden.
+
+Beslissing: `PersistentStorageService@1` biedt uitsluitend synchrone `read`, owner-aware `free`, `write` en `remove`.
+De service gebruikt `ConfigPath/mod_storage/<portable mod id>`, een 2 MiB envelope met versie/little-endian lengte en
+FNV-1a-64-corruptiedetectie, vaste verborgen temp/backup-sidecars, één globale mutex en quota van 16 MiB/256 logische
+bestanden. Geldig target wint recovery, daarna backup en temp. Paden en mod-ID's hebben een service-lokale portable
+grammar met lowercase usersegmenten; symlinks/reparse points worden geweigerd. Read/remove maken geen parents aan en
+write doet quota-accounting voor parentcreatie en hercontrole voor replacement. Dit is namespace-isolatie voor
+servicegebruik, geen OS-sandbox voor native code.
+
+Alternatieven: `mod_dir` durable maken, de loader-ID-validator verbreden, list/exists/handles toevoegen, een index
+toevoegen of een fsync-keuze exporteren.
+
+Gevolgen: bestaande HostService-, loader- en HTTP-ABI blijven onaangeraakt. De quota-scan herstelt en telt alle
+logische groepen onder de modroot; de O(n)-scan is bewust begrensd op 256 bestanden. Windows replacementmetadata blijft
+best effort na de platformprimitive.
+
+Tests/migratie: standalone C-table roundtrip plus default/Debug/Release CTest dekken ABI, validation, namespace,
+symlink, quota, owner/detach, concurrentie, crashsidecars, corruptieprioriteit en remove-non-resurrection. Android
+ARM64 native bouwt de productieobjecten uit bestaande cache.
+
+Supersedes: de PersistentStorageService-schets in `docs/14-HOST-SERVICE-PATCHES.md` met exists/list/fsync-optie.
+
 ## Format voor nieuwe beslissingen
 
 ```text

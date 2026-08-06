@@ -11,6 +11,16 @@ readonly DUSKLIGHT_M3A_COMMIT=1ab2d03e3c1946f3768fc0c836376ef1af0c1b86
 readonly DUSKLIGHT_M3A_BRANCH=feature/host-services-v1
 readonly DUSKLIGHT_M3B_COMMIT=13bf0618864d03eb080120c542ea29d38fc990bc
 readonly DUSKLIGHT_M3B_BRANCH=feature/host-services-v1
+readonly DUSKLIGHT_M3C_COMMIT=e07b33ffe50ab00031ccd6788b2de66539466857
+readonly DUSKLIGHT_M3C_BRANCH=feature/host-services-v1
+readonly M3C_PERSISTENT_STORAGE_SERVICE_ID=dev.twilitrealm.dusklight.persistent_storage
+readonly M3C_PERSISTENT_STORAGE_SERVICE_VERSION=1.0
+readonly M3C_PERSISTENT_STORAGE_PATH_MAX=240
+readonly M3C_PERSISTENT_STORAGE_SEGMENT_MAX=64
+readonly M3C_PERSISTENT_STORAGE_FILE_MAX=2097152
+readonly M3C_PERSISTENT_STORAGE_QUOTA_MAX=16777216
+readonly M3C_PERSISTENT_STORAGE_QUOTA_FILES=256
+readonly M3C_HOSTSERVICES_CTEST_CONFIGS=default,Debug,Release
 readonly RCHEEVOS_URL=https://github.com/RetroAchievements/rcheevos.git
 readonly RCHEEVOS_TAG=v12.4.0
 readonly RCHEEVOS_TAG_OBJECT=7572a3b86e7dac4b2f053f4a21b7793af093e97b
@@ -143,6 +153,10 @@ sync_dusklight() {
   local repository=$1 head
   if is_git_checkout "$repository" &&
       head=$(git -C "$repository" rev-parse --verify HEAD 2>/dev/null); then
+    if [[ "$head" == "$DUSKLIGHT_M3C_COMMIT" ]]; then
+      preflight_checkout "$repository" "$DUSKLIGHT_M3C_COMMIT" Dusklight "$DUSKLIGHT_M3C_BRANCH"
+      return
+    fi
     if [[ "$head" == "$DUSKLIGHT_M3B_COMMIT" ]]; then
       preflight_checkout "$repository" "$DUSKLIGHT_M3B_COMMIT" Dusklight "$DUSKLIGHT_M3B_BRANCH"
       return
@@ -179,7 +193,9 @@ verify_dusklight_offline() {
   is_git_checkout "$repository" ||
     fail 'Dusklight path is not a Git checkout'
   head=$(git -C "$repository" rev-parse HEAD)
-  if [[ "$head" == "$DUSKLIGHT_M3B_COMMIT" ]]; then
+  if [[ "$head" == "$DUSKLIGHT_M3C_COMMIT" ]]; then
+    preflight_checkout "$repository" "$DUSKLIGHT_M3C_COMMIT" Dusklight "$DUSKLIGHT_M3C_BRANCH"
+  elif [[ "$head" == "$DUSKLIGHT_M3B_COMMIT" ]]; then
     preflight_checkout "$repository" "$DUSKLIGHT_M3B_COMMIT" Dusklight "$DUSKLIGHT_M3B_BRANCH"
   elif [[ "$head" == "$DUSKLIGHT_M3A_COMMIT" ]]; then
     preflight_checkout "$repository" "$DUSKLIGHT_M3A_COMMIT" Dusklight "$DUSKLIGHT_M3A_BRANCH"
@@ -259,6 +275,19 @@ record_submodules() {
     LC_ALL=C sort
 }
 
+write_m3c_lock_fields() {
+  printf 'DUSKLIGHT_M3C_COMMIT=%s\n' "$DUSKLIGHT_M3C_COMMIT"
+  printf 'DUSKLIGHT_M3C_BRANCH=%s\n' "$DUSKLIGHT_M3C_BRANCH"
+  printf 'M3C_PERSISTENT_STORAGE_SERVICE_ID=%s\n' "$M3C_PERSISTENT_STORAGE_SERVICE_ID"
+  printf 'M3C_PERSISTENT_STORAGE_SERVICE_VERSION=%s\n' "$M3C_PERSISTENT_STORAGE_SERVICE_VERSION"
+  printf 'M3C_PERSISTENT_STORAGE_PATH_MAX=%s\n' "$M3C_PERSISTENT_STORAGE_PATH_MAX"
+  printf 'M3C_PERSISTENT_STORAGE_SEGMENT_MAX=%s\n' "$M3C_PERSISTENT_STORAGE_SEGMENT_MAX"
+  printf 'M3C_PERSISTENT_STORAGE_FILE_MAX=%s\n' "$M3C_PERSISTENT_STORAGE_FILE_MAX"
+  printf 'M3C_PERSISTENT_STORAGE_QUOTA_MAX=%s\n' "$M3C_PERSISTENT_STORAGE_QUOTA_MAX"
+  printf 'M3C_PERSISTENT_STORAGE_QUOTA_FILES=%s\n' "$M3C_PERSISTENT_STORAGE_QUOTA_FILES"
+  printf 'M3C_HOSTSERVICES_CTEST_CONFIGS=%s\n' "$M3C_HOSTSERVICES_CTEST_CONFIGS"
+}
+
 write_lock() {
   local root=$1 dusk=$2 rcheevos=$3 nod=$4 lock_temp
   preflight_lock "$root"
@@ -273,6 +302,7 @@ write_lock() {
     printf '%s\n' 'DUSKLIGHT_TAG_TYPE=lightweight'
     printf 'DUSKLIGHT_TAG_TARGET_COMMIT=%s\n' "$DUSKLIGHT_COMMIT"
     printf 'DUSKLIGHT_RELEASE_COMMIT=%s\n' "$DUSKLIGHT_COMMIT"
+    write_m3c_lock_fields
     record_submodules "$dusk"
     printf 'RCHEEVOS_URL=%s\n' "$RCHEEVOS_URL"
     printf '%s\n' 'RCHEEVOS_REMOTE=origin'

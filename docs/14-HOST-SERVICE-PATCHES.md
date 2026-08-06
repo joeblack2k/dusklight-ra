@@ -71,19 +71,41 @@ Behoud bestaande bodylimiet, timeout, HTTPS-check en redirectcontrole. Verwijder
 
 ## `PersistentStorageService@1`
 
-Per-mod sandbox onder de actieve Dusklight-datafolder, niet in de startup-wiped scratchmap.
+Status: gerealiseerd in M3C op `e07b33ffe50ab00031ccd6788b2de66539466857`. Dit vervangt de eerdere schets met
+`exists`, `list` en een fsync-optie.
 
-Functies:
+Per-mod durable namespace onder de actieve Dusklight-datafolder:
+`ConfigPath/mod_storage/<portable mod id>`. Dit is service-namespace-isolatie, geen OS-sandbox tegen native code in
+hetzelfde proces. De startup-wiped `HostService::mod_dir` blijft uitsluitend scratchruimte.
+
+Vaste `PersistentStorageService@1`-tabel:
 
 - read whole file;
+- owner-aware free;
 - atomic write;
-- delete;
-- exists;
-- list onder één prefix;
-- fsync-optie voor kritieke intents;
-- quota en pathvalidatie.
+- remove.
 
-Paden zijn relatief; `..`, absolute paden en symlinks buiten sandbox worden geweigerd.
+Geen list/exists/async/handles/herstel-API/fsync-keuze. `ResourceBuffer` volgt ResourceService: een leeg bestand is
+`NULL`/0, wrong-owner free laat de buffer intact en detach reclaimt lekkende buffers. De tabel gebruikt precies één
+succesresultaat `OK`, gevolgd door `NOT_FOUND`, `INVALID_ARGUMENT`, `TOO_LARGE`, `QUOTA_EXCEEDED`, `CORRUPT` en
+`IO_ERROR`.
+
+De service accepteert alleen portable lowercase puntgescheiden mod-ID-labels en portable ASCII-paden met
+`[a-z0-9_.-]`-segmenten. Alle traversal-, drive-, UNC-, backslash-, colon-, leading-dot-, trailing-dot/space- en
+Windows-device-aliaspaden worden geweigerd voor filesystemwerk. Limieten: pad 240 bytes, segment 64 bytes, waarde
+2 MiB, per mod 16 MiB en 256 logische bestanden.
+
+Read/remove maken geen missende parentdirectories aan. De service loopt modroot en bestaande relatieve parents
+no-follow af; write accepteert quota voor er directories ontstaan en controleert de parent nogmaals voor de replacement.
+De mutex beperkt alleen service-lokale races; direct native filesystemwerk buiten die mutex valt buiten die TOCTOU-grens.
+
+Iedere waarde is een vaste versioned envelope met little-endian lengte en FNV-1a-64-corruptiedetectie. Per logische
+waarde bestaan verborgen temp- en backup-sidecars. Onder één globale mutex wint een valide target; anders promoveert
+eerst backup en daarna temp. Schrijven gebruikt no-follow/exclusive temp, file sync, vervanging en metadata-sync;
+remove verwijdert ook alle sidecars zodat herstel geen oude waarde kan terugbrengen. POSIX/Android gebruiken
+`O_NOFOLLOW` en directory sync. macOS probeert `F_FULLFSYNC` en valt alleen terug voor unsupported operations.
+Windows gebruikt reparse-point-checks, `FlushFileBuffers`, `ReplaceFileW` of eerste `MoveFileExW` met
+`MOVEFILE_WRITE_THROUGH`; replacementmetadata is daar best effort.
 
 ## `SecretStorageService@1`
 
