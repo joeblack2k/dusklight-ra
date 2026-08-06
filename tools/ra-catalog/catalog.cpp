@@ -799,6 +799,11 @@ bool run_secret_scanner(const std::filesystem::path& root) {
   if (child < 0)
     return false;
   if (child == 0) {
+    const int null_descriptor = open("/dev/null", O_WRONLY | O_NOFOLLOW | O_CLOEXEC);
+    if (null_descriptor < 0 || dup2(null_descriptor, STDOUT_FILENO) < 0 ||
+        dup2(null_descriptor, STDERR_FILENO) < 0 ||
+        (null_descriptor > STDERR_FILENO && close(null_descriptor) != 0))
+      _exit(127);
     if (chdir(root.c_str()) != 0)
       _exit(127);
     execl(scanner.c_str(), scanner.c_str(), "--artifacts", static_cast<char*>(nullptr));

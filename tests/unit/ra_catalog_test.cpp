@@ -70,6 +70,39 @@ bool throws(const std::function<void()>& action) {
   return false;
 }
 
+struct CapturedOutput {
+  bool threw = false;
+  std::string text;
+};
+
+CapturedOutput capture_output(const std::function<void()>& action) {
+  int pipe_descriptors[2] {};
+  require(pipe(pipe_descriptors) == 0, "output capture pipe failed");
+  std::cout.flush();
+  std::cerr.flush();
+  const int saved_stdout = dup(STDOUT_FILENO);
+  const int saved_stderr = dup(STDERR_FILENO);
+  require(saved_stdout >= 0 && saved_stderr >= 0, "output capture duplicate failed");
+  require(dup2(pipe_descriptors[1], STDOUT_FILENO) >= 0 &&
+              dup2(pipe_descriptors[1], STDERR_FILENO) >= 0,
+          "output capture redirect failed");
+  close(pipe_descriptors[1]);
+  CapturedOutput captured;
+  captured.threw = throws(action);
+  std::cout.flush();
+  std::cerr.flush();
+  require(dup2(saved_stdout, STDOUT_FILENO) >= 0 && dup2(saved_stderr, STDERR_FILENO) >= 0,
+          "output capture restore failed");
+  close(saved_stdout);
+  close(saved_stderr);
+  std::array<char, 256> buffer {};
+  ssize_t count = 0;
+  while ((count = read(pipe_descriptors[0], buffer.data(), buffer.size())) > 0)
+    captured.text.append(buffer.data(), static_cast<size_t>(count));
+  require(count == 0 && close(pipe_descriptors[0]) == 0, "output capture read failed");
+  return captured;
+}
+
 std::string replace_once(std::string value, const std::string& needle, const std::string& replacement) {
   const size_t position = value.find(needle);
   require(position != std::string::npos, "fixture replacement missing");
@@ -354,8 +387,11 @@ void test_sync_outputs(const fs::path& root, const std::string& fixture) {
       fixture, "https://example.invalid/badge.png",
       std::string("https://retroachievements.org/API?token=") + synthetic_token + "&x=1");
   FakeTransport secret(secret_fixture);
-  require(throws([&] { dusk::ra_catalog::sync_catalog(credentials, secret, root); }),
+  const CapturedOutput scanner_rejection = capture_output(
+      [&] { dusk::ra_catalog::sync_catalog(credentials, secret, root); });
+  require(scanner_rejection.threw,
           "scanner accepted synthetic metadata secret");
+  require(scanner_rejection.text.empty(), "scanner diagnostic escaped output boundary");
   for (const auto& entry : preserved)
     require(read_file(root / "generated" / entry.first) == entry.second, "scanner failure replaced output");
   require(!has_staging_directory(root / "generated"), "scanner failure left staging output");
