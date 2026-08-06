@@ -1,0 +1,6 @@
+# The real file is deliberately local-only.
+ra.md
+ra.local.md
+*.token*
+*.secret*
+generated/private/

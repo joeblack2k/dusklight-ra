@@ -1,0 +1,50 @@
+# Local game media. Never commit or upload.
+*.iso
+*.gcm
+*.rvz
+*.wia
+*.wbfs
+*.ciso
+*.nkit.iso
+
+# RetroAchievements credentials and bootstrap material.
+/docs/ra.md
+/docs/ra.local.md
+/docs/*.token*
+/docs/*.secret*
+/.secrets/
+/.state/private/
+
+# Android signing material.
+*.jks
+*.keystore
+*.p12
+*.pem
+*.key
+key.properties
+keystore.properties
+
+# Generated and build output.
+/build/
+/out/
+/artifacts/
+/.cache/
+/.gradle/
+/local.properties
+CMakeUserPresets.json
+compile_commands.json
+
+# Device captures may contain personal data.
+/device-captures/private/
+/logs/private/
+
+# Nested source checkouts retain their own Git metadata.
+**/.git/
+
+# OS/editor noise.
+.DS_Store
+Thumbs.db
+.vscode/settings.json
+.idea/
+*.swp
+*~
