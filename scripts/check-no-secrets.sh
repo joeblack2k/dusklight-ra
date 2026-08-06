@@ -33,11 +33,23 @@ if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
 fi
 
 blocked=false
+scratch=
 shopt -s nocasematch
 
 block() {
   printf '%s\n' "secret scan: blocked category: $1" >&2
   blocked=true
+}
+
+cleanup() {
+  [[ -z "$scratch" ]] || rm -rf -- "$scratch"
+}
+trap cleanup EXIT
+
+make_scratch() {
+  [[ -n "$scratch" ]] && return 0
+  scratch=$(mktemp -d "${TMPDIR:-/tmp}/dusk-secret-scan.XXXXXX" 2>/dev/null) ||
+    { block 'private temporary storage unavailable'; return 1; }
 }
 
 is_media() {
@@ -48,10 +60,15 @@ is_media() {
 is_private_name() {
   local path=$1
   [[ "$path" == docs/ra.md || "$path" == docs/ra.local.md ||
+     "$path" == */docs/ra.md || "$path" == */docs/ra.local.md ||
+     "$path" == docs/*.token* || "$path" == docs/*.secret* ||
+     "$path" == */docs/*.token* || "$path" == */docs/*.secret* ||
      "$path" == */.secrets/* || "$path" == .secrets/* ||
      "$path" == */.state/private/* || "$path" == .state/private/* ||
      "$path" == */logs/private/* || "$path" == logs/private/* ||
      "$path" == */device-captures/private/* || "$path" == device-captures/private/* ||
+     "$path" == .git || "$path" == .git/* ||
+     "$path" == */.git || "$path" == */.git/* ||
      "$path" =~ \.(jks|keystore|p12|pem|key)$ ||
      "$path" == */key.properties || "$path" == key.properties ||
      "$path" == */keystore.properties || "$path" == keystore.properties ]]
@@ -101,67 +118,157 @@ scan_file() {
   local path=$1
   scan_path "$path"
   is_media "$path" && return
-  if [[ ! -r "$path" ]]; then
+  if [[ -L "$path" ]]; then
+    block 'symlink file'
+  elif [[ ! -f "$path" || ! -r "$path" ]]; then
     block 'unreadable file'
   elif has_secret_content < "$path"; then
     block 'credential or token content'
   fi
 }
 
+index_mode() {
+  local path=$1
+  local record
+  local metadata
+  if ! IFS= read -r -d '' record < <(git ls-files --stage -z -- "$path"); then
+    return 1
+  fi
+  metadata=${record%%$'\t'*}
+  [[ "$metadata" == *" "* ]] || return 1
+  printf '%s\n' "${metadata%% *}"
+}
+
 scan_staged_file() {
   local path=$1
   local temporary
+  local mode
   scan_path "$path"
   is_media "$path" && return
-  temporary=$(mktemp "${TMPDIR:-/tmp}/dusk-secret-scan.XXXXXX")
-  trap 'rm -f -- "$temporary"' RETURN
+  mode=$(index_mode "$path") || { block 'unreadable staged entry'; return; }
+  case "$mode" in
+    100644|100755) ;;
+    160000)
+      block 'staged gitlink or submodule entry'
+      return
+      ;;
+    *)
+      block 'unsupported staged entry type'
+      return
+      ;;
+  esac
+  temporary=$(mktemp "${TMPDIR:-/tmp}/dusk-secret-scan.XXXXXX" 2>/dev/null) ||
+    { block 'private temporary storage unavailable'; return; }
   if ! git show ":$path" > "$temporary" 2>/dev/null; then
     block 'unreadable staged content'
   elif has_secret_content < "$temporary"; then
     block 'credential or token content'
   fi
   rm -f -- "$temporary"
-  trap - RETURN
+}
+
+scan_tree_file() {
+  local path=$1
+  local mode
+  mode=$(index_mode "$path") || { block 'unreadable tracked entry'; return; }
+  case "$mode" in
+    100644|100755) scan_file "$path" ;;
+    160000) block 'tracked gitlink or submodule entry' ;;
+    *) block 'unsupported tracked entry type' ;;
+  esac
+}
+
+is_archive_traversal() {
+  local entry=$1
+  [[ -z "$entry" || "$entry" == /* || "$entry" == ../* || "$entry" == */../* || "$entry" == */.. ]]
+}
+
+scan_archive_entry() {
+  local archive=$1
+  local entry=$2
+  local statuses
+
+  is_archive_traversal "$entry" && { block 'archive traversal entry'; return; }
+  scan_path "$entry"
+  is_media "$entry" && return
+
+  set +e
+  unzip -p "$archive" "$entry" 2>/dev/null | has_secret_content
+  statuses=("${PIPESTATUS[@]}")
+  set -e
+  if [[ ${statuses[0]} -ne 0 ]]; then
+    block 'archive extraction failure'
+  elif [[ ${statuses[1]} -eq 0 ]]; then
+    block 'credential or token content'
+  elif [[ ${statuses[1]} -ne 1 ]]; then
+    block 'archive content scan failure'
+  fi
 }
 
 scan_archive() {
   local path=$1
+  local listing
+  local entry
+
   scan_path "$path"
   is_media "$path" && return
-  if ! unzip -l "$path" 2>/dev/null | LC_ALL=C grep -Eiq '(^|[[:space:]/])(ra\.md|[^[:space:]/]+\.(jks|keystore|p12|pem|key)|key\.properties|keystore\.properties)([[:space:]]|$)'; then
-    if [[ ${PIPESTATUS[0]} -ne 0 ]]; then
-      block 'unreadable archive artifact'
-      return
-    fi
+  make_scratch || return
+  listing=$(mktemp "$scratch/archive-list.XXXXXX" 2>/dev/null) ||
+    { block 'private temporary storage unavailable'; return; }
+  if ! unzip -tqq "$path" >/dev/null 2>&1; then
+    block 'archive validation failure'
+  elif ! unzip -Z1 "$path" > "$listing" 2>/dev/null; then
+    block 'archive listing failure'
   else
-    block 'private archive entry'
+    while IFS= read -r entry || [[ -n "$entry" ]]; do
+      [[ "$entry" == */ ]] && continue
+      scan_archive_entry "$path" "$entry"
+    done < "$listing"
   fi
-  if strings "$path" 2>/dev/null | has_secret_content; then
-    block 'credential or token content'
-  fi
+  rm -f -- "$listing"
 }
 
-if "$staged"; then
-  while IFS= read -r -d '' path; do
-    scan_staged_file "$path"
-  done < <(git diff --cached --name-only --diff-filter=ACMR -z)
-fi
+scan_artifact_directory() {
+  local directory=$1
+  local listing
+  local path
 
-if "$tree"; then
-  while IFS= read -r -d '' path; do
-    scan_file "$path"
-  done < <(git ls-files -z)
-fi
-
-if "$artifacts"; then
-  for directory in artifacts logs device-captures; do
-    [[ -d "$directory" ]] || continue
+  [[ -e "$directory" || -L "$directory" ]] || return 0
+  if [[ ! -d "$directory" || -L "$directory" ]]; then
+    block 'artifact traversal failure'
+    return
+  fi
+  make_scratch || return
+  listing=$(mktemp "$scratch/artifact-list.XXXXXX" 2>/dev/null) ||
+    { block 'private temporary storage unavailable'; return; }
+  if ! find "$directory" \( -type f -o -type l \) -print0 > "$listing" 2>/dev/null; then
+    block 'artifact traversal failure'
+  else
     while IFS= read -r -d '' path; do
       case "$path" in
         *.apk|*.zip|*.dusk) scan_archive "$path" ;;
         *) scan_file "$path" ;;
       esac
-    done < <(find "$directory" -type f -print0)
+    done < "$listing"
+  fi
+  rm -f -- "$listing"
+}
+
+if "$staged"; then
+  while IFS= read -r -d '' path; do
+    scan_staged_file "$path"
+  done < <(git diff --cached --name-only --diff-filter=ACMRT -z)
+fi
+
+if "$tree"; then
+  while IFS= read -r -d '' path; do
+    scan_tree_file "$path"
+  done < <(git ls-files -z)
+fi
+
+if "$artifacts"; then
+  for directory in artifacts logs device-captures; do
+    scan_artifact_directory "$directory"
   done
 fi
 

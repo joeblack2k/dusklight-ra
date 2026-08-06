@@ -14,9 +14,9 @@
 
 ## Afgerond
 
-- Root Git-ignore dekt discimages op iedere diepte, private state, signingmaterialen, buildoutput, private logs en private device captures.
-- Secret guard controleert staged bestanden, tracked werkboom en aanwezige artifacts zonder waarden of paden te rapporteren.
-- Unit-test gebruikt uitsluitend synthetische placeholders en representatieve verboden categorieen.
+- Root Git-ignore dekt discimages op iedere diepte, private state, signingmaterialen, buildoutput, private logs, private device captures en de buitenste vendor-clone roots.
+- Secret guard weigert staged en tracked gitlinks, verwerkt staged typewijzigingen en controleert archive entries plus gestreamde gedecomprimeerde inhoud zonder waarden of paden te rapporteren.
+- Unit-test gebruikt uitsluitend synthetische placeholders en representatieve verboden categorieen, waaronder archives en ongebruikelijke bestandsnamen.
 
 ## Bevestigde pins en omgeving
 

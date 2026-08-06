@@ -34,6 +34,10 @@ keystore.properties
 CMakeUserPresets.json
 compile_commands.json
 
+# Vendor checkouts stay outside the outer project history.
+/src/dusklight/
+/third_party/rcheevos/
+
 # Device captures may contain personal data.
 /device-captures/private/
 /logs/private/
