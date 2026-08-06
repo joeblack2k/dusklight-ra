@@ -9,6 +9,7 @@ namespace {
 constexpr const char* kResponseTooLarge = "start-session response too large";
 constexpr const char* kResponseInvalid = "start-session response invalid";
 constexpr const char* kGenerationExhausted = "session generation exhausted";
+constexpr const char* kDiscHashFailure = "disc hash failure";
 
 }  // namespace
 
@@ -47,6 +48,16 @@ bool SessionCore::require_authentication() {
   return transition(SessionState::HashingDisc, SessionState::NeedsAuthentication);
 }
 
+bool SessionCore::block_hashing_disc() {
+  if (!on_creator_thread()) return false;
+  std::lock_guard<std::mutex> lock(mutex_);
+  if (state_ != SessionState::HashingDisc) return false;
+  clear_session_data();
+  state_ = SessionState::Blocked;
+  block_reason_ = kDiscHashFailure;
+  return true;
+}
+
 bool SessionCore::catalog_available() {
   return transition(SessionState::HashingDisc, SessionState::FetchingCatalog);
 }
@@ -74,27 +85,6 @@ bool SessionCore::next_generation_or_block() {
   }
   ++generation_;
   return true;
-}
-
-std::optional<StartSessionEpoch> SessionCore::begin_start_session(protocol::AccountView account,
-                                                                   protocol::GameView game) {
-  if (!on_creator_thread()) return std::nullopt;
-  std::lock_guard<std::mutex> lock(mutex_);
-  if (state_ != SessionState::FetchingCatalog) return std::nullopt;
-  if (generation_ == std::numeric_limits<std::uint64_t>::max()) {
-    next_generation_or_block();
-    return std::nullopt;
-  }
-
-  protocol::OwnedRequest request;
-  if (protocol::build_start_session_request(account, game, request) != protocol::ProtocolResult::Ok)
-    return std::nullopt;
-
-  ++generation_;
-  completion_.reset();
-  completion_seen_ = false;
-  state_ = SessionState::StartingSession;
-  return StartSessionEpoch{generation_, std::move(request)};
 }
 
 void SessionCore::post_start_session_completion(std::uint64_t generation, int http_status,

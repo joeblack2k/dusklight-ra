@@ -1,0 +1,495 @@
+#include "runtime_core.hpp"
+
+#include "logical_disc.hpp"
+
+extern "C" {
+#include "rc_consoles.h"
+}
+
+#include <algorithm>
+#include <array>
+#include <cstring>
+#include <limits>
+#include <new>
+#include <system_error>
+#include <utility>
+
+namespace dusk::ra::core {
+namespace {
+
+bool is_lower_hex_hash(const char* hash) {
+  if (!hash) return false;
+  for (std::size_t index = 0; index < 32; ++index) {
+    const char value = hash[index];
+    if (!((value >= '0' && value <= '9') || (value >= 'a' && value <= 'f'))) return false;
+  }
+  return hash[32] == '\0';
+}
+
+bool is_valid_disc_id(const char id[7]) {
+  if (!id || id[6] != '\0') return false;
+  for (std::size_t index = 0; index < 6; ++index) {
+    const unsigned char value = static_cast<unsigned char>(id[index]);
+    if (!((value >= '0' && value <= '9') || (value >= 'A' && value <= 'Z'))) return false;
+  }
+  return true;
+}
+
+bool is_terminal_for_disc(SessionState state) {
+  switch (state) {
+    case SessionState::UnsupportedDisc:
+    case SessionState::NeedsAuthentication:
+    case SessionState::Blocked: return true;
+    case SessionState::Disabled:
+    case SessionState::WaitingForDisc:
+    case SessionState::HashingDisc:
+    case SessionState::Authenticating:
+    case SessionState::FetchingCatalog:
+    case SessionState::StartingSession:
+    case SessionState::Active:
+    case SessionState::OfflineActive:
+    case SessionState::ShuttingDown: return false;
+  }
+  return false;
+}
+
+void lifecycle_callback(ModContext* context, ModContext* subject, const char*,
+                        ModLifecycleEvent event, void* user_data) {
+  auto* runtime = static_cast<RuntimeCore*>(user_data);
+  if (runtime) runtime->on_lifecycle(context, subject, event);
+}
+
+class DiscAdapter {
+ public:
+  DiscAdapter(const DiscService* service, ModContext* context, std::uint64_t generation,
+              std::uint64_t logical_size, std::atomic<bool>& cancelled)
+      : service_(service),
+        context_(context),
+        generation_(generation),
+        logical_size_(logical_size),
+        cancelled_(cancelled) {}
+
+  disc::LogicalDiscView view() { return {this, logical_size_, read_at}; }
+
+  DiscResult result() const noexcept { return result_; }
+
+ private:
+  static bool read_at(void* context, std::uint64_t offset, std::uint8_t* out, std::size_t size) {
+    auto* adapter = static_cast<DiscAdapter*>(context);
+    if (!adapter || adapter->cancelled_.load(std::memory_order_acquire)) {
+      if (adapter) adapter->record(DISC_UNAVAILABLE);
+      return false;
+    }
+    const DiscResult result =
+        adapter->service_->read_at(adapter->context_, adapter->generation_, offset, out, size);
+    if (result != DISC_OK) {
+      adapter->record(result);
+      return false;
+    }
+    return true;
+  }
+
+  void record(DiscResult result) noexcept {
+    if (result_ == DISC_OK) result_ = result;
+  }
+
+  const DiscService* const service_;
+  ModContext* const context_;
+  const std::uint64_t generation_;
+  const std::uint64_t logical_size_;
+  std::atomic<bool>& cancelled_;
+  DiscResult result_ = DISC_OK;
+};
+
+}  // namespace
+
+RuntimeCore::RuntimeCore(const HostService* host, const DiscService* disc, ModContext* core_context)
+    : creator_thread_(std::this_thread::get_id()),
+      host_(host),
+      disc_(disc),
+      core_context_(core_context) {}
+
+RuntimeCore::~RuntimeCore() {
+  cancelled_.store(true, std::memory_order_release);
+  {
+    std::lock_guard<std::mutex> lock(completion_mutex_);
+    accepting_posts_ = false;
+    completion_.reset();
+  }
+  if (worker_.joinable()) worker_.join();
+}
+
+bool RuntimeCore::on_creator_thread() const noexcept {
+  return std::this_thread::get_id() == creator_thread_;
+}
+
+bool RuntimeCore::valid_runtime_services() const noexcept {
+  return core_context_ && host_ && disc_ &&
+         host_->header.struct_size >= sizeof(HostService) &&
+         host_->header.major_version == HOST_SERVICE_MAJOR &&
+         host_->header.minor_version >= HOST_SERVICE_MINOR &&
+         host_->mod_id && host_->mod_version && host_->watch_mod_lifecycle &&
+         host_->unwatch_mod_lifecycle && disc_->header.struct_size >= sizeof(DiscService) &&
+         disc_->header.major_version == DISC_SERVICE_MAJOR &&
+         disc_->header.minor_version >= DISC_SERVICE_MINOR && disc_->get_info && disc_->read_at;
+}
+
+ModResult RuntimeCore::initialize() {
+  if (!on_creator_thread()) return MOD_UNAVAILABLE;
+  if (initialized_ || !valid_runtime_services()) return MOD_UNAVAILABLE;
+  if (!session_.enable()) return MOD_ERROR;
+
+  std::uint64_t watcher = 0;
+  if (host_->watch_mod_lifecycle(core_context_, lifecycle_callback, this, &watcher) != MOD_OK ||
+      watcher == 0) {
+    session_.shutdown();
+    return MOD_UNAVAILABLE;
+  }
+
+  lifecycle_handle_ = watcher;
+  {
+    std::lock_guard<std::mutex> lock(completion_mutex_);
+    accepting_posts_ = true;
+  }
+  initialized_ = true;
+  return MOD_OK;
+}
+
+bool RuntimeCore::valid_descriptor(const RaProviderDesc& descriptor) const noexcept {
+  if (descriptor.struct_size < sizeof(RaProviderDesc) || descriptor.game_id == 0 ||
+      !descriptor.allowed_hashes || descriptor.allowed_hash_count == 0 ||
+      descriptor.allowed_hash_count > 16)
+    return false;
+  if (descriptor.console_id == 0) return false;
+  if (descriptor.console_id != RC_CONSOLE_GAMECUBE) return false;
+  for (std::size_t index = 0; index < descriptor.allowed_hash_count; ++index) {
+    if (!is_lower_hex_hash(descriptor.allowed_hashes[index])) return false;
+  }
+  return true;
+}
+
+bool RuntimeCore::increment_provider_generation() {
+  if (provider_generation_ == std::numeric_limits<std::uint64_t>::max()) return false;
+  ++provider_generation_;
+  return true;
+}
+
+bool RuntimeCore::invalidate_session() {
+  if (session_.snapshot().generation == std::numeric_limits<std::uint64_t>::max()) {
+    force_blocked();
+    return false;
+  }
+  if (!session_.invalidate()) {
+    force_blocked();
+    return false;
+  }
+  return true;
+}
+
+void RuntimeCore::cancel_worker() {
+  cancelled_.store(true, std::memory_order_release);
+}
+
+void RuntimeCore::join_completed_worker() {
+  if (worker_.joinable() && worker_completed_.load(std::memory_order_acquire)) {
+    worker_.join();
+    worker_completed_.store(false, std::memory_order_release);
+  }
+}
+
+void RuntimeCore::clear_presented_disc() {
+  disc_generation_ = 0;
+  logical_size_ = 0;
+  std::memset(disc_id_, 0, sizeof(disc_id_));
+  std::memset(game_hash_, 0, sizeof(game_hash_));
+}
+
+void RuntimeCore::clear_provider() {
+  provider_.reset();
+  clear_presented_disc();
+}
+
+void RuntimeCore::force_blocked() {
+  cancel_worker();
+  forced_blocked_ = true;
+  clear_presented_disc();
+}
+
+void RuntimeCore::return_to_waiting() {
+  cancel_worker();
+  clear_presented_disc();
+  if (!invalidate_session()) forced_blocked_ = true;
+}
+
+void RuntimeCore::block_hashing_disc() {
+  cancel_worker();
+  clear_presented_disc();
+  if (!session_.block_hashing_disc()) force_blocked();
+}
+
+ModResult RuntimeCore::register_provider(
+    ModContext* context, const RaProviderDesc* descriptor, std::uint64_t* out_handle) {
+  if (out_handle) *out_handle = RA_AWARD_INVALID_HANDLE;
+  if (!context || !descriptor || !out_handle || descriptor->struct_size < sizeof(RaProviderDesc))
+    return MOD_INVALID_ARGUMENT;
+  if (!on_creator_thread() || !initialized_) return MOD_UNAVAILABLE;
+  if (!valid_descriptor(*descriptor)) {
+    if (descriptor->console_id != 0 && descriptor->console_id != RC_CONSOLE_GAMECUBE)
+      return MOD_UNSUPPORTED;
+    return MOD_INVALID_ARGUMENT;
+  }
+  if (provider_) return MOD_CONFLICT;
+  if (forced_blocked_ || next_handle_ == std::numeric_limits<std::uint64_t>::max() ||
+      provider_generation_ == std::numeric_limits<std::uint64_t>::max()) {
+    force_blocked();
+    return MOD_ERROR;
+  }
+
+  const char* mod_id = host_->mod_id(context);
+  const char* mod_version = host_->mod_version(context);
+  if (!mod_id || !mod_id[0] || !mod_version || !mod_version[0]) return MOD_INVALID_ARGUMENT;
+
+  Provider provider;
+  provider.owner = context;
+  provider.handle = next_handle_;
+  provider.game_id = descriptor->game_id;
+  try {
+    provider.allowed_hashes.reserve(descriptor->allowed_hash_count);
+    for (std::size_t index = 0; index < descriptor->allowed_hash_count; ++index)
+      provider.allowed_hashes.emplace_back(descriptor->allowed_hashes[index]);
+  } catch (const std::bad_alloc&) {
+    return MOD_ERROR;
+  }
+
+  if (!invalidate_session()) return MOD_ERROR;
+  if (!increment_provider_generation()) {
+    force_blocked();
+    return MOD_ERROR;
+  }
+  // ponytail: one provider avoids an unneeded registry; multi-provider support needs no ABI change.
+  provider_ = std::move(provider);
+  ++next_handle_;
+  cancelled_.store(false, std::memory_order_release);
+  *out_handle = provider_->handle;
+  return MOD_OK;
+}
+
+ModResult RuntimeCore::unregister_provider(ModContext* context, std::uint64_t handle) {
+  if (!context || handle == RA_AWARD_INVALID_HANDLE) return MOD_INVALID_ARGUMENT;
+  if (!on_creator_thread() || !initialized_) return MOD_UNAVAILABLE;
+  if (!provider_ || provider_->owner != context || provider_->handle != handle)
+    return MOD_INVALID_ARGUMENT;
+  if (!increment_provider_generation()) {
+    clear_provider();
+    force_blocked();
+    return MOD_ERROR;
+  }
+  cancel_worker();
+  clear_provider();
+  return invalidate_session() ? MOD_OK : MOD_ERROR;
+}
+
+RaSessionState RuntimeCore::public_state(SessionState state) const noexcept {
+  if (forced_blocked_) return RA_SESSION_BLOCKED;
+  switch (state) {
+    case SessionState::Disabled: return RA_SESSION_DISABLED;
+    case SessionState::WaitingForDisc: return RA_SESSION_WAITING_FOR_DISC;
+    case SessionState::HashingDisc: return RA_SESSION_HASHING_DISC;
+    case SessionState::UnsupportedDisc: return RA_SESSION_UNSUPPORTED_DISC;
+    case SessionState::NeedsAuthentication: return RA_SESSION_NEEDS_AUTHENTICATION;
+    case SessionState::Authenticating: return RA_SESSION_AUTHENTICATING;
+    case SessionState::FetchingCatalog: return RA_SESSION_FETCHING_CATALOG;
+    case SessionState::StartingSession: return RA_SESSION_STARTING_SESSION;
+    case SessionState::Active: return RA_SESSION_ACTIVE;
+    case SessionState::OfflineActive: return RA_SESSION_OFFLINE_ACTIVE;
+    case SessionState::Blocked: return RA_SESSION_BLOCKED;
+    case SessionState::ShuttingDown: return RA_SESSION_SHUTTING_DOWN;
+  }
+  return RA_SESSION_BLOCKED;
+}
+
+ModResult RuntimeCore::get_state(
+    ModContext* context, std::uint64_t handle, RaProviderState* out_state) const {
+  if (!out_state || out_state->struct_size < sizeof(RaProviderState)) return MOD_INVALID_ARGUMENT;
+  const std::uint32_t struct_size = out_state->struct_size;
+  *out_state = RA_PROVIDER_STATE_INIT;
+  out_state->struct_size = struct_size;
+  if (!context || handle == RA_AWARD_INVALID_HANDLE) return MOD_INVALID_ARGUMENT;
+  if (!on_creator_thread() || !initialized_) return MOD_UNAVAILABLE;
+  if (!provider_ || provider_->owner != context || provider_->handle != handle)
+    return MOD_INVALID_ARGUMENT;
+
+  const SessionSnapshot snapshot = session_.snapshot();
+  out_state->session_state = public_state(snapshot.state);
+  out_state->session_generation = snapshot.generation;
+  out_state->provider_generation = provider_generation_;
+  out_state->disc_generation = disc_generation_;
+  out_state->game_id = provider_->game_id;
+  std::memcpy(out_state->disc_id, disc_id_, sizeof(disc_id_));
+  std::memcpy(out_state->game_hash, game_hash_, sizeof(game_hash_));
+  return MOD_OK;
+}
+
+bool RuntimeCore::valid_disc_info(const DiscInfo& info) const noexcept {
+  return info.struct_size == sizeof(DiscInfo) && info.logical_size != 0 && info.generation != 0 &&
+         is_valid_disc_id(info.game_id);
+}
+
+bool RuntimeCore::poll_disc(DiscInfo& out_info, DiscResult& out_result) const {
+  out_info = DISC_INFO_INIT;
+  out_result = disc_->get_info(core_context_, &out_info);
+  return out_result == DISC_OK && valid_disc_info(out_info);
+}
+
+bool RuntimeCore::start_hash(const DiscInfo& info) {
+  join_completed_worker();
+  if (worker_.joinable()) return false;
+  if (!session_.begin_hashing_disc()) return false;
+
+  clear_presented_disc();
+  disc_generation_ = info.generation;
+  logical_size_ = info.logical_size;
+  std::memcpy(disc_id_, info.game_id, sizeof(disc_id_));
+  cancelled_.store(false, std::memory_order_release);
+  const SessionSnapshot snapshot = session_.snapshot();
+  Job job{snapshot.generation, provider_generation_, provider_->handle, info.generation,
+          info.logical_size};
+  try {
+    worker_ = std::thread([this, job] { run_job(job); });
+  } catch (const std::system_error&) {
+    block_hashing_disc();
+    return false;
+  }
+  return true;
+}
+
+void RuntimeCore::run_job(Job job) {
+  DiscAdapter adapter(disc_, core_context_, job.disc_generation, job.logical_size, cancelled_);
+  Completion completion;
+  completion.job = job;
+  completion.hashed = disc::hash_gamecube(adapter.view(), completion.hash);
+  completion.disc_result = adapter.result();
+  {
+    std::lock_guard<std::mutex> lock(completion_mutex_);
+    if (accepting_posts_) completion_ = completion;
+  }
+  worker_completed_.store(true, std::memory_order_release);
+}
+
+bool RuntimeCore::matches_provider_hash(const char hash[33]) const {
+  return provider_ && std::any_of(provider_->allowed_hashes.begin(), provider_->allowed_hashes.end(),
+      [hash](const std::string& candidate) { return candidate == hash; });
+}
+
+void RuntimeCore::consume_completion(const DiscInfo& current_info) {
+  std::optional<Completion> completion;
+  {
+    std::lock_guard<std::mutex> lock(completion_mutex_);
+    if (completion_) {
+      completion = std::move(completion_);
+      completion_.reset();
+    }
+  }
+  if (!completion || !provider_) return;
+
+  const SessionSnapshot snapshot = session_.snapshot();
+  if (snapshot.state != SessionState::HashingDisc ||
+      completion->job.session_generation != snapshot.generation ||
+      completion->job.provider_generation != provider_generation_ ||
+      completion->job.provider_handle != provider_->handle ||
+      completion->job.disc_generation != disc_generation_ ||
+      current_info.generation != disc_generation_ || current_info.logical_size != logical_size_)
+    return;
+
+  if (!completion->hashed) {
+    if (completion->disc_result == DISC_UNAVAILABLE ||
+        completion->disc_result == DISC_GENERATION_CHANGED) {
+      return_to_waiting();
+    } else {
+      block_hashing_disc();
+    }
+    return;
+  }
+
+  std::memcpy(game_hash_, completion->hash, sizeof(game_hash_));
+  if (matches_provider_hash(game_hash_)) {
+    if (!session_.require_authentication()) force_blocked();
+  } else if (!session_.reject_disc()) {
+    force_blocked();
+  }
+}
+
+ModResult RuntimeCore::update() {
+  if (!on_creator_thread() || !initialized_) return MOD_UNAVAILABLE;
+  join_completed_worker();
+  if (!provider_ || forced_blocked_) return MOD_OK;
+
+  const SessionSnapshot snapshot = session_.snapshot();
+  const bool has_active_disc = disc_generation_ != 0;
+  if (snapshot.state != SessionState::WaitingForDisc &&
+      snapshot.state != SessionState::HashingDisc && !is_terminal_for_disc(snapshot.state))
+    return MOD_OK;
+  if (snapshot.state != SessionState::WaitingForDisc && !has_active_disc) return MOD_OK;
+
+  DiscInfo info = DISC_INFO_INIT;
+  DiscResult result = DISC_OK;
+  if (!poll_disc(info, result)) {
+    if (result == DISC_UNAVAILABLE || result == DISC_GENERATION_CHANGED) {
+      if (has_active_disc) return_to_waiting();
+    } else {
+      block_hashing_disc();
+    }
+    return MOD_OK;
+  }
+
+  if (snapshot.state == SessionState::WaitingForDisc) {
+    start_hash(info);
+    return MOD_OK;
+  }
+  if (info.generation != disc_generation_) {
+    return_to_waiting();
+    return MOD_OK;
+  }
+  if (info.logical_size != logical_size_ || std::memcmp(info.game_id, disc_id_, sizeof(disc_id_)) != 0) {
+    block_hashing_disc();
+    return MOD_OK;
+  }
+  if (snapshot.state == SessionState::HashingDisc) consume_completion(info);
+  return MOD_OK;
+}
+
+void RuntimeCore::on_lifecycle(
+    ModContext* context, ModContext* subject, ModLifecycleEvent event) {
+  if (!on_creator_thread() || !initialized_ || context != core_context_ ||
+      event != MOD_LIFECYCLE_DETACHED || !provider_ || provider_->owner != subject)
+    return;
+  if (!increment_provider_generation()) {
+    clear_provider();
+    force_blocked();
+    return;
+  }
+  cancel_worker();
+  clear_provider();
+  invalidate_session();
+}
+
+ModResult RuntimeCore::shutdown() {
+  if (!on_creator_thread() || !initialized_) return MOD_UNAVAILABLE;
+  {
+    std::lock_guard<std::mutex> lock(completion_mutex_);
+    accepting_posts_ = false;
+    completion_.reset();
+  }
+  cancel_worker();
+  if (lifecycle_handle_ != 0) {
+    host_->unwatch_mod_lifecycle(core_context_, lifecycle_handle_);
+    lifecycle_handle_ = 0;
+  }
+  if (worker_.joinable()) worker_.join();
+  worker_completed_.store(false, std::memory_order_release);
+  clear_provider();
+  initialized_ = false;
+  return session_.shutdown() ? MOD_OK : MOD_ERROR;
+}
+
+}  // namespace dusk::ra::core

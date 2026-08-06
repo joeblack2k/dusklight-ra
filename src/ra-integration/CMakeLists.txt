@@ -1,49 +1,154 @@
 cmake_minimum_required(VERSION 3.25)
-project(ra_core_session_kernel LANGUAGES C CXX)
+project(ra_core_runtime_shell LANGUAGES C CXX)
 
-set(CMAKE_C_STANDARD 99)
+set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
+set(DUSK_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../dusklight" CACHE PATH "Dusklight source root")
+get_filename_component(DUSK_DIR "${DUSK_DIR}" ABSOLUTE)
 get_filename_component(DUSK_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABSOLUTE)
 set(RCHEEVOS_ROOT "${DUSK_ROOT}/third_party/rcheevos")
 
-if(NOT APPLE OR NOT EXISTS "${RCHEEVOS_ROOT}/include/rc_api_user.h")
-  message(FATAL_ERROR "ra-core session kernel requires pinned rcheevos on macOS")
+if(NOT EXISTS "${DUSK_DIR}/include/mods/svc/host.h" OR
+   NOT EXISTS "${DUSK_DIR}/include/mods/svc/disc.h" OR
+   NOT EXISTS "${RCHEEVOS_ROOT}/include/rc_hash.h")
+    message(FATAL_ERROR "ra-core requires the local pinned Dusklight services and rcheevos")
 endif()
 
+include("${DUSK_DIR}/cmake/GameABIConfig.cmake")
+include("${DUSK_DIR}/cmake/ModSDK.cmake")
+
+function(ra_core_restricted_target target_name)
+    target_compile_options(${target_name} PRIVATE
+        -ffunction-sections
+        -fdata-sections
+        -fvisibility=hidden
+    )
+    set_target_properties(${target_name} PROPERTIES
+        C_VISIBILITY_PRESET hidden
+        CXX_VISIBILITY_PRESET hidden
+        VISIBILITY_INLINES_HIDDEN ON
+    )
+endfunction()
+
+add_library(rcheevos_common STATIC
+    "${RCHEEVOS_ROOT}/src/rc_compat.c"
+    "${RCHEEVOS_ROOT}/src/rc_util.c"
+)
+target_include_directories(rcheevos_common PRIVATE
+    "${RCHEEVOS_ROOT}/include"
+    "${RCHEEVOS_ROOT}/src"
+)
+ra_core_restricted_target(rcheevos_common)
+
 add_library(rcheevos_session STATIC
-  "${RCHEEVOS_ROOT}/src/rc_compat.c"
-  "${RCHEEVOS_ROOT}/src/rc_util.c"
-  "${RCHEEVOS_ROOT}/src/rapi/rc_api_common.c"
-  "${RCHEEVOS_ROOT}/src/rapi/rc_api_user.c"
+    "${RCHEEVOS_ROOT}/src/rapi/rc_api_common.c"
+    "${RCHEEVOS_ROOT}/src/rapi/rc_api_user.c"
 )
-target_compile_options(rcheevos_session PRIVATE -ffunction-sections -fdata-sections)
 target_include_directories(rcheevos_session PRIVATE
-  "${RCHEEVOS_ROOT}/include"
-  "${RCHEEVOS_ROOT}/src"
-  "${RCHEEVOS_ROOT}/src/rapi"
+    "${RCHEEVOS_ROOT}/include"
+    "${RCHEEVOS_ROOT}/src"
+    "${RCHEEVOS_ROOT}/src/rapi"
 )
+target_link_libraries(rcheevos_session PUBLIC rcheevos_common)
+ra_core_restricted_target(rcheevos_session)
 
-add_library(ra_core_session STATIC
-  mods/ra_core/src/protocol/rcheevos_protocol.cpp
-  mods/ra_core/src/session_core.cpp
+add_library(rcheevos_hash STATIC
+    "${RCHEEVOS_ROOT}/src/rhash/cdreader.c"
+    "${RCHEEVOS_ROOT}/src/rhash/hash.c"
+    "${RCHEEVOS_ROOT}/src/rhash/hash_disc.c"
+    "${RCHEEVOS_ROOT}/src/rhash/md5.c"
 )
-target_compile_options(ra_core_session PRIVATE -ffunction-sections -fdata-sections)
-target_include_directories(ra_core_session PUBLIC mods/ra_core/src)
-target_include_directories(ra_core_session PRIVATE
-  "${RCHEEVOS_ROOT}/include"
-  "${RCHEEVOS_ROOT}/src"
-  "${RCHEEVOS_ROOT}/src/rapi"
+target_compile_definitions(rcheevos_hash PRIVATE
+    RC_HASH_NO_ENCRYPTED
+    RC_HASH_NO_ROM
+    RC_HASH_NO_ZIP
 )
-target_link_libraries(ra_core_session PRIVATE rcheevos_session)
+target_include_directories(rcheevos_hash PRIVATE
+    "${RCHEEVOS_ROOT}/include"
+    "${RCHEEVOS_ROOT}/src"
+    "${RCHEEVOS_ROOT}/src/rhash"
+)
+target_link_libraries(rcheevos_hash PUBLIC rcheevos_common)
+ra_core_restricted_target(rcheevos_hash)
 
-add_executable(ra_core_session_test tests/session_core_test.cpp)
-target_link_libraries(ra_core_session_test PRIVATE ra_core_session rcheevos_session)
-target_link_options(ra_core_session_test PRIVATE -Wl,-dead_strip)
+add_library(ra_core_state STATIC
+    mods/ra_core/src/session_core.cpp
+)
+target_include_directories(ra_core_state PUBLIC mods/ra_core/src)
+target_include_directories(ra_core_state PRIVATE
+    "${RCHEEVOS_ROOT}/include"
+    "${RCHEEVOS_ROOT}/src"
+    "${RCHEEVOS_ROOT}/src/rapi"
+)
+ra_core_restricted_target(ra_core_state)
 
-enable_testing()
-add_test(NAME ra-core-session-kernel COMMAND ra_core_session_test)
+add_library(ra_core_start_session STATIC
+    mods/ra_core/src/protocol/rcheevos_protocol.cpp
+    mods/ra_core/src/start_session_core.cpp
+)
+target_include_directories(ra_core_start_session PUBLIC mods/ra_core/src)
+target_include_directories(ra_core_start_session PRIVATE
+    "${RCHEEVOS_ROOT}/include"
+    "${RCHEEVOS_ROOT}/src"
+    "${RCHEEVOS_ROOT}/src/rapi"
+)
+target_link_libraries(ra_core_start_session PUBLIC ra_core_state rcheevos_session)
+ra_core_restricted_target(ra_core_start_session)
+
+add_library(ra_core_logical_disc STATIC disc/logical_disc.cpp)
+target_include_directories(ra_core_logical_disc PUBLIC
+    "${CMAKE_CURRENT_SOURCE_DIR}/disc"
+)
+target_include_directories(ra_core_logical_disc PRIVATE
+    "${RCHEEVOS_ROOT}/include"
+)
+target_link_libraries(ra_core_logical_disc PUBLIC rcheevos_hash)
+ra_core_restricted_target(ra_core_logical_disc)
+
+add_subdirectory(mods/ra_core)
+
+include(CTest)
+if(BUILD_TESTING)
+    add_executable(ra_core_session_test tests/session_core_test.cpp)
+    target_link_libraries(ra_core_session_test PRIVATE ra_core_start_session)
+    if(APPLE)
+        target_link_options(ra_core_session_test PRIVATE -Wl,-dead_strip)
+    elseif(UNIX)
+        target_link_options(ra_core_session_test PRIVATE -Wl,--gc-sections)
+    endif()
+
+    add_executable(ra_core_runtime_test
+        tests/runtime_core_test.cpp
+        tests/award_service_c_testmod.c
+        mods/ra_core/src/mod.cpp
+        mods/ra_core/src/runtime_core.cpp
+    )
+    target_include_directories(ra_core_runtime_test PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/include"
+        "${CMAKE_CURRENT_SOURCE_DIR}/mods/ra_core/src"
+        "${CMAKE_CURRENT_SOURCE_DIR}/disc"
+        "${RCHEEVOS_ROOT}/include"
+        "${RCHEEVOS_ROOT}/src"
+    )
+    target_link_libraries(ra_core_runtime_test PRIVATE
+        dusklight_game_headers
+        ra_core_state
+        ra_core_logical_disc
+    )
+    ra_core_restricted_target(ra_core_runtime_test)
+    if(APPLE)
+        target_link_options(ra_core_runtime_test PRIVATE -Wl,-dead_strip)
+    elseif(UNIX)
+        target_link_options(ra_core_runtime_test PRIVATE -Wl,--gc-sections)
+    endif()
+
+    add_test(NAME ra-core-session-kernel COMMAND ra_core_session_test)
+    add_test(NAME ra-core-runtime-shell COMMAND ra_core_runtime_test)
+    set_tests_properties(ra-core-session-kernel ra-core-runtime-shell PROPERTIES TIMEOUT 30)
+endif()

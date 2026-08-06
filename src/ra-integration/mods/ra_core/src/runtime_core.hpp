@@ -1,0 +1,99 @@
+#pragma once
+
+#include "ra/award_service.h"
+#include "session_core.hpp"
+
+#include "mods/svc/disc.h"
+#include "mods/svc/host.h"
+
+#include <atomic>
+#include <cstdint>
+#include <mutex>
+#include <optional>
+#include <string>
+#include <thread>
+#include <vector>
+
+namespace dusk::ra::core {
+
+class RuntimeCore {
+ public:
+  RuntimeCore(const HostService* host, const DiscService* disc, ModContext* core_context);
+  ~RuntimeCore();
+
+  ModResult initialize();
+  ModResult register_provider(
+      ModContext* context, const RaProviderDesc* descriptor, std::uint64_t* out_handle);
+  ModResult unregister_provider(ModContext* context, std::uint64_t handle);
+  ModResult get_state(ModContext* context, std::uint64_t handle, RaProviderState* out_state) const;
+  ModResult update();
+  ModResult shutdown();
+  void on_lifecycle(ModContext* context, ModContext* subject, ModLifecycleEvent event);
+
+ private:
+  struct Provider {
+    ModContext* owner = nullptr;
+    std::uint64_t handle = RA_AWARD_INVALID_HANDLE;
+    std::uint32_t game_id = 0;
+    std::vector<std::string> allowed_hashes;
+  };
+
+  struct Job {
+    std::uint64_t session_generation = 0;
+    std::uint64_t provider_generation = 0;
+    std::uint64_t provider_handle = RA_AWARD_INVALID_HANDLE;
+    std::uint64_t disc_generation = 0;
+    std::uint64_t logical_size = 0;
+  };
+
+  struct Completion {
+    Job job;
+    DiscResult disc_result = DISC_OK;
+    bool hashed = false;
+    char hash[33] = {};
+  };
+
+  bool on_creator_thread() const noexcept;
+  bool valid_runtime_services() const noexcept;
+  bool valid_descriptor(const RaProviderDesc& descriptor) const noexcept;
+  bool valid_disc_info(const DiscInfo& info) const noexcept;
+  bool increment_provider_generation();
+  bool invalidate_session();
+  void cancel_worker();
+  void join_completed_worker();
+  void clear_presented_disc();
+  void clear_provider();
+  void force_blocked();
+  void return_to_waiting();
+  void block_hashing_disc();
+  bool poll_disc(DiscInfo& out_info, DiscResult& out_result) const;
+  bool start_hash(const DiscInfo& info);
+  void consume_completion(const DiscInfo& current_info);
+  bool matches_provider_hash(const char hash[33]) const;
+  RaSessionState public_state(SessionState state) const noexcept;
+  void run_job(Job job);
+
+  const std::thread::id creator_thread_;
+  const HostService* const host_;
+  const DiscService* const disc_;
+  ModContext* const core_context_;
+  SessionCore session_;
+  mutable std::mutex completion_mutex_;
+  std::optional<Completion> completion_;
+  std::thread worker_;
+  std::atomic<bool> cancelled_{false};
+  std::atomic<bool> worker_completed_{false};
+  bool accepting_posts_ = false;
+  bool initialized_ = false;
+  bool forced_blocked_ = false;
+  std::uint64_t lifecycle_handle_ = 0;
+  std::uint64_t next_handle_ = 1;
+  std::uint64_t provider_generation_ = 0;
+  std::optional<Provider> provider_;
+  std::uint64_t disc_generation_ = 0;
+  std::uint64_t logical_size_ = 0;
+  char disc_id_[7] = {};
+  char game_hash_[33] = {};
+};
+
+}  // namespace dusk::ra::core

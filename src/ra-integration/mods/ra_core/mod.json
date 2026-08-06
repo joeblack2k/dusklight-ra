@@ -1,0 +1,7 @@
+{
+  "id": "dev.dusklight.ra.core",
+  "name": "RA Core",
+  "version": "0.1.0",
+  "author": "Dusklight",
+  "description": "Offline runtime activation shell"
+}

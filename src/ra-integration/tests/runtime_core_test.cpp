@@ -1,0 +1,805 @@
+#include "ra/award_service.h"
+
+#include "logical_disc.hpp"
+#include "mods/svc/disc.h"
+#include "mods/svc/host.h"
+
+#include <array>
+#include <atomic>
+#include <chrono>
+#include <condition_variable>
+#include <cstdint>
+#include <cstring>
+#include <iostream>
+#include <limits>
+#include <mutex>
+#include <optional>
+#include <string>
+#include <thread>
+#include <vector>
+
+extern "C" {
+#include "rc_consoles.h"
+}
+
+#define private public
+#include "runtime_core.hpp"
+#undef private
+
+extern "C" {
+int award_service_c_testmod_call(const RaAwardService*, ModContext*, const RaProviderDesc*,
+    uint64_t*, RaProviderState*);
+}
+
+extern "C" ModContext* mod_ctx;
+extern "C" const ModManifest* mod_get_manifest(void);
+extern "C" ModResult mod_initialize(ModError*);
+extern "C" ModResult mod_update(ModError*);
+extern "C" ModResult mod_shutdown(ModError*);
+
+namespace {
+
+using dusk::ra::core::RuntimeCore;
+
+int failures = 0;
+
+void check(bool value, const char* expression, int line) {
+  if (!value) {
+    std::cerr << "check failed at line " << line << ": " << expression << '\n';
+    ++failures;
+  }
+}
+
+#define CHECK(value) check((value), #value, __LINE__)
+
+alignas(std::max_align_t) std::array<unsigned char, 8> core_storage{};
+alignas(std::max_align_t) std::array<unsigned char, 8> provider_storage{};
+alignas(std::max_align_t) std::array<unsigned char, 8> other_storage{};
+ModContext* const core_context = reinterpret_cast<ModContext*>(core_storage.data());
+ModContext* const provider_context = reinterpret_cast<ModContext*>(provider_storage.data());
+ModContext* const other_context = reinterpret_cast<ModContext*>(other_storage.data());
+
+struct FakeDisc {
+  std::vector<std::uint8_t> bytes = std::vector<std::uint8_t>(0x5000);
+  DiscInfo info = DISC_INFO_INIT;
+  DiscResult info_result = DISC_OK;
+  DiscResult read_result = DISC_OK;
+  std::uint64_t expected_generation = 0;
+  std::thread::id creator_thread;
+  std::atomic<bool> saw_worker_read{false};
+  std::atomic<unsigned int> read_count{0};
+  bool swap_after_final_read = false;
+  bool block_reads = false;
+  bool read_entered = false;
+  bool release_reads = false;
+  std::mutex mutex;
+  std::condition_variable changed;
+
+  FakeDisc() { reset(); }
+
+  void reset() {
+    std::fill(bytes.begin(), bytes.end(), 0);
+    std::memcpy(bytes.data(), "TEST01", 6);
+    bytes[0x1c] = 0xC2;
+    bytes[0x1d] = 0x33;
+    bytes[0x1e] = 0x9F;
+    bytes[0x1f] = 0x3D;
+    write_be32(0x420, 0x3000);
+    write_be32(0x3000, 0x4000);
+    write_be32(0x3090, 23);
+    for (std::size_t index = 0; index < 23; ++index)
+      bytes[0x4000 + index] = static_cast<std::uint8_t>(index * 17 + 3);
+    info = DISC_INFO_INIT;
+    std::memcpy(info.game_id, "TEST01", 7);
+    info.logical_size = bytes.size();
+    info.generation = 11;
+    info_result = DISC_OK;
+    read_result = DISC_OK;
+    expected_generation = 0;
+    saw_worker_read.store(false);
+    read_count.store(0);
+    swap_after_final_read = false;
+    block_reads = false;
+    read_entered = false;
+    release_reads = false;
+  }
+
+  void write_be32(std::size_t offset, std::uint32_t value) {
+    bytes[offset] = static_cast<std::uint8_t>(value >> 24);
+    bytes[offset + 1] = static_cast<std::uint8_t>(value >> 16);
+    bytes[offset + 2] = static_cast<std::uint8_t>(value >> 8);
+    bytes[offset + 3] = static_cast<std::uint8_t>(value);
+  }
+
+  static DiscResult get_info(ModContext*, DiscInfo* out) {
+    FakeDisc& disc = instance();
+    if (!out || out->struct_size < sizeof(DiscInfo)) return DISC_INVALID_ARGUMENT;
+    if (disc.info_result != DISC_OK) return disc.info_result;
+    *out = disc.info;
+    return DISC_OK;
+  }
+
+  static DiscResult read_at(
+      ModContext*, std::uint64_t generation, std::uint64_t offset, void* buffer, std::size_t size) {
+    FakeDisc& disc = instance();
+    disc.expected_generation = generation;
+    disc.read_count.fetch_add(1);
+    if (std::this_thread::get_id() != disc.creator_thread) disc.saw_worker_read.store(true);
+    if (generation != disc.info.generation) return DISC_GENERATION_CHANGED;
+    if (disc.read_result != DISC_OK) return disc.read_result;
+    if ((size != 0 && !buffer) || offset > disc.info.logical_size ||
+        size > disc.info.logical_size - offset)
+      return DISC_OUT_OF_RANGE;
+    {
+      std::unique_lock<std::mutex> lock(disc.mutex);
+      if (disc.block_reads) {
+        disc.read_entered = true;
+        disc.changed.notify_all();
+        disc.changed.wait(lock, [&disc] { return disc.release_reads; });
+      }
+    }
+    if (size) std::memcpy(buffer, disc.bytes.data() + offset, size);
+    if (disc.swap_after_final_read && offset == 0x4000) ++disc.info.generation;
+    return DISC_OK;
+  }
+
+  static FakeDisc& instance() {
+    static FakeDisc disc;
+    return disc;
+  }
+};
+
+struct FakeHost {
+  std::uint64_t watcher_handle = 77;
+  ModLifecycleFn watcher = nullptr;
+  void* watcher_data = nullptr;
+  bool provider_identity = true;
+
+  static const char* mod_id(ModContext* context) {
+    if (context == provider_context) return instance().provider_identity ? "synthetic.provider" : "";
+    if (context == other_context) return "other.provider";
+    return "runtime.core";
+  }
+
+  static const char* mod_version(ModContext* context) {
+    if (context == provider_context) return instance().provider_identity ? "1.0" : "";
+    if (context == other_context) return "1.0";
+    return "0.1.0";
+  }
+
+  static ModResult watch(
+      ModContext*, ModLifecycleFn callback, void* data, std::uint64_t* out_handle) {
+    if (!callback || !out_handle) return MOD_INVALID_ARGUMENT;
+    instance().watcher = callback;
+    instance().watcher_data = data;
+    *out_handle = instance().watcher_handle;
+    return MOD_OK;
+  }
+
+  static ModResult unwatch(ModContext*, std::uint64_t handle) {
+    if (handle != instance().watcher_handle) return MOD_INVALID_ARGUMENT;
+    instance().watcher = nullptr;
+    instance().watcher_data = nullptr;
+    return MOD_OK;
+  }
+
+  static FakeHost& instance() {
+    static FakeHost host;
+    return host;
+  }
+};
+
+HostService host_service{
+    SERVICE_HEADER(HostService, HOST_SERVICE_MAJOR, HOST_SERVICE_MINOR),
+    nullptr,
+    nullptr,
+    0,
+    nullptr,
+    nullptr,
+    nullptr,
+    FakeHost::mod_id,
+    nullptr,
+    FakeHost::mod_version,
+    nullptr,
+    FakeHost::watch,
+    FakeHost::unwatch,
+};
+
+DiscService disc_service{
+    SERVICE_HEADER(DiscService, DISC_SERVICE_MAJOR, DISC_SERVICE_MINOR),
+    FakeDisc::get_info,
+    FakeDisc::read_at,
+};
+
+const RaAwardService* award_service() {
+  const ModManifest* manifest = mod_get_manifest();
+  CHECK(manifest != nullptr);
+  CHECK(manifest->import_count == 2);
+  CHECK(manifest->export_count == 1);
+  CHECK(manifest->imports[0].major_version == HOST_SERVICE_MAJOR);
+  CHECK(manifest->imports[1].major_version == DISC_SERVICE_MAJOR);
+  CHECK(std::strcmp(manifest->imports[0].service_id, HOST_SERVICE_ID) == 0);
+  CHECK(std::strcmp(manifest->imports[1].service_id, DISC_SERVICE_ID) == 0);
+  CHECK(std::strcmp(manifest->exports[0].service_id, RA_AWARD_SERVICE_ID) == 0);
+  CHECK(manifest->exports[0].major_version == RA_AWARD_SERVICE_MAJOR);
+  CHECK(manifest->exports[0].minor_version == RA_AWARD_SERVICE_MINOR);
+  for (std::size_t index = 0; index < manifest->import_count; ++index) {
+    if (std::strcmp(manifest->imports[index].service_id, HOST_SERVICE_ID) == 0)
+      *static_cast<const HostService**>(manifest->imports[index].slot) = &host_service;
+    if (std::strcmp(manifest->imports[index].service_id, DISC_SERVICE_ID) == 0)
+      *static_cast<const DiscService**>(manifest->imports[index].slot) = &disc_service;
+  }
+  return static_cast<const RaAwardService*>(manifest->exports[0].service);
+}
+
+void initialize(const RaAwardService*& service) {
+  FakeDisc::instance().reset();
+  FakeDisc::instance().creator_thread = std::this_thread::get_id();
+  FakeHost::instance().provider_identity = true;
+  mod_ctx = core_context;
+  service = award_service();
+  CHECK(service != nullptr);
+  CHECK(service->header.struct_size == sizeof(RaAwardService));
+  CHECK(service->register_provider != nullptr);
+  CHECK(service->unregister_provider != nullptr);
+  CHECK(service->get_state != nullptr);
+  ModError error = MOD_ERROR_INIT;
+  CHECK(mod_initialize(&error) == MOD_OK);
+}
+
+void shutdown() {
+  ModError error = MOD_ERROR_INIT;
+  CHECK(mod_shutdown(&error) == MOD_OK);
+}
+
+std::array<char, 33> synthetic_hash() {
+  FakeDisc& disc = FakeDisc::instance();
+  std::array<char, 33> hash{};
+  dusk::ra::disc::LogicalDiscView view{&disc, disc.info.logical_size,
+      [](void* context, std::uint64_t offset, std::uint8_t* out, std::size_t size) {
+        FakeDisc& value = *static_cast<FakeDisc*>(context);
+        if (offset > value.bytes.size() || size > value.bytes.size() - offset) return false;
+        std::memcpy(out, value.bytes.data() + offset, size);
+        return true;
+      }};
+  CHECK(dusk::ra::disc::hash_gamecube(view, hash.data()));
+  return hash;
+}
+
+RaProviderDesc descriptor(const char* const* hashes, std::size_t count) {
+  RaProviderDesc value = RA_PROVIDER_DESC_INIT;
+  value.game_id = 42;
+  value.console_id = RC_CONSOLE_GAMECUBE;
+  value.allowed_hashes = hashes;
+  value.allowed_hash_count = count;
+  return value;
+}
+
+bool wait_for_terminal(const RaAwardService* service, std::uint64_t handle, RaSessionState expected) {
+  for (unsigned int index = 0; index < 300; ++index) {
+    CHECK(mod_update(nullptr) == MOD_OK);
+    RaProviderState state = RA_PROVIDER_STATE_INIT;
+    if (service->get_state(provider_context, handle, &state) == MOD_OK &&
+        state.session_state == expected)
+      return true;
+    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+  }
+  return false;
+}
+
+bool wait_for_worker_completion(RuntimeCore& runtime) {
+  for (unsigned int index = 0; index < 300; ++index) {
+    if (runtime.worker_completed_.load(std::memory_order_acquire)) return true;
+    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+  }
+  return false;
+}
+
+bool wait_for_blocked_read() {
+  FakeDisc& disc = FakeDisc::instance();
+  std::unique_lock<std::mutex> lock(disc.mutex);
+  return disc.changed.wait_for(lock, std::chrono::seconds(1), [&disc] { return disc.read_entered; });
+}
+
+void release_blocked_read() {
+  FakeDisc& disc = FakeDisc::instance();
+  std::lock_guard<std::mutex> lock(disc.mutex);
+  disc.release_reads = true;
+  disc.changed.notify_all();
+}
+
+RaProviderState direct_state(RuntimeCore& runtime, std::uint64_t handle) {
+  RaProviderState state = RA_PROVIDER_STATE_INIT;
+  CHECK(runtime.get_state(provider_context, handle, &state) == MOD_OK);
+  return state;
+}
+
+void prepare_direct_runtime() {
+  FakeDisc::instance().reset();
+  FakeDisc::instance().creator_thread = std::this_thread::get_id();
+  FakeHost::instance().provider_identity = true;
+}
+
+void test_abi_and_validation() {
+  std::cerr << "running ABI, manifest, and validation\n";
+  static_assert(sizeof(RaSessionState) == sizeof(int));
+  CHECK(RA_SESSION_DISABLED == 0);
+  CHECK(RA_SESSION_SHUTTING_DOWN == 11);
+  const RaAwardService* service = nullptr;
+  initialize(service);
+  const auto hash = synthetic_hash();
+  const char* hashes[] = {hash.data()};
+  RaProviderDesc valid = descriptor(hashes, 1);
+
+  RaProviderState small{};
+  small.struct_size = sizeof(small) - 1;
+  const RaProviderState small_before = small;
+  CHECK(service->get_state(provider_context, 1, &small) == MOD_INVALID_ARGUMENT);
+  CHECK(std::memcmp(&small, &small_before, sizeof(small)) == 0);
+
+  RaProviderState cleared{};
+  std::memset(&cleared, 0xa5, sizeof(cleared));
+  cleared.struct_size = sizeof(cleared);
+  CHECK(service->get_state(provider_context, 0, &cleared) == MOD_INVALID_ARGUMENT);
+  CHECK(cleared.struct_size == sizeof(cleared));
+  CHECK(cleared.game_id == 0);
+  CHECK(cleared.disc_id[0] == '\0');
+  CHECK(cleared.game_hash[0] == '\0');
+
+  std::uint64_t handle = 99;
+  CHECK(service->register_provider(provider_context, &valid, nullptr) == MOD_INVALID_ARGUMENT);
+  CHECK(service->register_provider(nullptr, &valid, &handle) == MOD_INVALID_ARGUMENT);
+  CHECK(handle == 0);
+  RaProviderDesc small_desc = valid;
+  small_desc.struct_size = sizeof(small_desc) - 1;
+  CHECK(service->register_provider(provider_context, &small_desc, &handle) == MOD_INVALID_ARGUMENT);
+  RaProviderDesc zero_game = valid;
+  zero_game.game_id = 0;
+  CHECK(service->register_provider(provider_context, &zero_game, &handle) == MOD_INVALID_ARGUMENT);
+  RaProviderDesc zero_console = valid;
+  zero_console.console_id = 0;
+  CHECK(service->register_provider(provider_context, &zero_console, &handle) == MOD_INVALID_ARGUMENT);
+  RaProviderDesc wrong_console = valid;
+  wrong_console.console_id = 17;
+  CHECK(service->register_provider(provider_context, &wrong_console, &handle) == MOD_UNSUPPORTED);
+  RaProviderDesc empty_hashes = valid;
+  empty_hashes.allowed_hash_count = 0;
+  CHECK(service->register_provider(provider_context, &empty_hashes, &handle) == MOD_INVALID_ARGUMENT);
+  RaProviderDesc too_many = valid;
+  too_many.allowed_hash_count = 17;
+  CHECK(service->register_provider(provider_context, &too_many, &handle) == MOD_INVALID_ARGUMENT);
+  RaProviderDesc null_hashes = valid;
+  null_hashes.allowed_hashes = nullptr;
+  CHECK(service->register_provider(provider_context, &null_hashes, &handle) == MOD_INVALID_ARGUMENT);
+  const char* null_hash[] = {nullptr};
+  RaProviderDesc null_hash_desc = descriptor(null_hash, 1);
+  CHECK(service->register_provider(provider_context, &null_hash_desc, &handle) == MOD_INVALID_ARGUMENT);
+  const char* malformed[] = {"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"};
+  RaProviderDesc malformed_desc = descriptor(malformed, 1);
+  CHECK(service->register_provider(provider_context, &malformed_desc, &handle) == MOD_INVALID_ARGUMENT);
+  const char* too_long[] = {"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"};
+  RaProviderDesc too_long_desc = descriptor(too_long, 1);
+  CHECK(service->register_provider(provider_context, &too_long_desc, &handle) == MOD_INVALID_ARGUMENT);
+  const char* upper[] = {"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"};
+  RaProviderDesc upper_desc = descriptor(upper, 1);
+  CHECK(service->register_provider(provider_context, &upper_desc, &handle) == MOD_INVALID_ARGUMENT);
+  const char* non_hex[] = {"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaag"};
+  RaProviderDesc non_hex_desc = descriptor(non_hex, 1);
+  CHECK(service->register_provider(provider_context, &non_hex_desc, &handle) == MOD_INVALID_ARGUMENT);
+  FakeHost::instance().provider_identity = false;
+  CHECK(service->register_provider(provider_context, &valid, &handle) == MOD_INVALID_ARGUMENT);
+  FakeHost::instance().provider_identity = true;
+
+  CHECK(service->register_provider(provider_context, &valid, &handle) == MOD_OK);
+  CHECK(handle != 0);
+  std::uint64_t duplicate_handle = 99;
+  CHECK(service->register_provider(provider_context, &valid, &duplicate_handle) == MOD_CONFLICT);
+  CHECK(duplicate_handle == 0);
+  CHECK(service->get_state(other_context, handle, &cleared) == MOD_INVALID_ARGUMENT);
+  CHECK(service->unregister_provider(other_context, handle) == MOD_INVALID_ARGUMENT);
+  std::thread wrong_thread([&] {
+    std::uint64_t worker_handle = 0;
+    CHECK(service->register_provider(other_context, &valid, &worker_handle) == MOD_UNAVAILABLE);
+    CHECK(service->unregister_provider(provider_context, handle) == MOD_UNAVAILABLE);
+    CHECK(service->get_state(provider_context, handle, &cleared) == MOD_UNAVAILABLE);
+  });
+  wrong_thread.join();
+  CHECK(service->unregister_provider(provider_context, handle) == MOD_OK);
+
+  RaProviderState c_state = RA_PROVIDER_STATE_INIT;
+  std::uint64_t c_handle = 0;
+  CHECK(award_service_c_testmod_call(service, provider_context, &valid, &c_handle, &c_state) == 1);
+  CHECK(c_handle != 0);
+  shutdown();
+}
+
+void test_hash_runtime() {
+  std::cerr << "running worker hashing and completion validation\n";
+  const RaAwardService* service = nullptr;
+  initialize(service);
+  const auto hash = synthetic_hash();
+  const char* hashes[] = {hash.data()};
+  const char* nonmatching[] = {"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"};
+  std::uint64_t handle = 0;
+  RaProviderDesc matching = descriptor(hashes, 1);
+  CHECK(service->register_provider(provider_context, &matching, &handle) == MOD_OK);
+  RaProviderState state = RA_PROVIDER_STATE_INIT;
+  CHECK(service->get_state(provider_context, handle, &state) == MOD_OK);
+  CHECK(state.session_generation == 1);
+  CHECK(state.provider_generation == 1);
+  CHECK(wait_for_terminal(service, handle, RA_SESSION_NEEDS_AUTHENTICATION));
+  CHECK(service->get_state(provider_context, handle, &state) == MOD_OK);
+  CHECK(std::strcmp(state.game_hash, hash.data()) == 0);
+  CHECK(FakeDisc::instance().saw_worker_read.load());
+  CHECK(state.disc_generation == FakeDisc::instance().info.generation);
+  CHECK(FakeDisc::instance().expected_generation == state.disc_generation);
+
+  ++FakeDisc::instance().info.generation;
+  CHECK(mod_update(nullptr) == MOD_OK);
+  CHECK(service->get_state(provider_context, handle, &state) == MOD_OK);
+  CHECK(state.session_state == RA_SESSION_WAITING_FOR_DISC);
+  CHECK(state.game_hash[0] == '\0');
+  CHECK(service->unregister_provider(provider_context, handle) == MOD_OK);
+  const std::uint64_t old_handle = handle;
+  RaProviderDesc nonmatching_desc = descriptor(nonmatching, 1);
+  CHECK(service->register_provider(provider_context, &nonmatching_desc, &handle) == MOD_OK);
+  CHECK(handle != old_handle);
+  CHECK(service->get_state(provider_context, handle, &state) == MOD_OK);
+  CHECK(state.session_generation == 4);
+  CHECK(state.provider_generation == 3);
+  CHECK(wait_for_terminal(service, handle, RA_SESSION_UNSUPPORTED_DISC));
+  CHECK(service->get_state(provider_context, handle, &state) == MOD_OK);
+  CHECK(std::strcmp(state.game_hash, hash.data()) == 0);
+  shutdown();
+}
+
+void test_disc_results_and_lifecycle() {
+  std::cerr << "running disc failures, stale work, and lifecycle detach\n";
+  const RaAwardService* service = nullptr;
+  initialize(service);
+  const auto hash = synthetic_hash();
+  const char* hashes[] = {hash.data()};
+  std::uint64_t handle = 0;
+  RaProviderDesc matching = descriptor(hashes, 1);
+  CHECK(service->register_provider(provider_context, &matching, &handle) == MOD_OK);
+
+  FakeDisc::instance().read_result = DISC_GENERATION_CHANGED;
+  CHECK(mod_update(nullptr) == MOD_OK);
+  CHECK(wait_for_terminal(service, handle, RA_SESSION_WAITING_FOR_DISC));
+  FakeDisc::instance().read_result = DISC_UNAVAILABLE;
+  CHECK(mod_update(nullptr) == MOD_OK);
+  CHECK(wait_for_terminal(service, handle, RA_SESSION_WAITING_FOR_DISC));
+  FakeDisc::instance().read_result = DISC_IO_ERROR;
+  CHECK(mod_update(nullptr) == MOD_OK);
+  CHECK(wait_for_terminal(service, handle, RA_SESSION_BLOCKED));
+  RaProviderState state = RA_PROVIDER_STATE_INIT;
+  CHECK(service->get_state(provider_context, handle, &state) == MOD_OK);
+  CHECK(state.game_hash[0] == '\0');
+  CHECK(service->unregister_provider(provider_context, handle) == MOD_OK);
+
+  FakeDisc::instance().reset();
+  const auto fresh_hash = synthetic_hash();
+  const char* fresh_hashes[] = {fresh_hash.data()};
+  RaProviderDesc fresh = descriptor(fresh_hashes, 1);
+  CHECK(service->register_provider(provider_context, &fresh, &handle) == MOD_OK);
+  FakeDisc::instance().swap_after_final_read = true;
+  CHECK(wait_for_terminal(service, handle, RA_SESSION_WAITING_FOR_DISC));
+  FakeDisc::instance().swap_after_final_read = false;
+  CHECK(wait_for_terminal(service, handle, RA_SESSION_NEEDS_AUTHENTICATION));
+
+  CHECK(FakeHost::instance().watcher != nullptr);
+  FakeHost::instance().watcher(
+      core_context, provider_context, "synthetic.provider", MOD_LIFECYCLE_DETACHED,
+      FakeHost::instance().watcher_data);
+  CHECK(service->get_state(provider_context, handle, &state) == MOD_INVALID_ARGUMENT);
+  shutdown();
+}
+
+void test_generation_and_lifecycle() {
+  std::cerr << "running generation and lifecycle validation\n";
+  prepare_direct_runtime();
+  RuntimeCore direct(&host_service, &disc_service, core_context);
+  CHECK(direct.initialize() == MOD_OK);
+  const auto hash = synthetic_hash();
+  const char* hashes[] = {hash.data()};
+  RaProviderDesc matching = descriptor(hashes, 1);
+  std::uint64_t first_handle = 0;
+  CHECK(direct.register_provider(provider_context, &matching, &first_handle) == MOD_OK);
+  RaProviderState state = direct_state(direct, first_handle);
+  CHECK(state.session_generation == 1);
+  CHECK(state.provider_generation == 1);
+
+  CHECK(direct.update() == MOD_OK);
+  state = direct_state(direct, first_handle);
+  CHECK(state.session_state == RA_SESSION_HASHING_DISC);
+  CHECK(state.disc_generation == FakeDisc::instance().info.generation);
+
+  CHECK(direct.unregister_provider(provider_context, first_handle) == MOD_OK);
+  CHECK(direct.provider_generation_ == 2);
+  CHECK(direct.session_.snapshot().generation == 2);
+  std::uint64_t second_handle = 0;
+  CHECK(direct.register_provider(provider_context, &matching, &second_handle) == MOD_OK);
+  CHECK(second_handle != 0);
+  CHECK(second_handle != first_handle);
+  state = direct_state(direct, second_handle);
+  CHECK(state.session_generation == 3);
+  CHECK(state.provider_generation == 3);
+
+  direct.on_lifecycle(
+      core_context, provider_context, MOD_LIFECYCLE_DETACHED);
+  CHECK(!direct.provider_.has_value());
+  CHECK(direct.provider_generation_ == 4);
+  CHECK(direct.session_.snapshot().generation == 4);
+  CHECK(direct.get_state(provider_context, second_handle, &state) == MOD_INVALID_ARGUMENT);
+  CHECK(direct.shutdown() == MOD_OK);
+}
+
+void test_completion_ownership() {
+  std::cerr << "running completion ownership validation\n";
+  prepare_direct_runtime();
+  RuntimeCore direct(&host_service, &disc_service, core_context);
+  CHECK(direct.initialize() == MOD_OK);
+  const auto hash = synthetic_hash();
+  const char* hashes[] = {hash.data()};
+  RaProviderDesc matching = descriptor(hashes, 1);
+  std::uint64_t handle = 0;
+  CHECK(direct.register_provider(provider_context, &matching, &handle) == MOD_OK);
+  CHECK(direct.update() == MOD_OK);
+  CHECK(wait_for_worker_completion(direct));
+  RaProviderState state = direct_state(direct, handle);
+  CHECK(state.session_state == RA_SESSION_HASHING_DISC);
+  CHECK(state.game_hash[0] == '\0');
+  CHECK(direct.update() == MOD_OK);
+  state = direct_state(direct, handle);
+  CHECK(state.session_state == RA_SESSION_NEEDS_AUTHENTICATION);
+  CHECK(std::strcmp(state.game_hash, hash.data()) == 0);
+  CHECK(direct.shutdown() == MOD_OK);
+}
+
+void test_stale_provider_epoch() {
+  std::cerr << "running stale provider epoch validation\n";
+  prepare_direct_runtime();
+  RuntimeCore direct(&host_service, &disc_service, core_context);
+  CHECK(direct.initialize() == MOD_OK);
+  const auto hash = synthetic_hash();
+  const char* hashes[] = {hash.data()};
+  RaProviderDesc matching = descriptor(hashes, 1);
+  std::uint64_t old_handle = 0;
+  CHECK(direct.register_provider(provider_context, &matching, &old_handle) == MOD_OK);
+  FakeDisc::instance().block_reads = true;
+  CHECK(direct.update() == MOD_OK);
+  CHECK(wait_for_blocked_read());
+  const RaProviderState old_state = direct_state(direct, old_handle);
+  CHECK(old_state.session_state == RA_SESSION_HASHING_DISC);
+
+  CHECK(direct.unregister_provider(provider_context, old_handle) == MOD_OK);
+  std::uint64_t new_handle = 0;
+  CHECK(direct.register_provider(provider_context, &matching, &new_handle) == MOD_OK);
+  const RaProviderState new_state = direct_state(direct, new_handle);
+  CHECK(new_handle != old_handle);
+  CHECK(new_state.session_generation != old_state.session_generation);
+  CHECK(new_state.provider_generation != old_state.provider_generation);
+  CHECK(new_state.session_state == RA_SESSION_WAITING_FOR_DISC);
+  CHECK(new_state.game_hash[0] == '\0');
+
+  release_blocked_read();
+  CHECK(wait_for_worker_completion(direct));
+  {
+    std::lock_guard<std::mutex> lock(direct.completion_mutex_);
+    CHECK(direct.completion_.has_value());
+    if (direct.completion_) {
+      CHECK(direct.completion_->job.provider_handle == old_handle);
+      CHECK(direct.completion_->job.provider_generation == old_state.provider_generation);
+      CHECK(direct.completion_->job.session_generation == old_state.session_generation);
+    }
+  }
+  CHECK(direct.update() == MOD_OK);
+  RaProviderState state = direct_state(direct, new_handle);
+  CHECK(state.session_state == RA_SESSION_HASHING_DISC);
+  CHECK(state.session_generation == new_state.session_generation);
+  CHECK(state.provider_generation == new_state.provider_generation);
+  CHECK(state.game_hash[0] == '\0');
+  CHECK(wait_for_worker_completion(direct));
+  CHECK(direct.update() == MOD_OK);
+  state = direct_state(direct, new_handle);
+  CHECK(state.session_state == RA_SESSION_NEEDS_AUTHENTICATION);
+  CHECK(std::strcmp(state.game_hash, hash.data()) == 0);
+  CHECK(direct.shutdown() == MOD_OK);
+}
+
+void test_fail_closed_disc_inputs() {
+  std::cerr << "running fail-closed disc input validation\n";
+  {
+    prepare_direct_runtime();
+    RuntimeCore direct(&host_service, &disc_service, core_context);
+    CHECK(direct.initialize() == MOD_OK);
+    const auto hash = synthetic_hash();
+    const char* hashes[] = {hash.data()};
+    RaProviderDesc matching = descriptor(hashes, 1);
+    std::uint64_t handle = 0;
+    CHECK(direct.register_provider(provider_context, &matching, &handle) == MOD_OK);
+    FakeDisc::instance().read_result = DISC_OUT_OF_RANGE;
+    CHECK(direct.update() == MOD_OK);
+    CHECK(wait_for_worker_completion(direct));
+    CHECK(direct.update() == MOD_OK);
+    const RaProviderState state = direct_state(direct, handle);
+    CHECK(state.session_state == RA_SESSION_BLOCKED);
+    CHECK(state.game_hash[0] == '\0');
+    CHECK(FakeDisc::instance().read_count.load() != 0);
+    CHECK(direct.shutdown() == MOD_OK);
+  }
+  {
+    prepare_direct_runtime();
+    RuntimeCore direct(&host_service, &disc_service, core_context);
+    CHECK(direct.initialize() == MOD_OK);
+    const auto hash = synthetic_hash();
+    const char* hashes[] = {hash.data()};
+    RaProviderDesc matching = descriptor(hashes, 1);
+    std::uint64_t handle = 0;
+    CHECK(direct.register_provider(provider_context, &matching, &handle) == MOD_OK);
+    FakeDisc::instance().info_result = DISC_IO_ERROR;
+    CHECK(direct.update() == MOD_OK);
+    const RaProviderState state = direct_state(direct, handle);
+    CHECK(state.session_state == RA_SESSION_BLOCKED);
+    CHECK(state.game_hash[0] == '\0');
+    CHECK(FakeDisc::instance().read_count.load() == 0);
+    CHECK(direct.shutdown() == MOD_OK);
+  }
+  {
+    prepare_direct_runtime();
+    RuntimeCore direct(&host_service, &disc_service, core_context);
+    CHECK(direct.initialize() == MOD_OK);
+    const auto hash = synthetic_hash();
+    const char* hashes[] = {hash.data()};
+    RaProviderDesc matching = descriptor(hashes, 1);
+    std::uint64_t handle = 0;
+    CHECK(direct.register_provider(provider_context, &matching, &handle) == MOD_OK);
+    FakeDisc::instance().info.generation = 0;
+    CHECK(direct.update() == MOD_OK);
+    const RaProviderState state = direct_state(direct, handle);
+    CHECK(state.session_state == RA_SESSION_BLOCKED);
+    CHECK(state.game_hash[0] == '\0');
+    CHECK(FakeDisc::instance().read_count.load() == 0);
+    CHECK(direct.shutdown() == MOD_OK);
+  }
+  {
+    prepare_direct_runtime();
+    RuntimeCore direct(&host_service, &disc_service, core_context);
+    CHECK(direct.initialize() == MOD_OK);
+    const auto hash = synthetic_hash();
+    const char* hashes[] = {hash.data()};
+    RaProviderDesc matching = descriptor(hashes, 1);
+    std::uint64_t handle = 0;
+    CHECK(direct.register_provider(provider_context, &matching, &handle) == MOD_OK);
+    FakeDisc::instance().info.logical_size = 0;
+    CHECK(direct.update() == MOD_OK);
+    const RaProviderState state = direct_state(direct, handle);
+    CHECK(state.session_state == RA_SESSION_BLOCKED);
+    CHECK(state.game_hash[0] == '\0');
+    CHECK(FakeDisc::instance().read_count.load() == 0);
+    CHECK(direct.shutdown() == MOD_OK);
+  }
+  {
+    prepare_direct_runtime();
+    RuntimeCore direct(&host_service, &disc_service, core_context);
+    CHECK(direct.initialize() == MOD_OK);
+    const auto hash = synthetic_hash();
+    const char* hashes[] = {hash.data()};
+    RaProviderDesc matching = descriptor(hashes, 1);
+    std::uint64_t handle = 0;
+    CHECK(direct.register_provider(provider_context, &matching, &handle) == MOD_OK);
+    FakeDisc::instance().info.game_id[0] = '_';
+    CHECK(direct.update() == MOD_OK);
+    const RaProviderState state = direct_state(direct, handle);
+    CHECK(state.session_state == RA_SESSION_BLOCKED);
+    CHECK(state.game_hash[0] == '\0');
+    CHECK(FakeDisc::instance().read_count.load() == 0);
+    CHECK(direct.shutdown() == MOD_OK);
+  }
+}
+
+void test_shutdown_join() {
+  std::cerr << "running cancellation and shutdown join validation\n";
+  const RaAwardService* service = nullptr;
+  initialize(service);
+  const auto hash = synthetic_hash();
+  const char* hashes[] = {hash.data()};
+  std::uint64_t handle = 0;
+  RaProviderDesc matching = descriptor(hashes, 1);
+  CHECK(service->register_provider(provider_context, &matching, &handle) == MOD_OK);
+  FakeDisc::instance().block_reads = true;
+  CHECK(mod_update(nullptr) == MOD_OK);
+  CHECK(wait_for_blocked_read());
+  std::thread releaser([] {
+    std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    release_blocked_read();
+  });
+  shutdown();
+  releaser.join();
+  CHECK(mod_update(nullptr) == MOD_UNAVAILABLE);
+}
+
+void test_exhaustion_fail_closed() {
+  std::cerr << "running handle and generation exhaustion validation\n";
+
+  prepare_direct_runtime();
+  RuntimeCore handle_runtime(&host_service, &disc_service, core_context);
+  CHECK(handle_runtime.initialize() == MOD_OK);
+  const auto handle_hash = synthetic_hash();
+  const char* handle_hashes[] = {handle_hash.data()};
+  RaProviderDesc handle_desc = descriptor(handle_hashes, 1);
+  handle_runtime.next_handle_ = std::numeric_limits<std::uint64_t>::max();
+  std::uint64_t exhausted_handle = 0;
+  CHECK(handle_runtime.register_provider(provider_context, &handle_desc, &exhausted_handle) == MOD_ERROR);
+  CHECK(handle_runtime.register_provider(provider_context, &handle_desc, &exhausted_handle) == MOD_ERROR);
+  CHECK(exhausted_handle == 0);
+  CHECK(!handle_runtime.provider_.has_value());
+  CHECK(handle_runtime.next_handle_ == std::numeric_limits<std::uint64_t>::max());
+  CHECK(handle_runtime.public_state(handle_runtime.session_.snapshot().state) == RA_SESSION_BLOCKED);
+  CHECK(handle_runtime.shutdown() == MOD_OK);
+
+  prepare_direct_runtime();
+  RuntimeCore provider_runtime(&host_service, &disc_service, core_context);
+  CHECK(provider_runtime.initialize() == MOD_OK);
+  const auto provider_hash = synthetic_hash();
+  const char* provider_hashes[] = {provider_hash.data()};
+  RaProviderDesc provider_desc = descriptor(provider_hashes, 1);
+  provider_runtime.provider_generation_ = std::numeric_limits<std::uint64_t>::max();
+  CHECK(provider_runtime.register_provider(provider_context, &provider_desc, &exhausted_handle) == MOD_ERROR);
+  CHECK(provider_runtime.register_provider(provider_context, &provider_desc, &exhausted_handle) == MOD_ERROR);
+  CHECK(!provider_runtime.provider_.has_value());
+  CHECK(provider_runtime.provider_generation_ == std::numeric_limits<std::uint64_t>::max());
+  CHECK(provider_runtime.public_state(provider_runtime.session_.snapshot().state) == RA_SESSION_BLOCKED);
+  CHECK(provider_runtime.shutdown() == MOD_OK);
+
+  prepare_direct_runtime();
+  RuntimeCore unregister_runtime(&host_service, &disc_service, core_context);
+  CHECK(unregister_runtime.initialize() == MOD_OK);
+  const auto unregister_hash = synthetic_hash();
+  const char* unregister_hashes[] = {unregister_hash.data()};
+  RaProviderDesc unregister_desc = descriptor(unregister_hashes, 1);
+  std::uint64_t unregister_handle = 0;
+  CHECK(unregister_runtime.register_provider(provider_context, &unregister_desc, &unregister_handle) == MOD_OK);
+  unregister_runtime.provider_generation_ = std::numeric_limits<std::uint64_t>::max();
+  CHECK(unregister_runtime.unregister_provider(provider_context, unregister_handle) == MOD_ERROR);
+  CHECK(unregister_runtime.unregister_provider(provider_context, unregister_handle) == MOD_INVALID_ARGUMENT);
+  CHECK(!unregister_runtime.provider_.has_value());
+  CHECK(unregister_runtime.provider_generation_ == std::numeric_limits<std::uint64_t>::max());
+  CHECK(unregister_runtime.public_state(unregister_runtime.session_.snapshot().state) ==
+      RA_SESSION_BLOCKED);
+  CHECK(unregister_runtime.shutdown() == MOD_OK);
+
+  prepare_direct_runtime();
+  RuntimeCore session_runtime(&host_service, &disc_service, core_context);
+  CHECK(session_runtime.initialize() == MOD_OK);
+  const auto session_hash = synthetic_hash();
+  const char* session_hashes[] = {session_hash.data()};
+  RaProviderDesc session_desc = descriptor(session_hashes, 1);
+  session_runtime.session_.generation_ = std::numeric_limits<std::uint64_t>::max();
+  CHECK(session_runtime.register_provider(provider_context, &session_desc, &exhausted_handle) == MOD_ERROR);
+  CHECK(session_runtime.register_provider(provider_context, &session_desc, &exhausted_handle) == MOD_ERROR);
+  CHECK(!session_runtime.provider_.has_value());
+  CHECK(session_runtime.session_.generation_ == std::numeric_limits<std::uint64_t>::max());
+  CHECK(session_runtime.public_state(session_runtime.session_.snapshot().state) == RA_SESSION_BLOCKED);
+  CHECK(session_runtime.shutdown() == MOD_ERROR);
+}
+
+}  // namespace
+
+int main() {
+  test_abi_and_validation();
+  test_hash_runtime();
+  test_disc_results_and_lifecycle();
+  test_generation_and_lifecycle();
+  test_completion_ownership();
+  test_stale_provider_epoch();
+  test_fail_closed_disc_inputs();
+  test_shutdown_join();
+  test_exhaustion_fail_closed();
+  if (failures != 0) {
+    std::cerr << "ra-core runtime shell tests failed: " << failures << '\n';
+    return 1;
+  }
+  std::cout << "ra-core runtime shell tests: passed\n";
+  return 0;
+}

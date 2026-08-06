@@ -47,6 +47,7 @@ class SessionCore {
   bool begin_hashing_disc();
   bool reject_disc();
   bool require_authentication();
+  bool block_hashing_disc();
   bool catalog_available();
   bool begin_authentication();
   bool authentication_rejected();
