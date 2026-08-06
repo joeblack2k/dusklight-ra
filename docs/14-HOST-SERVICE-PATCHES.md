@@ -131,25 +131,23 @@ retourneert uitsluitend `UNAVAILABLE`, zonder filesystemfallback.
 
 ## `DiscService@1`
 
-Read-only interface naar de actieve logische disc:
+Status: gerealiseerd in M3E.
 
-```c
-struct DiscInfo {
-    uint32_t struct_size;
-    char game_id[7];
-    uint64_t logical_size;
-    uint64_t generation;
-};
-```
+De vaste v1-tabel is `get_info(ctx, DiscInfo*)` en
+`read_at(ctx, expected_generation, offset, buffer, size)`. `DiscInfo` bevat alleen `struct_size`, zes raw
+game-ID-bytes plus NUL, `logical_size` en een nonzero `generation`. De adapter leegt een geldig v1-outputobject vóór
+context- en backendvalidatie, behoudt alleen `struct_size`, en mapt Aurora-resultaten één-op-één naar
+`DISC_OK`, `DISC_UNAVAILABLE`, `DISC_INVALID_ARGUMENT`, `DISC_OUT_OF_RANGE`, `DISC_GENERATION_CHANGED` en
+`DISC_IO_ERROR`.
 
-Functies:
+Aurora bezit precies één actieve NOD-disc. De globale lifecycle, absolute seek/read en generatieovergang vallen onder
+één private mutex; worker-, low-DVD- en API-callbacks lopen na unlock. Open/close stoppen eerst de worker. Elke
+succesvolle empty-to-disc of A-to-B overgang verhoogt de generatie eenmaal, evenals close van een actieve disc en een
+mislukte replacement die een actieve disc verwijderde. Bij `uint64_t`-uitputting sluit Aurora fail-closed. Per-file
+NOD- en overlayhandles houden hun bestaande route en nemen deze globale lock niet.
 
-- `get_info`;
-- `read_at(offset, buffer, size)`;
-- optioneel `get_source_kind`;
-- optioneel background readhandle.
-
-De service geeft geen writefunctie. Een discwissel verhoogt generation. Hashing abort als generation verandert.
+De ABI exposeert geen pad, container/source-kind, write-operatie, tweede handle, async- of background-readhandle.
+Hashingconsumenten gebruiken alleen exact `read_at` en verwerpen een stale generation.
 
 ## Registratie
 

@@ -190,6 +190,28 @@ recovery heeft alleen Android bron-/compile-audit en geen runtimedevicebewijs.
 Supersedes: de SecretStorageService-schets in `docs/03-SECURITY-AND-CREDENTIALS.md` en
 `docs/14-HOST-SERVICE-PATCHES.md` met `exists`/desktopfallback.
 
+### D-017 — M3E single logical-disc service
+
+Status: accepted.
+
+Context: latere offline hashconsumenten hebben exact logical-disc bytes nodig zonder een pad opnieuw te openen of een
+tweede NOD-handle te bezitten.
+
+Beslissing: `DiscService@1` biedt alleen versioned `get_info` en exact generation-bound `read_at`. Aurora serialiseert
+de actieve global-disc lifecycle en absolute I/O met één mutex, maar voltooit geen overlay-, per-file- of DVD-callback
+onder die mutex. De generation is de enige invalidatiegrens bij discwissel.
+
+Alternatieven: bronpad/source-kind exposen, tweede handles openen, async/background-leesobjecten of een
+RetroAchievements-specifieke interface.
+
+Gevolgen: de service is container-agnostisch en read-only; stale consumers krijgen `GENERATION_CHANGED` in plaats van
+bytes van een andere disc. Door de globale lock blijven gelijktijdige absolute reads ongescheurd.
+
+Tests/migratie: echte host-C-table contracttest en Aurora-disc tests voor boundaries, transitions, concurrency en
+callback-herintrede; geen device, account- of netwerkactie.
+
+Supersedes: de DiscService-schets in `docs/14-HOST-SERVICE-PATCHES.md`.
+
 ## Format voor nieuwe beslissingen
 
 ```text
