@@ -6,8 +6,8 @@
 - Huidige fase: Phase 2 / M2A - host GameCube-discidentiteit en rcheevos-hash
 - Baseline: igawa6 `v1.4.1-ds-2.6`, commit `0e181e7f201cdad2430b4c9a974984ee95d3078f`
 - Projecthistorie: M0B-bootstrapserie; actuele SHA via `git rev-parse HEAD`
-- Buildstatus: M1A baseline en M1B default/dev Android-debugbuilds geslaagd; M1B bouwde ook de Android ARM64 full-tree en `template_mod_package`
-- Device status: M1B installeerde en startte uitsluitend `dev.dusklight.ra.dev`; de vendorpackage is niet aangeraakt
+- Buildstatus: M1A baseline en M1B default/dev Android-debugbuilds geslaagd; M1B bouwde ook de Android ARM64 full-tree en `template_mod_package`; M1C sloot template-mod en daadwerkelijke gameplay op het device af
+- Device status: M1C gebruikte uitsluitend de bestaande development package `dev.dusklight.ra.dev`; de afwezige vendorpackage is niet geinstalleerd of aangeraakt
 - RA session teststatus: niet gestart
 - Mappingcoverage: niet gestart
 - Release readiness: niet beoordeeld
@@ -19,7 +19,7 @@
 - Unit-test gebruikt uitsluitend synthetische placeholders en representatieve verboden categorieen, waaronder archives en ongebruikelijke bestandsnamen.
 - `tests/unit/test-bootstrap.sh` bewijst met uitsluitend tijdelijke lokale Git-repositories dat afwijkende HEADs/refs, recursive submodule-gitlinks en gewijzigde lockfiles worden geweigerd en behouden.
 - `scripts/bootstrap.sh` maakt de vastgelegde werkmappen idempotent, beveiligt `docs/ra.md` vroegtijdig en valideert M0A-ignores; top-level dirty of verkeerd gepinde checkouts worden voor remote-, fetch- of checkoutmutaties geweigerd, en geinitialiseerde submodules worden voor sync/update tegen cached gitlinks gecontroleerd.
-- Dusklight staat in de genegeerde checkout `src/dusklight/` op lokale branch `baseline/v1.4.1-ds-2.6`, exact commit `0e181e7f201cdad2430b4c9a974984ee95d3078f`; remotes zijn `vendor=igawa6` en `upstream=TwilitRealm`.
+- Dusklight staat in de genegeerde vendorcheckout op lokale branch `feature/ra-development-package-v1`, exact commit `6616937e17dfcd81159c07131333c95de7447b4e`; remotes zijn `vendor=igawa6` en `upstream=TwilitRealm`.
 - De verplichte recursive submodule is gematerialiseerd op `extern/aurora` commit `2b8de352d327b2c690bf701f7b7aba36d3a99b83`.
 - rcheevos staat in de genegeerde checkout `third_party/rcheevos/` detached op `2ad0b8672f68a48148620164510b963039e49eb1`; annotated tag `v12.4.0` heeft object `7572a3b86e7dac4b2f053f4a21b7793af093e97b`.
 - De Android-bron vereist NDK `29.0.14206865`; die ontbrekende, expliciet vereiste SDK-package is lokaal met `sdkmanager` geinstalleerd. Geen ander pakket is door M0B geinstalleerd.
@@ -33,6 +33,11 @@
 - M1B bouwde de bestaande officiële `template_mod_package` tegen de Android ARM64 full-tree. Het archive is ZIP-getest, bevat AArch64 code en de drie lifecycle exports. De huidige upstream ModSDK-packageopdracht bevat de identieke `android-aarch64.so` tweemaal; dit is gelogd maar niet buiten scope aangepast.
 - M1B streamde uitsluitend `template_mod.dusk` naar private development-app storage via ADB stdin/run-as, startte alleen de development `DuskActivity` met Vulkan en zonder DVD/media, en behield PID-gefilterde geredigeerde log-, launch-, state- en screenshotcapturen als ignored private evidence met mode `0600`.
 - M1B observeerde een koude development launch met actieve foreground process/provider en geen crash/ANR-marker. Daarna is uitsluitend de development package geforce-stopt; deze blijft geinstalleerd.
+- M1C accepteerde de exact goedgekeurde `GZ2E01`/RA-discidentiteit. De geselecteerde CISO is read-only naar development-app external storage overgezet; host- en devicegrootte plus SHA-256 kwamen overeen zonder media- of padwaarden vast te leggen.
+- M1C startte alleen de development `DuskActivity` met Vulkan, de goedgekeurde remote CISO en de bestaande `template_mod`. Geredigeerde logs bevestigen DVD-loading, template-modinitialisatie, succesvolle modinitialisatie en het starten van `main01`, zonder crash/ANR.
+- M1C gebruikte de directe stage `F_SP103,0,0,-1` uitsluitend als baseline smoke. Een fysieke screenshot op display 0 toont speelbare Ordon-gameplay; daarmee zijn de template-mod- en daadwerkelijke-gameplaygate gesloten.
+- M1C-telemetrie bevestigt display 4-selectie, gekoppelde aux presentation, dualscreen enabled, `hudReady` en `everPresented`. Iedere fysieke display-4-screencap bleef echter zwart en de voltooide debug-DUMP broadcast leverde geen screenshotbestand op. Dit is telemetrieproof, geen visuele companion-outputproof.
+- Na M1C is uitsluitend de development package geforce-stopt. De development package en remote media blijven aanwezig; alle private M1C-evidence heeft mode `0600`.
 - M2A pinte NOD `v2.0.0-alpha.10` op `dc18d2ff129f05228b8510ea092d8b24c290a49a` in de genegeerde `third_party/nod/` checkout. De bootstrap accepteert de expliciet geaccepteerde M1B Dusklight-commit read-only en initialiseert lege genegeerde checkoutdoelen niet langer als outer Git-worktree.
 - M2A bouwde `tools/rhash-cli` offline met host-CMake/Ninja, rcheevos `v12.4.0` hashsubset en de gepinde NOD-FFI met NOD's statische compressiefeatures. Er is geen Dolphin-code, globale/deprecated rcheevos-filereadercallback of NOD-type in de herbruikbare hashgrens gebruikt.
 - De container-agnostische `LogicalDiscView` installeert na iteratorinitialisatie alle vijf per-iterator callbacks. Callbackfouten zijn sticky, bounds-gecontroleerd en vullen de genegeerde readbuffer deterministisch met nul, zodat rcheevos na een fout geen ongedefinieerde bytes kan verwerken; een gegenereerde hash met enige callbackfout wordt verworpen.
@@ -54,14 +59,14 @@
 ## Openstaande gates
 
 - M2A heeft uitsluitend host-side identity/hash afgerond. Runtime `DiscService`, RA-core, catalogus, Android-integratie en elke netwerk- of awardactie blijven buiten scope.
-- De development package is op AYN Thor / `arm64-v8a` geinstalleerd en dev-only gestart. De vendor package `dev.twilitrealm.dusk` was voor en na M1B afwezig volgens package metadata. Daarom is coexistence van beide package identities/provider authorities een externe open gate; M1B heeft de vendor package niet geinstalleerd of aangeraakt.
-- De template-mod marker blijft formeel pending M2: zonder bruikbare DVD staat de host bewust in de prelaunch loop voordat `ModLoader::init()` wordt aangeroepen. De marker is niet als zonder-disc succes geclaimd.
+- De vendor package `dev.twilitrealm.dusk` was voor en na M1C afwezig volgens package metadata. Daarom blijft coexistence van beide package identities/provider authorities een externe open gate; M1C heeft de vendor package niet geinstalleerd of aangeraakt.
+- De companion visual gate blijft open: display-4-telemetrie is aanwezig, maar elke fysieke display-4-capture was zwart en de debug-DUMP broadcast leverde geen screenshotbestand op. Visuele companion-output is niet aangetoond.
 
 ## Securitystatus
 
 - `ra.md` ignored: `docs/ra.md` is aanwezig, genegeerd, mode `0600`; de inhoud is niet gelezen.
 - ISO ignored: regels dekken ISO, CISO en RVZ op iedere diepte.
-- Secret scan: M0A scanner en synthetische regressietest aanwezig; M1B `--staged --tree --artifacts` is geslaagd. Artifact mode scant ordinary local evidence onder de twee private evidence roots inhoudelijk, maar blijft media, signingmateriaal, credential/nested-private namen, symlinks, onleesbare bestanden, ongeldige archives, archive-memberovertredingen en secretcontent weigeren. Staged/tracked private paden blijven geblokkeerd.
+- Secret scan: M0A scanner en synthetische regressietest aanwezig; M1B en M1C `--staged --tree --artifacts` zijn geslaagd. Artifact mode scant ordinary local evidence onder de twee private evidence roots inhoudelijk, maar blijft media, signingmateriaal, credential/nested-private namen, symlinks, onleesbare bestanden, ongeldige archives, archive-memberovertredingen en secretcontent weigeren. Staged/tracked private paden blijven geblokkeerd.
 - Token storage: nog niet geimplementeerd; gepland voor Android Keystore.
 - Production test flags absent: M1A gebruikte de ongewijzigde baselinepreset met `DUSK_ENABLE_SENTRY_NATIVE=OFF`; er zijn geen production-, Sentry- of credentialflags gezet.
 
@@ -70,9 +75,9 @@
 - APK: `dusklight-v1.4.1-ds-2.6-baseline-arm64-debug.apk`, SHA-256 `dc1743590997d49d71c5a542a8dcb682dd4c2f199327208e4e7feba6e830aba7`, genegeerd onder `artifacts/apk/`.
 - APK: `dusklight-ra-dev-v1.4.1-ds-2.6-ra.0.1.0-arm64-debug.apk`, SHA-256 `f0f8dcd0b509cde22a119a4785ec940ff27381797cf08cf5c46ef406afe90280`, genegeerd onder `artifacts/apk/`.
 - Mods: `template_mod.dusk`, SHA-256 `8ee41859ade23e875f356084107c52a24f1f289e0a39fb788d756699519cd5bd`, genegeerd onder `artifacts/mods/`.
-- Reports: `m1a-baseline-build.md` en `m1b-dev-package-device.md`, genegeerd onder `artifacts/reports/`.
+- Reports: `m1a-baseline-build.md`, `m1b-dev-package-device.md` en `m1c-approved-disc-device.md`, genegeerd onder `artifacts/reports/`.
 - Checksums: native `libmain.so` `1cafe4d0ca17c9d655648f8a94c55c3e8f1551951266ac6ed1bae240b3b0bf79`; staged/APK-library `ce576c23cbc4730229f906857b7a50942318ee1421e94f5090e43a5c3586c9e8`.
-- Device captures: M1B private, mode `0600`; redacted PID-log, launchresultaat, activity/process state en screenshot/dimensies.
+- Device captures: M1B en M1C private, mode `0600`; geredigeerde PID-log-, launch-, state-, telemetrie- en screenshotcapturen.
 
 ## Materiele keuze
 
