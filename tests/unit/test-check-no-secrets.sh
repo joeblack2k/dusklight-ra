@@ -21,27 +21,34 @@ expect_pass() {
   "$@" >/dev/null
 }
 
-expect_fail() {
-  if "$@" >/dev/null 2>&1; then
-    printf '%s\n' 'expected secret scanner failure' >&2
-    exit 1
-  fi
-}
+synthetic_token='12345678901234567890123456789012'
+private_path=$'private synthetic\nfilename.txt'
 
-expect_private_failure() {
-  local token=$1
-  local private_path=$2
-  shift 2
+expect_fail() {
   local stderr_file="$temporary/scanner-stderr"
   if "$@" >/dev/null 2>"$stderr_file"; then
     printf '%s\n' 'expected secret scanner failure' >&2
     exit 1
   fi
-  if LC_ALL=C grep -Fq -- "$token" "$stderr_file" ||
+  if LC_ALL=C grep -Fq -- "$synthetic_token" "$stderr_file" ||
     LC_ALL=C grep -Fq -- "$private_path" "$stderr_file"; then
     printf '%s\n' 'secret scanner leaked synthetic test data' >&2
     exit 1
   fi
+}
+
+write_archive() {
+  local archive=$1
+  local member=$2
+  local content=$3
+  ZIP_MEMBER=$member ZIP_CONTENT=$content python3 - "$archive" <<'PY'
+import os
+import sys
+import zipfile
+
+with zipfile.ZipFile(sys.argv[1], "w", compression=zipfile.ZIP_DEFLATED) as archive:
+    archive.writestr(os.environ["ZIP_MEMBER"], os.environ["ZIP_CONTENT"].encode())
+PY
 }
 
 printf '%s\n' \
@@ -53,10 +60,26 @@ git add .gitignore safe.txt type-target.txt type-change.txt
 git commit -qm 'safe baseline'
 expect_pass ./scripts/check-no-secrets.sh --tree
 
+mkdir "$temporary/failing-bin"
+printf '%s\n' '#!/usr/bin/env bash' 'exit 42' > "$temporary/failing-bin/awk"
+chmod +x "$temporary/failing-bin/awk"
+PATH="$temporary/failing-bin:$PATH" expect_fail ./scripts/check-no-secrets.sh --tree
+
 unusual_path=$'unusual name\nwith tab\tand spaces.txt'
 printf '%s\n' 'pass: VUL_HIER_HET_WACHTWOORD_IN' > "$unusual_path"
 git add -- "$unusual_path"
 expect_pass ./scripts/check-no-secrets.sh --staged
+PATH="$temporary/failing-bin:$PATH" expect_fail ./scripts/check-no-secrets.sh --staged
+real_git=$(command -v git)
+printf '%s\n' \
+  '#!/usr/bin/env bash' \
+  'if [[ "${FAIL_GIT_COMMAND:-}" == "${1:-}" ]]; then exit 42; fi' \
+  "exec \"$real_git\" \"\$@\"" > "$temporary/failing-bin/git"
+chmod +x "$temporary/failing-bin/git"
+PATH="$temporary/failing-bin:$PATH" FAIL_GIT_COMMAND=diff \
+  expect_fail ./scripts/check-no-secrets.sh --staged
+PATH="$temporary/failing-bin:$PATH" FAIL_GIT_COMMAND=ls-files \
+  expect_fail ./scripts/check-no-secrets.sh --tree
 git commit -qm 'unusual filename'
 
 printf '%s\n' 'pass: synthetic-test-password' > credential.txt
@@ -65,12 +88,11 @@ expect_fail ./scripts/check-no-secrets.sh --staged
 git rm -q --cached -- credential.txt
 rm credential.txt
 
-synthetic_token='12345678901234567890123456789012'
-private_path=$'private synthetic\nfilename.txt'
 printf '%s\n' "https://retroachievements.org/API/API_Login.php?t=$synthetic_token" > "$private_path"
 git add -- "$private_path"
-expect_private_failure "$synthetic_token" "$private_path" ./scripts/check-no-secrets.sh --staged
-git commit -qm 'synthetic token fixture'
+expect_fail ./scripts/check-no-secrets.sh --staged
+git rm -q --cached -- "$private_path"
+rm -- "$private_path"
 
 mkdir -p nested
 : > nested/disc.rvz
@@ -87,28 +109,15 @@ rm release.keystore
 
 printf '%s\n' 'pass: synthetic-tree-secret' > tree-secret.txt
 git add tree-secret.txt
-git commit -qm 'tree secret fixture'
 expect_fail ./scripts/check-no-secrets.sh --tree
+git rm -q --cached -- tree-secret.txt
+rm tree-secret.txt
 
 rm type-change.txt
 ln -s type-target.txt type-change.txt
 git add -A -- type-change.txt
 expect_fail ./scripts/check-no-secrets.sh --staged
-git commit -qm 'type change fixture'
-
-mkdir -p artifacts archive-content
-printf '%s\n' "pass: $synthetic_token" > archive-content/payload.txt
-(cd archive-content && zip -q -Z deflate ../artifacts/compressed-secret.zip payload.txt)
-rm -rf archive-content
-expect_fail ./scripts/check-no-secrets.sh --artifacts
-rm artifacts/compressed-secret.zip
-
-mkdir -p archive-private/docs
-printf '%s\n' 'pass: VUL_HIER_HET_WACHTWOORD_IN' > archive-private/docs/ra.md
-(cd archive-private && zip -q ../artifacts/private-entry.zip docs/ra.md)
-rm -rf archive-private
-expect_fail ./scripts/check-no-secrets.sh --artifacts
-rm artifacts/private-entry.zip
+git rm -q --cached -- type-change.txt
 
 mkdir -p src/dusklight third_party/rcheevos
 git check-ignore -q src/dusklight/marker
@@ -123,5 +132,37 @@ git -C nested-checkout add safe.txt
 git -C nested-checkout commit -qm 'nested baseline'
 git add nested-checkout >/dev/null 2>&1
 expect_fail ./scripts/check-no-secrets.sh --staged
+git commit -qm 'gitlink fixture'
+expect_fail ./scripts/check-no-secrets.sh --tree
+
+mkdir artifacts
+for extension in zip apk dusk; do
+  archive="artifacts/compressed-secret.$extension"
+  write_archive "$archive" 'payload.txt' "pass: $synthetic_token"
+  expect_fail ./scripts/check-no-secrets.sh --artifacts
+  rm -- "$archive"
+done
+
+weird_member=$'folder/*?[]\nexact.txt'
+write_archive artifacts/unusual-members.zip "$weird_member" 'pass: VUL_HIER_HET_WACHTWOORD_IN'
+expect_pass ./scripts/check-no-secrets.sh --artifacts
+PATH="$temporary/failing-bin:$PATH" expect_fail ./scripts/check-no-secrets.sh --artifacts
+rm artifacts/unusual-members.zip
+
+write_archive artifacts/private-entry.zip 'docs/ra.md' 'pass: VUL_HIER_HET_WACHTWOORD_IN'
+expect_fail ./scripts/check-no-secrets.sh --artifacts
+rm artifacts/private-entry.zip
+
+write_archive artifacts/posix-traversal.zip '../escape.txt' 'safe'
+expect_fail ./scripts/check-no-secrets.sh --artifacts
+rm artifacts/posix-traversal.zip
+
+write_archive artifacts/windows-traversal.zip 'folder\..\escape.txt' 'safe'
+expect_fail ./scripts/check-no-secrets.sh --artifacts
+rm artifacts/windows-traversal.zip
+
+printf '%s\n' 'not a zip archive' > artifacts/corrupt.zip
+expect_fail ./scripts/check-no-secrets.sh --artifacts
+rm artifacts/corrupt.zip
 
 printf '%s\n' 'check-no-secrets tests: passed'

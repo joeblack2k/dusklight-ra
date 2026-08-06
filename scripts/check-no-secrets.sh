@@ -105,6 +105,17 @@ has_secret_content() {
   '
 }
 
+scan_content() {
+  local path=$1
+  local result
+  if has_secret_content < "$path"; then
+    block 'credential or token content'
+  else
+    result=$?
+    [[ "$result" -eq 1 ]] || block 'content scan failure'
+  fi
+}
+
 scan_path() {
   local path=$1
   if is_media "$path"; then
@@ -122,31 +133,36 @@ scan_file() {
     block 'symlink file'
   elif [[ ! -f "$path" || ! -r "$path" ]]; then
     block 'unreadable file'
-  elif has_secret_content < "$path"; then
-    block 'credential or token content'
+  else
+    scan_content "$path"
   fi
 }
 
-index_mode() {
+read_index_mode() {
   local path=$1
+  local listing
   local record
   local metadata
-  if ! IFS= read -r -d '' record < <(git ls-files --stage -z -- "$path"); then
+  make_scratch || return 1
+  listing=$(mktemp "$scratch/git-index.XXXXXX" 2>/dev/null) || return 1
+  if ! git ls-files --stage -z -- "$path" > "$listing" 2>/dev/null ||
+    ! IFS= read -r -d '' record < "$listing"; then
+    rm -f -- "$listing"
     return 1
   fi
+  rm -f -- "$listing"
   metadata=${record%%$'\t'*}
   [[ "$metadata" == *" "* ]] || return 1
-  printf '%s\n' "${metadata%% *}"
+  index_mode=${metadata%% *}
 }
 
 scan_staged_file() {
   local path=$1
   local temporary
-  local mode
   scan_path "$path"
   is_media "$path" && return
-  mode=$(index_mode "$path") || { block 'unreadable staged entry'; return; }
-  case "$mode" in
+  read_index_mode "$path" || { block 'unreadable staged entry'; return; }
+  case "$index_mode" in
     100644|100755) ;;
     160000)
       block 'staged gitlink or submodule entry'
@@ -157,43 +173,105 @@ scan_staged_file() {
       return
       ;;
   esac
-  temporary=$(mktemp "${TMPDIR:-/tmp}/dusk-secret-scan.XXXXXX" 2>/dev/null) ||
+  make_scratch || return
+  temporary=$(mktemp "$scratch/staged-content.XXXXXX" 2>/dev/null) ||
     { block 'private temporary storage unavailable'; return; }
   if ! git show ":$path" > "$temporary" 2>/dev/null; then
     block 'unreadable staged content'
-  elif has_secret_content < "$temporary"; then
-    block 'credential or token content'
+  else
+    scan_content "$temporary"
   fi
   rm -f -- "$temporary"
 }
 
 scan_tree_file() {
   local path=$1
-  local mode
-  mode=$(index_mode "$path") || { block 'unreadable tracked entry'; return; }
-  case "$mode" in
+  read_index_mode "$path" || { block 'unreadable tracked entry'; return; }
+  case "$index_mode" in
     100644|100755) scan_file "$path" ;;
     160000) block 'tracked gitlink or submodule entry' ;;
     *) block 'unsupported tracked entry type' ;;
   esac
 }
 
-is_archive_traversal() {
-  local entry=$1
-  [[ -z "$entry" || "$entry" == /* || "$entry" == ../* || "$entry" == */../* || "$entry" == */.. ]]
+archive_members() {
+  python3 - "$1" <<'PY'
+import os
+import re
+import stat
+import sys
+import zipfile
+
+MAX_UNCOMPRESSED = 64 * 1024 * 1024
+
+def unsafe(name):
+    if not name or "\0" in name or name.startswith(("/", "\\")):
+        return True
+    if re.match(r"^[A-Za-z]:", name):
+        return True
+    body = name.rstrip("/\\")
+    if not body:
+        return True
+    return any(part in ("", ".", "..") for part in re.split(r"[/\\]", body))
+
+try:
+    with zipfile.ZipFile(sys.argv[1]) as archive:
+        entries = archive.infolist()
+        total = 0
+        records = []
+        for index, info in enumerate(entries):
+            if unsafe(info.filename) or info.flag_bits & 1:
+                raise ValueError
+            total += info.file_size
+            if total > MAX_UNCOMPRESSED:
+                raise ValueError
+            mode = stat.S_IFMT(info.external_attr >> 16)
+            kind = b"D" if info.is_dir() else b"F" if mode in (0, stat.S_IFREG) else b"X"
+            name = os.fsencode(info.filename)
+            if b"\0" in name:
+                raise ValueError
+            records.append((index, name, kind))
+        output = sys.stdout.buffer
+        for index, name, kind in records:
+            output.write(str(index).encode("ascii") + b"\0" + name + b"\0" + kind + b"\0")
+except (OSError, ValueError, zipfile.BadZipFile, zipfile.LargeZipFile):
+    sys.exit(1)
+PY
+}
+
+archive_member_content() {
+  python3 - "$1" "$2" <<'PY'
+import shutil
+import sys
+import zipfile
+
+try:
+    index = int(sys.argv[2])
+    with zipfile.ZipFile(sys.argv[1]) as archive:
+        info = archive.infolist()[index]
+        if info.is_dir() or info.flag_bits & 1:
+            raise ValueError
+        with archive.open(info) as member:
+            shutil.copyfileobj(member, sys.stdout.buffer, 64 * 1024)
+except (IndexError, OSError, RuntimeError, ValueError, zipfile.BadZipFile, zipfile.LargeZipFile):
+    sys.exit(1)
+PY
 }
 
 scan_archive_entry() {
   local archive=$1
-  local entry=$2
+  local index=$2
+  local entry=$3
+  local kind=$4
   local statuses
 
-  is_archive_traversal "$entry" && { block 'archive traversal entry'; return; }
   scan_path "$entry"
+  [[ "$kind" == D ]] && return
+  [[ "$kind" == F ]] || { block 'unsupported archive entry type'; return; }
   is_media "$entry" && return
 
   set +e
-  unzip -p "$archive" "$entry" 2>/dev/null | has_secret_content
+  archive_member_content "$archive" "$index" 2>/dev/null | has_secret_content
   statuses=("${PIPESTATUS[@]}")
   set -e
   if [[ ${statuses[0]} -ne 0 ]]; then
@@ -208,21 +286,34 @@ scan_archive_entry() {
 scan_archive() {
   local path=$1
   local listing
+  local index
   local entry
+  local kind
 
   scan_path "$path"
   is_media "$path" && return
   make_scratch || return
   listing=$(mktemp "$scratch/archive-list.XXXXXX" 2>/dev/null) ||
     { block 'private temporary storage unavailable'; return; }
-  if ! unzip -tqq "$path" >/dev/null 2>&1; then
-    block 'archive validation failure'
-  elif ! unzip -Z1 "$path" > "$listing" 2>/dev/null; then
+  if ! archive_members "$path" > "$listing" 2>/dev/null; then
     block 'archive listing failure'
   else
-    while IFS= read -r entry || [[ -n "$entry" ]]; do
-      [[ "$entry" == */ ]] && continue
-      scan_archive_entry "$path" "$entry"
+    while true; do
+      IFS= read -r -d '' index || {
+        [[ -z "$index" ]] && break
+        block 'archive listing failure'
+        break
+      }
+      IFS= read -r -d '' entry &&
+        IFS= read -r -d '' kind || {
+          block 'archive listing failure'
+          break
+        }
+      [[ "$index" =~ ^[0-9]+$ ]] && [[ "$kind" =~ ^[DFX]$ ]] || {
+        block 'archive listing failure'
+        break
+      }
+      scan_archive_entry "$path" "$index" "$entry" "$kind"
     done < "$listing"
   fi
   rm -f -- "$listing"
@@ -254,16 +345,46 @@ scan_artifact_directory() {
   rm -f -- "$listing"
 }
 
+scan_staged() {
+  local listing
+  local path
+
+  make_scratch || return
+  listing=$(mktemp "$scratch/git-staged.XXXXXX" 2>/dev/null) ||
+    { block 'private temporary storage unavailable'; return; }
+  if ! git diff --cached --name-only --diff-filter=ACMRT -z > "$listing" 2>/dev/null; then
+    block 'staged Git enumeration failure'
+  else
+    while IFS= read -r -d '' path; do
+      scan_staged_file "$path"
+    done < "$listing"
+  fi
+  rm -f -- "$listing"
+}
+
+scan_tree() {
+  local listing
+  local path
+
+  make_scratch || return
+  listing=$(mktemp "$scratch/git-tree.XXXXXX" 2>/dev/null) ||
+    { block 'private temporary storage unavailable'; return; }
+  if ! git ls-files -z > "$listing" 2>/dev/null; then
+    block 'tracked Git enumeration failure'
+  else
+    while IFS= read -r -d '' path; do
+      scan_tree_file "$path"
+    done < "$listing"
+  fi
+  rm -f -- "$listing"
+}
+
 if "$staged"; then
-  while IFS= read -r -d '' path; do
-    scan_staged_file "$path"
-  done < <(git diff --cached --name-only --diff-filter=ACMRT -z)
+  scan_staged
 fi
 
 if "$tree"; then
-  while IFS= read -r -d '' path; do
-    scan_tree_file "$path"
-  done < <(git ls-files -z)
+  scan_tree
 fi
 
 if "$artifacts"; then
