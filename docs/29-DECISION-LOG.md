@@ -212,6 +212,38 @@ callback-herintrede; geen device, account- of netwerkactie.
 
 Supersedes: de DiscService-schets in `docs/14-HOST-SERVICE-PATCHES.md`.
 
+### D-018 — M4D standalone account-state boundary
+
+Status: implemented.
+
+Context: de offline RA-core heeft later een begrensd accountrecord nodig, maar de shipping
+`ra-core.dusk`-runtime en zijn bestaande HostService@2/DiscService@1-importgrens mogen niet
+veranderen.
+
+Beslissing: M4D bouwt alleen de host- en Android-compileerbare static library
+`ra_core_account_state`. Zij gebruikt exact `SecretStorageService@1` via de bestaande contextgebonden
+ABI, één vaste `account.v1`-recordvorm en creator-thread-only synchronie. Het record heeft geen heap-
+owned accountvelden, checksum, JSON, generatie of automatische opruimactie bij corruptie,
+key-invalidatie, auth-/I/O-fout of shutdown. Een geslaagde get-buffer wordt éénmaal owner-aware
+vrijgegeven, ook bij malformed plaintext; een mislukte get-buffer wordt nooit vrijgegeven.
+
+Alternatieven: de storage-service in `ra-core.dusk` importeren, accountvelden aan een publieke ABI
+toevoegen, JSON/checksums/generaties gebruiken, een desktopfallback toevoegen of herstel direct met
+remove uitvoeren.
+
+Gevolgen: package imports, de vijf lifecycle-exporten en de shipping-librarybytes blijven onveranderd.
+De testfake heeft een begrensde in-memory slot en is niet aan productie gelinkt. De service-ABI
+ontleent mod-identiteit aan `ModContext`; de vaste RA-core-identiteit vereist daarom geen nieuwe
+parameter of ABI.
+
+Tests/migratie: host Default/Debug/Release, ASan+UBSan, TSan, C-table ownership/deep-copy/wipe,
+schema/corruptie/resultmap/thread/shutdown-regressies en Android ARM64 package-only compile. Exacte
+full-string package-markercontrole voorkomt een onbedoelde account- of SecretStorage-linkage; een
+case-insensitive substringscan is geen geldige gate omdat de onveranderde Android shipping-library
+generieke inherited fragments bevat.
+
+Supersedes: none.
+
 ## Format voor nieuwe beslissingen
 
 ```text
