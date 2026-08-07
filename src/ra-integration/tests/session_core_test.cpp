@@ -1,9 +1,11 @@
 #include "protocol/rcheevos_protocol.hpp"
 
 #include <cstdint>
+#include <atomic>
 #include <cstdlib>
 #include <iostream>
 #include <limits>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <string>
@@ -15,10 +17,23 @@
 #include "session_core.hpp"
 #undef private
 
+#include "start_session_transport.hpp"
+
+namespace dusk::ra::core {
+
+struct StartSessionTransportTestAccess {
+  static void exhaust_registry() noexcept {
+    StartSessionTransport::exhaust_registry_for_test();
+  }
+};
+
+}  // namespace dusk::ra::core
+
 namespace {
 
 using dusk::ra::core::SessionCore;
 using dusk::ra::core::SessionState;
+using dusk::ra::core::StartSessionTransport;
 using dusk::ra::core::protocol::AccountView;
 using dusk::ra::core::protocol::GameView;
 
@@ -39,6 +54,95 @@ constexpr const char* kSuccessResponse =
     "{\"Success\":true,\"Unlocks\":[{\"ID\":9,\"When\":1},{\"ID\":2,\"When\":2}],"
     "\"HardcoreUnlocks\":[{\"ID\":2,\"When\":3},{\"ID\":7,\"When\":4}]}";
 
+struct FakeHttpService {
+  struct Pending {
+    HttpRequestHandle handle{};
+    HttpCompletionFn callback = nullptr;
+    void* user_data = nullptr;
+  };
+
+  FakeHttpService() {
+    instance_ = this;
+    service.header = SERVICE_HEADER(HttpService, HTTP_SERVICE_MAJOR, HTTP_SERVICE_MINOR);
+    service.begin = begin;
+    service.cancel = cancel;
+  }
+
+  ~FakeHttpService() {
+    if (instance_ == this) instance_ = nullptr;
+  }
+
+  void deliver(HttpRequestHandle handle, HttpResult result, std::uint32_t status,
+               const std::uint8_t* body, std::size_t body_size,
+               std::uint32_t struct_size = sizeof(HttpResponseView)) {
+    deliver_as(handle, handle, result, status, body, body_size, struct_size);
+  }
+
+  void deliver_as(HttpRequestHandle pending_handle, HttpRequestHandle callback_handle,
+                  HttpResult result, std::uint32_t status, const std::uint8_t* body,
+                  std::size_t body_size, std::uint32_t struct_size = sizeof(HttpResponseView)) {
+    for (const Pending& pending : pending_) {
+      if (pending.handle.value != pending_handle.value) continue;
+      const HttpResponseView response{
+          struct_size, result, status, nullptr, 0, body, body_size,
+      };
+      pending.callback(nullptr, callback_handle, &response, pending.user_data);
+      return;
+    }
+    CHECK(false);
+  }
+
+  void deliver_text(HttpRequestHandle handle, HttpResult result, std::uint32_t status,
+                    const std::string& body) {
+    deliver(handle, result, status, reinterpret_cast<const std::uint8_t*>(body.data()),
+            body.size());
+  }
+
+  HttpService service{};
+  ModResult begin_result = MOD_OK;
+  int begin_calls = 0;
+  int cancel_calls = 0;
+  std::uint64_t next_handle = 101;
+  HttpMethod method = HTTP_METHOD_GET;
+  std::string url;
+  std::string body;
+  std::vector<std::pair<std::string, std::string>> headers;
+  std::uint32_t timeout_ms = 0;
+  std::uint32_t max_response_size = 0;
+  std::vector<Pending> pending_;
+
+ private:
+  static ModResult begin(ModContext*, const HttpRequestDesc* request, HttpCompletionFn callback,
+                         void* user_data, HttpRequestHandle* out_handle) {
+    FakeHttpService& fake = *instance_;
+    ++fake.begin_calls;
+    fake.method = request->method;
+    fake.url.assign(request->url, request->url_size);
+    fake.body.assign(reinterpret_cast<const char*>(request->body), request->body_size);
+    fake.headers.clear();
+    for (std::size_t index = 0; index < request->header_count; ++index) {
+      const HttpHeader& header = request->headers[index];
+      fake.headers.emplace_back(std::string(header.name, header.name_size),
+                                std::string(header.value, header.value_size));
+    }
+    fake.timeout_ms = request->timeout_ms;
+    fake.max_response_size = request->max_response_size;
+    if (fake.begin_result != MOD_OK) return fake.begin_result;
+    *out_handle = HttpRequestHandle{fake.next_handle++};
+    fake.pending_.push_back(Pending{*out_handle, callback, user_data});
+    return MOD_OK;
+  }
+
+  static ModResult cancel(ModContext*, HttpRequestHandle) {
+    ++instance_->cancel_calls;
+    return MOD_OK;
+  }
+
+  static FakeHttpService* instance_;
+};
+
+FakeHttpService* FakeHttpService::instance_ = nullptr;
+
 void set_generation(SessionCore& core, std::uint64_t generation) {
   std::lock_guard<std::mutex> lock(core.mutex_);
   core.generation_ = generation;
@@ -55,6 +159,14 @@ void enter_fetching_catalog(SessionCore& core) {
   CHECK(core.require_authentication());
   CHECK(core.begin_authentication());
   CHECK(core.authentication_accepted());
+}
+
+std::optional<dusk::ra::core::StartSessionEpoch> start_session(SessionCore& core,
+                                                                 StartSessionTransport& transport) {
+  auto epoch = core.begin_start_session(kAccount, kGame);
+  CHECK(epoch.has_value());
+  if (epoch) CHECK(transport.submit(std::move(*epoch)));
+  return epoch;
 }
 
 void test_transitions_and_generations() {
@@ -210,6 +322,9 @@ void test_protocol_request() {
       "r=startsession&h=0&h=1"));
   CHECK(!dusk::ra::core::protocol::valid_start_session_post_data(
       "r=startsession&h=0&h=0"));
+  CHECK(!dusk::ra::core::protocol::valid_start_session_post_data("r=startsession&&h=0"));
+  CHECK(!dusk::ra::core::protocol::valid_start_session_post_data("r=startsession&h=0&"));
+  CHECK(!dusk::ra::core::protocol::valid_start_session_post_data("r=startsession&h"));
 
   dusk::ra::core::protocol::OwnedRequest moved(std::move(request));
   CHECK(moved.valid());
@@ -232,6 +347,247 @@ void test_protocol_request() {
   CHECK(dusk::ra::core::protocol::build_start_session_request(
             kAccount, {0, kGame.game_hash}, missing_game_id) ==
         dusk::ra::core::protocol::ProtocolResult::InvalidArgument);
+}
+
+void test_transport_happy_path_and_borrowed_response() {
+  SessionCore core;
+  FakeHttpService fake;
+  StartSessionTransport transport(core, nullptr, fake.service);
+  enter_fetching_catalog(core);
+  const auto epoch = start_session(core, transport);
+  CHECK(epoch.has_value());
+  CHECK(fake.begin_calls == 1);
+  CHECK(fake.method == HTTP_METHOD_POST);
+  CHECK(fake.url.rfind("https://", 0) == 0);
+  CHECK(dusk::ra::core::protocol::valid_start_session_post_data(fake.body));
+  CHECK(fake.body.find("h=0") != std::string::npos);
+  CHECK(fake.headers.size() == 2);
+  CHECK(fake.headers[0] == std::make_pair(std::string("Content-Type"),
+                                           std::string("application/x-www-form-urlencoded")));
+  CHECK(fake.headers[1] ==
+        std::make_pair(std::string("User-Agent"), std::string("Dusklight-RA-Core/0.1")));
+  CHECK(fake.timeout_ms == StartSessionTransport::kTimeoutMs);
+  CHECK(fake.timeout_ms == 15000);
+  CHECK(fake.max_response_size == dusk::ra::core::protocol::kMaxStartSessionResponseBytes);
+
+  std::string borrowed = kSuccessResponse;
+  const HttpRequestHandle handle = fake.pending_.front().handle;
+  fake.deliver_text(handle, HTTP_RESULT_OK, 200, borrowed);
+  borrowed.clear();
+  borrowed.shrink_to_fit();
+  CHECK(core.snapshot().state == SessionState::StartingSession);
+  CHECK(core.pump());
+  const auto snapshot = core.snapshot();
+  CHECK(snapshot.state == SessionState::Active);
+  CHECK((snapshot.remote_unlocks == std::vector<std::uint32_t>{2, 7, 9}));
+}
+
+void test_transport_begin_rejection() {
+  SessionCore core;
+  FakeHttpService fake;
+  fake.begin_result = MOD_UNAVAILABLE;
+  StartSessionTransport transport(core, nullptr, fake.service);
+  enter_fetching_catalog(core);
+  auto epoch = core.begin_start_session(kAccount, kGame);
+  CHECK(epoch.has_value());
+  CHECK(!transport.submit(std::move(*epoch)));
+  CHECK(fake.begin_calls == 1);
+  CHECK(core.pump());
+  CHECK(core.snapshot().state == SessionState::Blocked);
+  CHECK(!core.pump());
+}
+
+void test_transport_failed_results() {
+  const HttpResult results[] = {
+      HTTP_RESULT_UNAVAILABLE,
+      HTTP_RESULT_CANCELED,
+      HTTP_RESULT_RESPONSE_TOO_LARGE,
+      HTTP_RESULT_FAILED,
+  };
+  for (const HttpResult result : results) {
+    SessionCore core;
+    FakeHttpService fake;
+    StartSessionTransport transport(core, nullptr, fake.service);
+    enter_fetching_catalog(core);
+    const auto epoch = start_session(core, transport);
+    CHECK(epoch.has_value());
+    fake.deliver_text(fake.pending_.front().handle, result, 0, kSuccessResponse);
+    CHECK(core.pump());
+    CHECK(core.snapshot().state == SessionState::Blocked);
+  }
+
+  const std::string cases[] = {kSuccessResponse, "", "{"};
+  const std::uint32_t statuses[] = {500, 200, 200};
+  for (std::size_t index = 0; index < std::size(cases); ++index) {
+    SessionCore core;
+    FakeHttpService fake;
+    StartSessionTransport transport(core, nullptr, fake.service);
+    enter_fetching_catalog(core);
+    const auto epoch = start_session(core, transport);
+    CHECK(epoch.has_value());
+    fake.deliver_text(fake.pending_.front().handle, HTTP_RESULT_OK, statuses[index], cases[index]);
+    CHECK(core.pump());
+    CHECK(core.snapshot().state == SessionState::Blocked);
+  }
+
+  SessionCore core;
+  FakeHttpService fake;
+  StartSessionTransport transport(core, nullptr, fake.service);
+  enter_fetching_catalog(core);
+  const auto epoch = start_session(core, transport);
+  CHECK(epoch.has_value());
+  const std::string oversized(dusk::ra::core::protocol::kMaxStartSessionResponseBytes + 1, 'x');
+  fake.deliver_text(fake.pending_.front().handle, HTTP_RESULT_OK, 200, oversized);
+  CHECK(core.pump());
+  CHECK(core.snapshot().state == SessionState::Blocked);
+
+  SessionCore malformed_view;
+  FakeHttpService malformed_fake;
+  StartSessionTransport malformed_transport(malformed_view, nullptr, malformed_fake.service);
+  enter_fetching_catalog(malformed_view);
+  const auto malformed_epoch = start_session(malformed_view, malformed_transport);
+  CHECK(malformed_epoch.has_value());
+  malformed_fake.deliver(malformed_fake.pending_.front().handle, HTTP_RESULT_OK, 200, nullptr, 0,
+                         0);
+  CHECK(malformed_view.pump());
+  CHECK(malformed_view.snapshot().state == SessionState::Blocked);
+}
+
+void test_transport_invalidation_and_late_callbacks() {
+  SessionCore core;
+  FakeHttpService fake;
+  StartSessionTransport transport(core, nullptr, fake.service);
+  enter_fetching_catalog(core);
+  const auto first = start_session(core, transport);
+  CHECK(first.has_value());
+  const HttpRequestHandle first_handle = fake.pending_.front().handle;
+  transport.invalidate();
+  transport.invalidate();
+  CHECK(fake.cancel_calls == 1);
+  CHECK(core.invalidate());
+  CHECK(core.begin_hashing_disc());
+  CHECK(core.catalog_available());
+  const auto second = start_session(core, transport);
+  CHECK(second.has_value());
+  const HttpRequestHandle second_handle = fake.pending_.back().handle;
+  fake.deliver_text(first_handle, HTTP_RESULT_OK, 200, kSuccessResponse);
+  CHECK(!core.pump());
+  CHECK(core.snapshot().state == SessionState::StartingSession);
+  fake.deliver_as(second_handle, HttpRequestHandle{second_handle.value + 99}, HTTP_RESULT_OK, 200,
+                  reinterpret_cast<const std::uint8_t*>(kSuccessResponse),
+                  std::char_traits<char>::length(kSuccessResponse));
+  CHECK(!core.pump());
+  fake.deliver_text(second_handle, HTTP_RESULT_OK, 200, kSuccessResponse);
+  CHECK(core.pump());
+  CHECK(core.snapshot().state == SessionState::Active);
+  fake.deliver_text(second_handle, HTTP_RESULT_OK, 200, kSuccessResponse);
+  CHECK(!core.pump());
+
+  SessionCore shutting_down;
+  FakeHttpService shutdown_fake;
+  StartSessionTransport shutdown_transport(shutting_down, nullptr, shutdown_fake.service);
+  enter_fetching_catalog(shutting_down);
+  const auto shutdown_epoch = start_session(shutting_down, shutdown_transport);
+  CHECK(shutdown_epoch.has_value());
+  const HttpRequestHandle shutdown_handle = shutdown_fake.pending_.front().handle;
+  shutdown_transport.shutdown();
+  shutdown_transport.shutdown();
+  CHECK(shutdown_fake.cancel_calls == 1);
+  CHECK(shutting_down.shutdown());
+  shutdown_fake.deliver_text(shutdown_handle, HTTP_RESULT_CANCELED, 0, "");
+  CHECK(!shutting_down.pump());
+  CHECK(shutting_down.snapshot().state == SessionState::ShuttingDown);
+}
+
+void test_transport_destroyed_callback_is_noop() {
+  FakeHttpService fake;
+  void* previous_token = nullptr;
+  for (int index = 0; index < 3; ++index) {
+    SessionCore core;
+    enter_fetching_catalog(core);
+    HttpRequestHandle handle{};
+    {
+      auto transport = std::make_unique<StartSessionTransport>(core, nullptr, fake.service);
+      const auto epoch = start_session(core, *transport);
+      CHECK(epoch.has_value());
+      const FakeHttpService::Pending& pending = fake.pending_.back();
+      handle = pending.handle;
+      CHECK(pending.user_data != previous_token);
+      previous_token = pending.user_data;
+      transport->shutdown();
+    }
+    fake.deliver_text(handle, HTTP_RESULT_CANCELED, 0, "");
+    CHECK(!core.pump());
+    CHECK(core.snapshot().state == SessionState::StartingSession);
+  }
+  CHECK(fake.cancel_calls == 3);
+}
+
+void test_transport_concurrent_destruction() {
+  constexpr int kIterations = 32;
+  for (int index = 0; index < kIterations; ++index) {
+    SessionCore core;
+    FakeHttpService fake;
+    enter_fetching_catalog(core);
+    auto transport = std::make_unique<StartSessionTransport>(core, nullptr, fake.service);
+    const auto epoch = start_session(core, *transport);
+    CHECK(epoch.has_value());
+    const HttpRequestHandle handle = fake.pending_.front().handle;
+    std::atomic<bool> started = false;
+    std::thread worker([&] {
+      started.store(true, std::memory_order_release);
+      fake.deliver_text(handle, HTTP_RESULT_OK, 200, kSuccessResponse);
+    });
+    while (!started.load(std::memory_order_acquire))
+      std::this_thread::yield();
+    transport.reset();
+    worker.join();
+    CHECK(core.snapshot().state == SessionState::StartingSession);
+  }
+}
+
+void test_transport_worker_completion() {
+  SessionCore core;
+  FakeHttpService fake;
+  StartSessionTransport transport(core, nullptr, fake.service);
+  enter_fetching_catalog(core);
+  const auto epoch = start_session(core, transport);
+  CHECK(epoch.has_value());
+  const HttpRequestHandle handle = fake.pending_.front().handle;
+  std::thread worker([&] { fake.deliver_text(handle, HTTP_RESULT_OK, 200, kSuccessResponse); });
+  worker.join();
+  CHECK(core.snapshot().state == SessionState::StartingSession);
+  CHECK(core.pump());
+  CHECK(core.snapshot().state == SessionState::Active);
+}
+
+void test_transport_validation_rejects_without_begin() {
+  CHECK(!dusk::ra::core::protocol::valid_start_session_post_data("r=startsession"));
+  CHECK(!dusk::ra::core::protocol::valid_start_session_post_data(
+      "r=startsession&r=startsession&h=0"));
+  CHECK(!dusk::ra::core::protocol::valid_start_session_post_data("r=startsession&h=1"));
+  CHECK(!dusk::ra::core::protocol::valid_start_session_post_data("r=startsession&&h=0"));
+
+  SessionCore core;
+  FakeHttpService fake;
+  StartSessionTransport transport(core, nullptr, fake.service);
+  CHECK(!transport.submit({1, {}}));
+  CHECK(fake.begin_calls == 0);
+}
+
+void test_transport_registry_exhaustion() {
+  SessionCore core;
+  FakeHttpService fake;
+  StartSessionTransport transport(core, nullptr, fake.service);
+  enter_fetching_catalog(core);
+  auto epoch = core.begin_start_session(kAccount, kGame);
+  CHECK(epoch.has_value());
+  dusk::ra::core::StartSessionTransportTestAccess::exhaust_registry();
+  CHECK(!transport.submit(std::move(*epoch)));
+  CHECK(fake.begin_calls == 0);
+  CHECK(core.pump());
+  CHECK(core.snapshot().state == SessionState::Blocked);
+  CHECK(!core.pump());
 }
 
 void test_worker_and_completion_rejection() {
@@ -333,6 +689,24 @@ int main() {
   test_generation_exhaustion_operations();
   std::cout << "running request serialization\n";
   test_protocol_request();
+  std::cout << "running transport happy path and borrowed response\n";
+  test_transport_happy_path_and_borrowed_response();
+  std::cout << "running transport begin rejection\n";
+  test_transport_begin_rejection();
+  std::cout << "running transport failed results\n";
+  test_transport_failed_results();
+  std::cout << "running transport invalidation and late callbacks\n";
+  test_transport_invalidation_and_late_callbacks();
+  std::cout << "running transport destruction callback safety\n";
+  test_transport_destroyed_callback_is_noop();
+  std::cout << "running transport concurrent destruction safety\n";
+  test_transport_concurrent_destruction();
+  std::cout << "running transport worker completion\n";
+  test_transport_worker_completion();
+  std::cout << "running transport validation\n";
+  test_transport_validation_rejects_without_begin();
+  std::cout << "running transport registry exhaustion\n";
+  test_transport_registry_exhaustion();
   std::cout << "running worker completion ownership\n";
   test_worker_and_completion_rejection();
   std::cout << "running rejected response and shutdown handling\n";

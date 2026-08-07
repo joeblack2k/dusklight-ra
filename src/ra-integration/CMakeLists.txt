@@ -91,9 +91,11 @@ ra_core_restricted_target(ra_core_state)
 add_library(ra_core_start_session STATIC
     mods/ra_core/src/protocol/rcheevos_protocol.cpp
     mods/ra_core/src/start_session_core.cpp
+    mods/ra_core/src/start_session_transport.cpp
 )
 target_include_directories(ra_core_start_session PUBLIC mods/ra_core/src)
 target_include_directories(ra_core_start_session PRIVATE
+    "${DUSK_DIR}/include"
     "${RCHEEVOS_ROOT}/include"
     "${RCHEEVOS_ROOT}/src"
     "${RCHEEVOS_ROOT}/src/rapi"
@@ -116,6 +118,7 @@ add_subdirectory(mods/ra_core)
 include(CTest)
 if(BUILD_TESTING)
     add_executable(ra_core_session_test tests/session_core_test.cpp)
+    target_include_directories(ra_core_session_test PRIVATE "${DUSK_DIR}/include")
     target_link_libraries(ra_core_session_test PRIVATE ra_core_start_session)
     if(APPLE)
         target_link_options(ra_core_session_test PRIVATE -Wl,-dead_strip)

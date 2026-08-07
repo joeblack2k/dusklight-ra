@@ -39,14 +39,15 @@ bool has_exactly_one(std::string_view post_data, std::string_view key,
                      std::string_view expected_value) noexcept {
   std::size_t count = 0;
   std::size_t cursor = 0;
-  while (cursor <= post_data.size()) {
+  if (post_data.empty() || post_data.back() == '&') return false;
+  while (cursor < post_data.size()) {
     const std::size_t end = post_data.find('&', cursor);
     const std::string_view field = post_data.substr(
         cursor, end == std::string_view::npos ? post_data.size() - cursor : end - cursor);
     const std::size_t equals = field.find('=');
+    if (field.empty() || equals == std::string_view::npos || equals == 0) return false;
     const std::string_view field_key = field.substr(0, equals);
-    const std::string_view field_value =
-        equals == std::string_view::npos ? std::string_view{} : field.substr(equals + 1);
+    const std::string_view field_value = field.substr(equals + 1);
     if (field_key == key) {
       ++count;
       if (field_value != expected_value) return false;
