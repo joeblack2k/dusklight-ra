@@ -95,6 +95,13 @@ target_include_directories(ra_core_account_state PUBLIC mods/ra_core/src)
 target_include_directories(ra_core_account_state PRIVATE "${DUSK_DIR}/include")
 ra_core_restricted_target(ra_core_account_state)
 
+add_library(ra_core_catalog_state STATIC
+    mods/ra_core/src/catalog_state.cpp
+)
+target_include_directories(ra_core_catalog_state PUBLIC mods/ra_core/src)
+target_include_directories(ra_core_catalog_state PRIVATE "${DUSK_DIR}/include")
+ra_core_restricted_target(ra_core_catalog_state)
+
 add_library(ra_core_start_session STATIC
     mods/ra_core/src/protocol/rcheevos_protocol.cpp
     mods/ra_core/src/start_session_core.cpp
@@ -179,6 +186,29 @@ if(BUILD_TESTING)
     endif()
 
     add_test(NAME ra-core-account-state COMMAND ra_core_account_state_test)
-    set_tests_properties(ra-core-session-kernel ra-core-runtime-shell ra-core-account-state
+
+    add_executable(ra_core_catalog_state_test
+        tests/catalog_state_test.cpp
+        tests/catalog_persistent_storage_fake.c
+    )
+    target_include_directories(ra_core_catalog_state_test PRIVATE
+        "${DUSK_DIR}/include"
+        "${CMAKE_CURRENT_SOURCE_DIR}/mods/ra_core/src"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests"
+    )
+    target_link_libraries(ra_core_catalog_state_test PRIVATE ra_core_catalog_state)
+    ra_core_restricted_target(ra_core_catalog_state_test)
+    if(APPLE)
+        target_link_options(ra_core_catalog_state_test PRIVATE -Wl,-dead_strip)
+    elseif(UNIX)
+        target_link_options(ra_core_catalog_state_test PRIVATE -Wl,--gc-sections)
+    endif()
+
+    add_test(NAME ra-core-catalog-state COMMAND ra_core_catalog_state_test)
+    set_tests_properties(
+        ra-core-session-kernel
+        ra-core-runtime-shell
+        ra-core-account-state
+        ra-core-catalog-state
         PROPERTIES TIMEOUT 30)
 endif()

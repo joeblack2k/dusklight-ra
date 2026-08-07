@@ -244,6 +244,42 @@ generieke inherited fragments bevat.
 
 Supersedes: none.
 
+### D-019 — M4E standalone offline catalog-state boundary
+
+Status: implemented.
+
+Context: de offline RA-core heeft een begrensde, getypeerde catalogussnapshot voor Game ID 3934
+nodig, terwijl catalogusfetch, account/session/runtime-wiring en de shipping `ra-core.dusk`-
+importgrens buiten deze milestone blijven.
+
+Beslissing: M4E bouwt alleen de standalone static library `ra_core_catalog_state` boven
+`PersistentStorageService@1.0`. Zij bewaart één handmatig little-endian v1-record onder
+`catalog/game-3934.v1`, met vaste GameCube-/game-identiteit, begrensde strings en aantallen,
+exacte definition-bytes en een vaste 32-byte definition-digest. Achievement- en leaderboard-ID's
+delen één globale item-ID-namespace over alle sets. Candidate sets worden voor write
+gecanoniseerd op type en ID en hun achievements/leaderboards op ID; decode accepteert uitsluitend
+die canonieke vorm. Alle sets blijven data, terwijl `view` de exact ene core-set met minstens één
+achievement als actieve core aanwijst.
+
+Alternatieven: JSON, packed structs, checksum/sidecarrecords, rcheevos-parser- of
+transportkoppeling, eigen SHA-implementatie, runtime-import/wiring of herstel door automatische
+remove.
+
+Gevolgen: een mislukte load/store/remove bewaart de huidige RAM-state en, behoudens een geslaagde
+host-write/remove, het duurzame record. Een geslaagde read-buffer wordt ook bij malformed data of
+allocatiefout exact eenmaal owner-aware vrijgegeven; decoderfouten verwijderen niets. Definitions
+zijn nonempty, NUL-vrije opaque bytes en worden niet als UTF-8 genormaliseerd; menselijke tekst
+blijft strict UTF-8 zonder NUL en URLs zijn leeg of beginnen exact met lowercase `https://`.
+Allocatiefouten worden aan de publieke `noexcept`-grens `IoError`.
+
+Tests/migratie: exacte golden bytes, roundtrip/canonieke volgorde, alle schema-, enum-, count-,
+string-, URL-, UTF-8-, NUL-, overflow-, truncatie-, ownership-, resultmap-, preservatie-, ABI-,
+thread- en shutdowngrenzen; host Default/Debug/Release, ASan+UBSan, TSan en Android ARM64
+package-only compile. De shipping package blijft byte-identiek en bevat geen catalog-state- of
+PersistentStorage-capability.
+
+Supersedes: none.
+
 ## Format voor nieuwe beslissingen
 
 ```text
