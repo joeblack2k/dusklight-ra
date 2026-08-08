@@ -1,13 +1,16 @@
 # Status
 
-## M5F
+## M5H
 
-Implemented the standalone award transport bridge and isolated host test target from accepted HEAD `e43b97f`. The bridge has one in-flight request, strict token/handle dispatch, copied award completions, and cancellation without completion. Runtime wiring, Android/device, network, credentials, and reconciliation remain deferred.
+Accepted the shipping RuntimeCore award integration at `26235ea`. One scheduler
+is bound to each Fresh online Active session after durable reconciliation;
+fake-HTTP, host, sanitizer and Android ARM64 evidence is green. Network, device,
+live server and user-owned gameplay acceptance remain open.
 
 ## Samenvatting
 
 - Datum/tijd: 2026-08-08, Europe/Amsterdam
-- Huidige fase: Phase 5 / M5E accepted - standalone offline award protocol core; standalone award transport bridge is next
+- Huidige fase: Phase 5 / M5H accepted - shipping award runtime is locally ready; release integration and user-owned gameplay acceptance are next
 - Baseline: igawa6 `v1.4.1-ds-2.6`, commit `0e181e7f201cdad2430b4c9a974984ee95d3078f`
 - Projecthistorie: M0B-bootstrapserie; actuele SHA via `git rev-parse HEAD`
 - Buildstatus: M1A baseline en M1B default/dev Android-debugbuilds geslaagd; M1B bouwde ook de Android ARM64 full-tree en `template_mod_package`; M1C sloot template-mod en daadwerkelijke gameplay op het device af
@@ -71,6 +74,7 @@ Implemented the standalone award transport bridge and isolated host test target 
 - Frisse standalone default/Debug/Release hostservices CMake/CTest-runs waren ieder 9/9 groen. Ze omvatten C-table roundtrip, trusted native owner/fail-closed/unavailable, Java JCE identity/envelope/invalid-key/state-machine/concurrency, 128/129-byte debug-parsergrenzen, fake-ADB en Android-source checks. Primary voerde de bestaande `build.ninja` ARM64 compile-command voor final `f5d4dfd` uit, gevolgd door de bestaande lokale `libmain.so` link/symgen-command, zonder CMake-regeneratie, dependency-update of network-capable tool; object- en libraryhashes staan afzonderlijk in het M3D-rapport. APK-manifest/DEX-bewijs dekt alleen Java Debug/Release source-setisolatie, niet native-service-APK-integratie. Er zijn geen echte ADB-, install-, launch- of devicecalls uitgevoerd.
 - Een extra, niet benodigde `scripts/bootstrap.sh --offline`-aanroep overschreed eerder de no-ADB-grens via de bestaande `report_adb_target`: `adb get-state` en drie read-only `adb shell getprop`-aanroepen. Er zijn geen install, launch, writes of device-mutaties uitgevoerd en daarna is geen ADB-commando meer gebruikt.
 - M4F3 integreert account-, catalogus-, protocol- en orchestratorcomponenten in shipping `ra-core.dusk`, met exact vijf service-imports, `HttpService@1.1`-timeoutsemantiek, transactionele providerregistratie en generatiegebonden catalogus- en startsessiontransporten. Frisse Default/Debug/Release CTests waren 7/7 groen; de catalogustransporttest slaagde na de finale testcorrectie normaal, onder ASan+UBSan en onder TSan. Android ARM64 Release bouwde met `BUILD_TESTING=OFF` en bevatte nul tests. Host en Android exporteren exact vijf lifecycle-symbolen, hebben byte-identieke dubbele packageleden en verschillen van M4F2. De tree-, staged- en artifactsecretscans, diffcheck en frisse Luna Max-review waren groen. Geïntegreerde Dusklight-commit: `c2d45a57eb8e0cda03f0c0a9cce44df67622b42f`; rootcommit via `git rev-parse HEAD`; privaat bewijsrapport `artifacts/reports/m4f3-runtime-wiring.md`, mode `0600`.
+- M5H linkt de geaccepteerde awardprotocol-, transport- en schedulerlagen in shipping `ra-core`. Alleen een Fresh online Active sessie krijgt na exacte load en reconciliation één creator-thread scheduler; OfflineActive verstuurt niets. Timeout/ambiguity retryt niet in dezelfde generatie, verse sessies mogen na reconciliation herstellen, en een permanente awardfout stopt alleen awardverzending zonder gameplay te blokkeren. Default, Debug en Release waren elk 11/11 groen; gerichte ASan+UBSan en TSan elk 3/3; Android ARM64 build/package, vijf exports, geen leaderboard-submitimplementatie en verse Luna Max-review waren groen. Dit is lokaal fake-HTTP/buildbewijs, geen live server-, device- of gameplaybewijs.
 - Een eerdere read-only Sol-reviewer, de M3E read-only lead en de M4F3 Luna Max-reviewer hebben ieder per vergissing één `model-harness detect` uitgevoerd. Zij raadpleegden uitsluitend de lokale modelcatalogus op `192.168.2.32`, muteerden geen workspace of device en zijn geen acceptatiebewijs. Na de M4F3-review zijn geen verdere model-harness-aanroepen uitgevoerd.
 
 ## Bevestigde pins en omgeving
@@ -142,6 +146,7 @@ Implemented the standalone award transport bridge and isolated host test target 
 - Reports: `m4e-catalog-state.md`, genegeerd onder `artifacts/reports/`, mode `0600`, SHA-256 `07d7942871c5148af68c20e3653052404702fdbe0dd3113ebdb5198cb888ea90`.
 - Report: `m5e-award-protocol.md`, genegeerd onder `artifacts/reports/`, mode `0600`, SHA-256 `3ad7de61ae6161733692f0ec270892d1dd0e21e6eb7db83b07f64e576ac04a07`.
 - Report: `m5g-award-scheduler.md`, genegeerd onder `artifacts/reports/`, mode `0600`, SHA-256 `afae4e6523bcf4388dfa28cffa54a3896d86a55ac6d67b0b2a31e5b1723fce63`; verse Luna Max-review `019fe15d-6e71-7d53-adc8-9d08317b5710` gaf `VERDICT: SHIP`.
+- Report: `m5h-runtime-awards.md`, genegeerd onder `artifacts/reports/`, mode `0600`, SHA-256 `9224f99a0baac04e592570261d79cd4d9918bd0583d1eb8ea64ca081529d1c51`; verse Luna Max-review `019fe16f-e1e9-7ac3-9423-71edb7febc5e` gaf `VERDICT: SHIP`.
 - Checksums: M3D current native `build/android-arm64/libmain.so` `1a9288523db6c3b55c4be6b4120801866ffc2c7979df11d7ad719548148a9988`; M3D current staged/APK ARM64-library `936de9e03849ed2f91e1ff1ee2a2a6b9737e91df6fa4804e48eb4d6444b2e477`.
 - Device captures: M1B en M1C private, mode `0600`; geredigeerde PID-log-, launch-, state-, telemetrie- en screenshotcapturen.
 
@@ -155,3 +160,4 @@ Implemented the standalone award transport bridge and isolated host test target 
 - M4A compileert alleen `rc_compat.c`, `rc_util.c`, `rc_api_common.c` en `rc_api_user.c`; `rc_api_runtime.c` en alle award/leaderboardimplementatie blijven buiten de hostbinary. De kernel gebruikt uitsluitend publieke startsession builder/parser-API's, houdt worker-completions onder een mutex vast en muteert ze pas op de creator/game-thread.
 - M5B voegt ABI-minor 2 toe met append-only `RaFactSubmission` en ABI-veilige parallelle provider-metadata: `RaMappingDefinition` blijft exact v1/40 bytes. Een creator-thread kan in uitsluitend een verse online `Active`-sessie een gevalideerd providerfeit lokaal naar de bestaande `IntentStore` kopieren en duurzaam schrijven voordat `MOD_OK`; er is geen awardtransport.
 - M5G is geaccepteerd als standalone `AwardScheduler` bovenop de bestaande awardtransportlaag. De scheduler gebruikt alleen vaste game-ID/hash en Casual (`h=0`), houdt maximaal een poging en een in-flight request per verse sessiegeneratie bij, slaat toekomstige intents zonder starvation over en bevestigt uitsluitend `Awarded`/`AlreadyAwarded` duurzaam. Default, Debug, Release, sanitizers, offline Android en shipping-isolatie zijn groen. RuntimeCore/provider/shipping wiring, netwerk/devicebewijs en de ingame-test door de gebruiker blijven latere gates.
+- M5H houdt awardfouten los van gameplay: een permanent protocolresultaat, ongeldige schedulerstate of mislukte durable confirmation vernietigt alleen de scheduler voor de huidige sessiegeneratie. De intent blijft Queued en kan pas na reconciliation in een verse online sessie opnieuw worden geprobeerd. Er is geen timer, backoff, UI, ABI- of schema-uitbreiding toegevoegd.

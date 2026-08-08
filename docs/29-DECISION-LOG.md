@@ -459,3 +459,22 @@ Status: accepted. Default, Debug, Release, ASan+UBSan, TSan, offline Android,
 shipping-isolation and durable-transaction checks passed. Fresh Luna Max review
 returned `VERDICT: SHIP`. Network, device, RuntimeCore wiring and the user's
 normal-gameplay acceptance remain later gates.
+
+## D-028: Runtime award failures do not stop gameplay
+
+M5H creates one `AwardScheduler` only after a Fresh online Active session has
+loaded and reconciled the exact durable intent store. `RuntimeCore::update()`
+pumps and schedules on the creator thread with the platform wall clock, one
+request in flight, and Casual `h=0`. OfflineActive never schedules.
+
+A permanent protocol failure, invalid scheduler state, or durable confirmation
+failure destroys award scheduling for that session generation but leaves the
+gameplay session Active and the durable intent Queued. A later fresh session
+must reconcile before retry. This prevents an achievement-server failure from
+interrupting gameplay without adding timers, backoff, UI, provider ABI, schema,
+or leaderboard submission.
+
+Status: accepted. Default, Debug and Release were each 11/11; focused
+ASan+UBSan and TSan were each 3/3; Android ARM64 shipping linkage passed.
+Fresh Luna Max review returned `VERDICT: SHIP`. Network, device, live server,
+and the user's normal-gameplay acceptance remain later gates.
