@@ -104,6 +104,7 @@ ra_core_restricted_target(ra_core_catalog_state)
 
 add_library(ra_core_intent_store STATIC
     mods/ra_core/src/intent_store.cpp
+    mods/ra_core/src/intent_store_confirm.cpp
     mods/ra_core/src/sha256.cpp
 )
 target_include_directories(ra_core_intent_store PUBLIC mods/ra_core/src)

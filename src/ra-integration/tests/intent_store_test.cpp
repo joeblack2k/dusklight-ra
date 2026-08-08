@@ -145,6 +145,70 @@ void test_reconciliation_lifecycle() {
   catalog_persistent_storage_fake_destroy(&fake);
 }
 
+void test_durable_confirmation() {
+  CatalogPersistentStorageFake fake{};
+  const auto id = identity();
+  setup(fake, id);
+  IntentStore store(context, &fake.service, id);
+
+  CHECK(store.confirm_durable(1, 1) == IntentStoreResult::Unavailable);
+  CHECK(store.load() == IntentStoreResult::NotFound);
+  CHECK(store.confirm_durable(0, 1) == IntentStoreResult::InvalidArgument);
+  CHECK(store.confirm_durable(1, 0) == IntentStoreResult::InvalidArgument);
+  CHECK(store.confirm_durable(99, 99) == IntentStoreResult::NotFound);
+  CHECK(store.append_durable(intent(1, 1)) == IntentStoreResult::Ok);
+  CHECK(store.append_durable(intent(2, 2)) == IntentStoreResult::Ok);
+
+  IntentStoreView view{};
+  CHECK(store.view(&view) == IntentStoreResult::Ok);
+  CHECK(view.generation == 2);
+  CHECK(store.confirm_durable(1, 999) == IntentStoreResult::InvalidArgument);
+
+  IntentStoreResult thread_result = IntentStoreResult::Ok;
+  std::thread wrong_thread(
+      [&] { thread_result = store.confirm_durable(1, 1); });
+  wrong_thread.join();
+  CHECK(thread_result == IntentStoreResult::Unavailable);
+
+  const std::vector<std::uint8_t> stable_bytes(fake.slot,
+                                               fake.slot + fake.slot_size);
+  fake.write_result = PERSISTENT_STORAGE_IO_ERROR;
+  CHECK(store.confirm_durable(1, 1) == IntentStoreResult::IoError);
+  CHECK(store.view(&view) == IntentStoreResult::Ok &&
+        (*view.intents)[0].state == DurableIntentState::Queued &&
+        view.generation == 2);
+  CHECK(stable_bytes ==
+        std::vector<std::uint8_t>(fake.slot, fake.slot + fake.slot_size));
+
+  fake.write_result = PERSISTENT_STORAGE_OK;
+  CHECK(store.confirm_durable(1, 1) == IntentStoreResult::Ok);
+  CHECK(store.view(&view) == IntentStoreResult::Ok &&
+        (*view.intents)[0].state == DurableIntentState::Confirmed &&
+        (*view.intents)[1].state == DurableIntentState::Queued &&
+        view.generation == 2);
+  CHECK(store.confirm_durable(1, 1) == IntentStoreResult::InvalidArgument);
+
+  {
+    IntentStore reload(context, &fake.service, id);
+    IntentStoreView reloaded{};
+    CHECK(reload.load() == IntentStoreResult::Ok);
+    CHECK(reload.view(&reloaded) == IntentStoreResult::Ok &&
+          reloaded.generation == 2 &&
+          (*reloaded.intents)[0].state == DurableIntentState::Confirmed &&
+          (*reloaded.intents)[1].state == DurableIntentState::Queued);
+    reload.shutdown();
+  }
+
+  CHECK(store.reconcile({}, {}) == IntentStoreResult::Ok);
+  CHECK(store.view(&view) == IntentStoreResult::Ok &&
+        (*view.intents)[1].state ==
+            DurableIntentState::BlockedDefinitionChanged);
+  CHECK(store.confirm_durable(2, 2) == IntentStoreResult::InvalidArgument);
+  CHECK(store.shutdown() == IntentStoreResult::Ok);
+  CHECK(store.confirm_durable(2, 2) == IntentStoreResult::Unavailable);
+  catalog_persistent_storage_fake_destroy(&fake);
+}
+
 void setup(CatalogPersistentStorageFake& fake, const IntentStoreIdentity& id) {
   CHECK(catalog_persistent_storage_fake_init(&fake, context));
   const std::string path = IntentStore::path_for(id);
@@ -616,5 +680,6 @@ int main() {
   test_deterministic_serialization();
   test_read_validation_and_buffer_cleanup();
   test_reconciliation_lifecycle();
+  test_durable_confirmation();
   return failures;
 }
