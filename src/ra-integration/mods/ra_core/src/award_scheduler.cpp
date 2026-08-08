@@ -46,13 +46,14 @@ AwardSchedulerResult AwardScheduler::schedule_next(protocol::AccountView account
       return AwardSchedulerResult::InvalidState;
     if (attempted_.capacity() < IntentStore::kMaxIntents)
       attempted_.reserve(IntentStore::kMaxIntents);
+    bool future_intent = false;
     for (const DurableIntent& intent : *view.intents) {
       if (intent.state != DurableIntentState::Queued ||
           std::find(attempted_.begin(), attempted_.end(), intent.achievement_id) !=
               attempted_.end()) continue;
       if (now < intent.fact_time_unix_ms) {
-        attempted_.push_back(intent.achievement_id);
-        return AwardSchedulerResult::Deferred;
+        future_intent = true;
+        continue;
       }
       const std::uint64_t elapsed = (now - intent.fact_time_unix_ms) / kSeconds;
       const auto seconds = elapsed > std::numeric_limits<std::uint32_t>::max()
@@ -77,7 +78,8 @@ AwardSchedulerResult AwardScheduler::schedule_next(protocol::AccountView account
       in_flight_sequence_ = intent.sequence;
       return AwardSchedulerResult::Submitted;
     }
-    return AwardSchedulerResult::NoWork;
+    return future_intent ? AwardSchedulerResult::Deferred
+                         : AwardSchedulerResult::NoWork;
   } catch (...) {
     return AwardSchedulerResult::InvalidState;
   }

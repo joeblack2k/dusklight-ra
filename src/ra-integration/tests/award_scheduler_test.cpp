@@ -283,7 +283,23 @@ void test_unlock_ages(Checks& h) {
                AwardSchedulerResult::Deferred);
   CHECK(h, future.fake.requests.empty());
   CHECK(h, future.scheduler->schedule_next(kAccount, 3000) ==
-               AwardSchedulerResult::NoWork);
+               AwardSchedulerResult::Submitted);
+  CHECK(h, valid_award_post_data(
+               future.fake.requests.back().body, 1, 1));
+
+  Harness mixed(h);
+  mixed.add(1, 5000);
+  mixed.add(2, 1000);
+  CHECK(h, mixed.scheduler->schedule_next(kAccount, 2000) ==
+               AwardSchedulerResult::Submitted);
+  CHECK(h, valid_award_post_data(
+               mixed.fake.requests.back().body, 2, 1));
+  mixed.fake.deliver(HTTP_RESULT_TIMEOUT);
+  CHECK(h, mixed.scheduler->pump() == AwardSchedulerResult::Deferred);
+  CHECK(h, mixed.scheduler->schedule_next(kAccount, 6000) ==
+               AwardSchedulerResult::Submitted);
+  CHECK(h, valid_award_post_data(
+               mixed.fake.requests.back().body, 1, 1));
 }
 
 void test_invalid_inputs_and_submit_refusal(Checks& h) {
