@@ -55,6 +55,8 @@ class OwnedRequest {
   std::string_view post_data() const noexcept;
 
  private:
+  friend ProtocolResult build_award_request(struct AwardRequestInput input,
+                                            OwnedRequest& request) noexcept;
   friend ProtocolResult build_start_session_request(AccountView account, GameView game,
                                                     OwnedRequest& request) noexcept;
 

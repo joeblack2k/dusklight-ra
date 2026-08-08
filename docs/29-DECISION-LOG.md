@@ -426,3 +426,12 @@ waarden zijn `Queued=0`, `Confirmed=1` en `BlockedDefinitionChanged=2`; daarmee
 blijven M5B-records direct leesbaar en blijft het header-, checksum- en
 recordformaat ongewijzigd. Er is geen retry-, timestamp-, counter-, InFlight- of
 extra opslagveld toegevoegd.
+
+### D-025 — M5E standalone offline award protocol
+
+M5E houdt award-requestbouw en responseclassificatie in een nieuwe, niet-gekoppelde
+`ra_core_award_protocol` library. De library hergebruikt `OwnedRequest` en de
+bestaande pinned `rcheevos_catalog_protocol` runtimebron, maar wordt niet gelinkt
+aan `ra-core`, RuntimeCore, transport, provider of package. De form- en
+responsegrenzen zijn fail-closed; er is geen awardtransport, leaderboard,
+`IntentStore`-mutatie, netwerk- of devicebewijs.

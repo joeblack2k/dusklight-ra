@@ -144,6 +144,20 @@ target_link_libraries(ra_core_catalog_protocol PUBLIC
 )
 ra_core_restricted_target(ra_core_catalog_protocol)
 
+add_library(ra_core_award_protocol STATIC
+    mods/ra_core/src/protocol/rcheevos_protocol.cpp
+    mods/ra_core/src/protocol/award_protocol.cpp
+)
+target_include_directories(ra_core_award_protocol PUBLIC mods/ra_core/src)
+target_include_directories(ra_core_award_protocol PRIVATE
+    "${DUSK_DIR}/include"
+    "${RCHEEVOS_ROOT}/include"
+    "${RCHEEVOS_ROOT}/src"
+    "${RCHEEVOS_ROOT}/src/rapi"
+)
+target_link_libraries(ra_core_award_protocol PUBLIC rcheevos_catalog_protocol rcheevos_session)
+ra_core_restricted_target(ra_core_award_protocol)
+
 add_library(ra_core_start_session STATIC
     mods/ra_core/src/protocol/rcheevos_protocol.cpp
     mods/ra_core/src/start_session_core.cpp
@@ -305,6 +319,23 @@ if(BUILD_TESTING)
     endif()
     add_test(NAME ra-core-catalog-protocol COMMAND ra_core_catalog_protocol_test)
     set_tests_properties(ra-core-catalog-protocol PROPERTIES WORKING_DIRECTORY "${DUSK_ROOT}")
+
+    add_executable(ra_core_award_protocol_test tests/award_protocol_test.cpp)
+    target_include_directories(ra_core_award_protocol_test PRIVATE
+        "${DUSK_DIR}/include"
+        "${CMAKE_CURRENT_SOURCE_DIR}/mods/ra_core/src"
+        "${RCHEEVOS_ROOT}/include"
+        "${RCHEEVOS_ROOT}/src"
+        "${RCHEEVOS_ROOT}/src/rapi"
+    )
+    target_link_libraries(ra_core_award_protocol_test PRIVATE ra_core_award_protocol)
+    ra_core_restricted_target(ra_core_award_protocol_test)
+    if(APPLE)
+        target_link_options(ra_core_award_protocol_test PRIVATE -Wl,-dead_strip)
+    elseif(UNIX)
+        target_link_options(ra_core_award_protocol_test PRIVATE -Wl,--gc-sections)
+    endif()
+    add_test(NAME ra-core-award-protocol COMMAND ra_core_award_protocol_test)
 
     add_executable(ra_core_session_orchestrator_test
         tests/session_orchestrator_test.cpp
