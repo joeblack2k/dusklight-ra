@@ -2,6 +2,7 @@
 
 #include "ra/award_service.h"
 #include "account_state.hpp"
+#include "award_scheduler.hpp"
 #include "catalog_state.hpp"
 #include "catalog_transport.hpp"
 #include "session_orchestrator.hpp"
@@ -121,6 +122,7 @@ class RuntimeCore {
   std::unique_ptr<CatalogTransport> catalog_transport_;
   std::unique_ptr<StartSessionTransport> start_transport_;
   std::unique_ptr<IntentStore> intent_store_;
+  std::unique_ptr<AwardScheduler> award_scheduler_;
   std::optional<IntentStoreIdentity> intent_identity_;
   std::optional<std::uint64_t> intents_ready_generation_;
   std::uint64_t disc_generation_ = 0;

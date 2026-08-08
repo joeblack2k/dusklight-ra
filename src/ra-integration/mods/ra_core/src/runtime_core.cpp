@@ -9,6 +9,7 @@ extern "C" {
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cstring>
 #include <cstddef>
 #include <limits>
@@ -241,6 +242,7 @@ void RuntimeCore::join_completed_worker() {
 
 void RuntimeCore::clear_presented_disc() {
   intents_ready_generation_.reset();
+  award_scheduler_.reset();
   intent_store_.reset();
   intent_identity_.reset();
   disc_generation_ = 0;
@@ -250,6 +252,7 @@ void RuntimeCore::clear_presented_disc() {
 }
 
 void RuntimeCore::invalidate_transports() noexcept {
+  if (award_scheduler_) award_scheduler_->invalidate();
   if (catalog_transport_) catalog_transport_->invalidate();
   if (start_transport_) start_transport_->invalidate();
 }
@@ -307,7 +310,8 @@ bool RuntimeCore::reconcile_active_session(const SessionSnapshot& snapshot) {
     IntentStoreIdentity identity;
     if (!build_intent_identity(identity)) return false;
     const SessionOrchestratorSnapshot orchestration = orchestrator_->snapshot();
-    if (orchestration.mapping_statuses.size() != provider_->submission_mappings.size())
+    if (orchestration.catalog_source != CatalogSource::Fresh ||
+        orchestration.mapping_statuses.size() != provider_->submission_mappings.size())
       return false;
     std::vector<IntentMappingRevision> mappings;
     mappings.reserve(provider_->submission_mappings.size());
@@ -322,7 +326,11 @@ bool RuntimeCore::reconcile_active_session(const SessionSnapshot& snapshot) {
     if (loaded != IntentStoreResult::Ok && loaded != IntentStoreResult::NotFound) return false;
     if (candidate->reconcile(snapshot.remote_unlocks, mappings) != IntentStoreResult::Ok)
       return false;
+    auto scheduler =
+        std::make_unique<AwardScheduler>(core_context_, *http_, *candidate, snapshot.generation);
+    award_scheduler_.reset();
     intent_store_ = std::move(candidate);
+    award_scheduler_ = std::move(scheduler);
     intent_identity_ = identity;
     intents_ready_generation_ = snapshot.generation;
     return true;
@@ -726,6 +734,35 @@ ModResult RuntimeCore::update() {
       (!intents_ready_generation_ || *intents_ready_generation_ != current.generation) &&
       !reconcile_active_session(current))
     force_blocked();
+  const SessionSnapshot ready = session_.snapshot();
+  if (ready.state == SessionState::Active && award_scheduler_ &&
+      intents_ready_generation_ && *intents_ready_generation_ == ready.generation) {
+    AccountView account;
+    AwardSchedulerResult result = AwardSchedulerResult::InvalidState;
+    if (account_ && account_->view(&account) == AccountStateResult::Ok) {
+      result = award_scheduler_->pump();
+      if (result != AwardSchedulerResult::Blocked &&
+          result != AwardSchedulerResult::PermanentFailure &&
+          result != AwardSchedulerResult::InvalidState) {
+        const auto now = std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::system_clock::now().time_since_epoch()).count();
+        if (now > 0) {
+          result = award_scheduler_->schedule_next(
+              {std::string_view(reinterpret_cast<const char*>(account.username),
+                                account.username_size),
+               std::string_view(reinterpret_cast<const char*>(account.token),
+                                account.token_size)},
+              static_cast<std::uint64_t>(now));
+        } else {
+          result = AwardSchedulerResult::InvalidState;
+        }
+      }
+    }
+    if (result == AwardSchedulerResult::Blocked ||
+        result == AwardSchedulerResult::PermanentFailure ||
+        result == AwardSchedulerResult::InvalidState)
+      award_scheduler_.reset();
+  }
   return MOD_OK;
 }
 

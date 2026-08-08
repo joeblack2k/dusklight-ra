@@ -259,6 +259,20 @@ struct FakeHttp {
   }
 
   void reset() { pending.clear(); next_handle = 1; owner = core_context; }
+
+  void deliver(std::size_t index, HttpResult result, std::uint32_t status,
+               const std::string& body) {
+    CHECK(index < pending.size());
+    if (index >= pending.size()) return;
+    Pending request = pending[index];
+    HttpResponseView response{sizeof(HttpResponseView), result, status,
+                              nullptr, 0, nullptr, 0};
+    if (!body.empty()) {
+      response.body = reinterpret_cast<const std::uint8_t*>(body.data());
+      response.body_size = body.size();
+    }
+    request.callback(owner, request.handle, &response, request.user_data);
+  }
 };
 
 HostService host_service{
@@ -456,6 +470,10 @@ bool activate_via_runtime_update(RuntimeCore& runtime, std::vector<std::uint32_t
   }
   runtime.session_.state_ = SessionState::FetchingCatalog;
   runtime.game_hash_[32] = '\0';
+  {
+    std::lock_guard<std::mutex> lock(runtime.orchestrator_->mutex_);
+    runtime.orchestrator_->catalog_source_ = dusk::ra::core::CatalogSource::Fresh;
+  }
   AccountView account_view;
   if (runtime.account_->view(&account_view) != AccountStateResult::Ok) return false;
   const dusk::ra::core::protocol::AccountView start_account{
@@ -1229,6 +1247,7 @@ void test_submit_fact_runtime() {
   CHECK(reopened.account_->load() == AccountStateResult::Ok);
   {
     std::lock_guard<std::mutex> lock(reopened.orchestrator_->mutex_);
+    reopened.orchestrator_->catalog_source_ = dusk::ra::core::CatalogSource::Fresh;
     reopened.orchestrator_->mapping_statuses_ = {
         MappingDefinitionStatus::Matched,
         MappingDefinitionStatus::Matched,
@@ -1249,6 +1268,141 @@ void test_submit_fact_runtime() {
   CHECK(reopened.unregister_provider(provider_context, reopened_handle) == MOD_OK);
   CHECK(reopened.shutdown() == MOD_OK);
   CHECK(persistent_fake.remove_calls == 0);
+  account_secret_storage_fake_destroy(&secret_fake);
+  catalog_persistent_storage_fake_destroy(&persistent_fake);
+}
+
+void test_runtime_award_scheduler() {
+  std::cerr << "running runtime award scheduler integration\n";
+  prepare_direct_runtime();
+  account_secret_storage_fake_init(&secret_fake, core_context);
+  CHECK(catalog_persistent_storage_fake_init(&persistent_fake, core_context));
+  FakeHttp::instance().reset();
+
+  const char* hashes[] = {"0d02d0c796d09d6df9109ffba0dca877"};
+  RaMappingDefinition mappings[] = {
+      {sizeof(RaMappingDefinition), 701u, {0}},
+      {sizeof(RaMappingDefinition), 702u, {0}},
+  };
+  const char* revisions[] = {"m5h-first", "m5h-second"};
+  const std::uint32_t flags[] = {RA_MAPPING_LIVE_READY, RA_MAPPING_LIVE_READY};
+  RaProviderDesc desc = RA_PROVIDER_DESC_INIT;
+  desc.game_id = 3934;
+  desc.console_id = RC_CONSOLE_GAMECUBE;
+  desc.allowed_hashes = hashes;
+  desc.allowed_hash_count = 1;
+  desc.mappings = mappings;
+  desc.mapping_count = 2;
+  desc.mapping_revisions = revisions;
+  desc.mapping_flags = flags;
+
+  RuntimeCore runtime(&host_service, &disc_service, &http_service,
+                      &persistent_fake.service, &secret_fake.service, core_context);
+  CHECK(runtime.initialize() == MOD_OK);
+  std::uint64_t handle = 0;
+  CHECK(runtime.register_provider(provider_context, &desc, &handle) == MOD_OK);
+  CHECK(catalog_persistent_storage_fake_set_expected_path(
+      &persistent_fake,
+      "intents/3f071341fe16d0aa6a6c4c646fe38f96b6deef2a776957060feb5bd06ab88bd0/"
+      "3934-0d02d0c796d09d6df9109ffba0dca877.v1"));
+  {
+    std::lock_guard<std::mutex> lock(runtime.orchestrator_->mutex_);
+    runtime.orchestrator_->mapping_statuses_ = {
+        MappingDefinitionStatus::Matched, MappingDefinitionStatus::Matched};
+  }
+  std::memcpy(runtime.game_hash_, hashes[0], 33);
+  runtime.disc_generation_ = FakeDisc::instance().info.generation;
+  runtime.logical_size_ = FakeDisc::instance().info.logical_size;
+  std::memcpy(runtime.disc_id_, FakeDisc::instance().info.game_id, sizeof(runtime.disc_id_));
+  CHECK(activate_via_runtime_update(runtime, {}));
+  CHECK(runtime.award_scheduler_ != nullptr);
+  CHECK(FakeHttp::instance().pending.empty());
+
+  std::array<std::uint8_t, 1> evidence{{0x41}};
+  auto fact = [&](std::uint32_t id, std::uint8_t fingerprint) {
+    RaFactSubmission value = RA_FACT_SUBMISSION_INIT;
+    value.achievement_id = id;
+    value.fact_fingerprint[0] = fingerprint;
+    value.occurred_at_unix_ms = 1700000000000ull;
+    value.monotonic_sequence = id;
+    value.evidence = evidence.data();
+    value.evidence_size = evidence.size();
+    return value;
+  };
+  RaFactSubmission first = fact(701, 0x71);
+  CHECK(runtime.submit_fact(provider_context, handle, &first) == MOD_OK);
+  {
+    std::lock_guard<std::mutex> lock(runtime.session_.mutex_);
+    runtime.session_.state_ = SessionState::OfflineActive;
+  }
+  CHECK(runtime.update() == MOD_OK);
+  CHECK(FakeHttp::instance().pending.empty());
+  {
+    std::lock_guard<std::mutex> lock(runtime.session_.mutex_);
+    runtime.session_.state_ = SessionState::Active;
+  }
+  CHECK(runtime.update() == MOD_OK);
+  CHECK(FakeHttp::instance().pending.size() == 1);
+  CHECK(FakeHttp::instance().pending[0].url.rfind("https://", 0) == 0);
+  CHECK(FakeHttp::instance().pending[0].body.find("a=701") != std::string::npos);
+  CHECK(FakeHttp::instance().pending[0].body.find("h=0") != std::string::npos);
+  CHECK(runtime.update() == MOD_OK);
+  CHECK(FakeHttp::instance().pending.size() == 1);
+
+  FakeHttp::instance().deliver(0, HTTP_RESULT_TIMEOUT, 0, {});
+  CHECK(runtime.update() == MOD_OK);
+  CHECK(runtime.award_scheduler_ != nullptr);
+  CHECK(FakeHttp::instance().pending.size() == 1);
+
+  RaFactSubmission second = fact(702, 0x72);
+  CHECK(runtime.submit_fact(provider_context, handle, &second) == MOD_OK);
+  CHECK(runtime.update() == MOD_OK);
+  CHECK(FakeHttp::instance().pending.size() == 2);
+  CHECK(FakeHttp::instance().pending[1].body.find("a=702") != std::string::npos);
+  CHECK(runtime.unregister_provider(provider_context, handle) == MOD_OK);
+  CHECK(FakeHttp::instance().pending[1].canceled);
+  CHECK(runtime.award_scheduler_ == nullptr);
+  CHECK(runtime.intent_store_ == nullptr);
+  FakeHttp::instance().deliver(1, HTTP_RESULT_TIMEOUT, 0, {});
+
+  CHECK(runtime.register_provider(provider_context, &desc, &handle) == MOD_OK);
+  {
+    std::lock_guard<std::mutex> lock(runtime.orchestrator_->mutex_);
+    runtime.orchestrator_->mapping_statuses_ = {
+        MappingDefinitionStatus::Matched, MappingDefinitionStatus::Matched};
+  }
+  std::memcpy(runtime.game_hash_, hashes[0], 33);
+  runtime.disc_generation_ = FakeDisc::instance().info.generation;
+  runtime.logical_size_ = FakeDisc::instance().info.logical_size;
+  std::memcpy(runtime.disc_id_, FakeDisc::instance().info.game_id, sizeof(runtime.disc_id_));
+  CHECK(activate_via_runtime_update(runtime, {}));
+  CHECK(FakeHttp::instance().pending.size() == 3);
+  CHECK(FakeHttp::instance().pending[2].body.find("a=701") != std::string::npos);
+  FakeHttp::instance().deliver(
+      2, HTTP_RESULT_OK, 200,
+      R"({"Success":1,"Score":12,"SoftcoreScore":8,"AchievementID":701,"AchievementsRemaining":1})");
+  CHECK(runtime.update() == MOD_OK);
+  CHECK(FakeHttp::instance().pending.size() == 4);
+  CHECK(FakeHttp::instance().pending[3].body.find("a=702") != std::string::npos);
+  FakeHttp::instance().deliver(
+      3, HTTP_RESULT_OK, 200,
+      R"({"Success":false,"Error":"Authentication failed"})");
+  CHECK(runtime.update() == MOD_OK);
+  CHECK(runtime.session_.snapshot().state == SessionState::Active);
+  CHECK(runtime.award_scheduler_ == nullptr);
+  CHECK(runtime.update() == MOD_OK);
+  CHECK(FakeHttp::instance().pending.size() == 4);
+
+  IntentStoreView view{};
+  CHECK(runtime.intent_store_->view(&view) == IntentStoreResult::Ok);
+  CHECK(view.intents->size() == 2);
+  CHECK((*view.intents)[0].achievement_id == 701 &&
+        (*view.intents)[0].state == DurableIntentState::Confirmed);
+  CHECK((*view.intents)[1].achievement_id == 702 &&
+        (*view.intents)[1].state == DurableIntentState::Queued);
+
+  CHECK(runtime.unregister_provider(provider_context, handle) == MOD_OK);
+  CHECK(runtime.shutdown() == MOD_OK);
   account_secret_storage_fake_destroy(&secret_fake);
   catalog_persistent_storage_fake_destroy(&persistent_fake);
 }
@@ -1414,6 +1568,7 @@ int main() {
   test_shutdown_join();
   test_exhaustion_fail_closed();
   test_submit_fact_runtime();
+  test_runtime_award_scheduler();
   test_runtime_update_lifecycle_reconciliation();
   if (failures != 0) {
     std::cerr << "ra-core runtime shell tests failed: " << failures << '\n';

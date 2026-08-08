@@ -262,6 +262,7 @@ if(BUILD_TESTING)
         ra_core_start_session
         ra_core_session_orchestrator
         ra_core_intent_store
+        ra_core_award_scheduler
     )
     ra_core_restricted_target(ra_core_runtime_test)
     if(APPLE)
