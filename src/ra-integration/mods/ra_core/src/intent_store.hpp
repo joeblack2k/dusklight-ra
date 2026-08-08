@@ -23,6 +23,12 @@ enum class IntentStoreResult {
   Unavailable,
 };
 
+enum class DurableIntentState : std::uint8_t {
+  Queued = 0,
+  Confirmed = 1,
+  BlockedDefinitionChanged = 2,
+};
+
 struct IntentStoreIdentity {
   std::array<std::uint8_t, 32> account_digest{};
   std::uint32_t game_id = 0;
@@ -36,6 +42,12 @@ struct DurableIntent {
   std::uint64_t sequence = 0;
   std::string mapping_revision;
   std::vector<std::uint8_t> evidence;
+  DurableIntentState state = DurableIntentState::Queued;
+};
+
+struct IntentMappingRevision {
+  std::uint32_t achievement_id = 0;
+  std::string revision;
 };
 
 struct IntentStoreView {
@@ -56,6 +68,8 @@ class IntentStore {
 
   IntentStoreResult load() noexcept;
   IntentStoreResult append_durable(const DurableIntent&) noexcept;
+  IntentStoreResult reconcile(const std::vector<std::uint32_t>& remote_unlocks,
+                              const std::vector<IntentMappingRevision>& mappings) noexcept;
   IntentStoreResult view(IntentStoreView*) const noexcept;
   IntentStoreResult contains_achievement(std::uint32_t, bool*) const noexcept;
   IntentStoreResult contains_fingerprint(const std::array<std::uint8_t, 32>&, bool*) const noexcept;
@@ -65,6 +79,7 @@ class IntentStore {
  private:
   IntentStoreResult load_impl();
   IntentStoreResult append_impl(const DurableIntent&);
+  IntentStoreResult write_snapshot(std::vector<DurableIntent>&, std::uint64_t);
   bool on_creator_thread() const noexcept;
   bool valid_storage() const noexcept;
   bool valid_identity() const noexcept;

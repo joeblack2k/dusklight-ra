@@ -17,6 +17,8 @@ using dusk::ra::core::IntentStore;
 using dusk::ra::core::IntentStoreIdentity;
 using dusk::ra::core::IntentStoreResult;
 using dusk::ra::core::IntentStoreView;
+using dusk::ra::core::DurableIntentState;
+using dusk::ra::core::IntentMappingRevision;
 
 namespace {
 
@@ -64,7 +66,60 @@ bool equal(const DurableIntent& left, const DurableIntent& right) {
          left.fact_time_unix_ms == right.fact_time_unix_ms &&
          left.sequence == right.sequence &&
          left.mapping_revision == right.mapping_revision &&
-         left.evidence == right.evidence;
+         left.evidence == right.evidence && left.state == right.state;
+}
+
+void setup(CatalogPersistentStorageFake& fake, const IntentStoreIdentity& id);
+
+void test_reconciliation_lifecycle() {
+  CatalogPersistentStorageFake fake{};
+  const auto id = identity();
+  setup(fake, id);
+  IntentStore store(context, &fake.service, id);
+  CHECK(store.load() == IntentStoreResult::NotFound);
+  CHECK(store.append_durable(intent(1, 1)) == IntentStoreResult::Ok);
+  CHECK(store.append_durable(intent(2, 2)) == IntentStoreResult::Ok);
+  CHECK(store.append_durable(intent(3, 3)) == IntentStoreResult::Ok);
+  const unsigned int writes = fake.write_calls;
+  CHECK(store.reconcile({3}, {{1, "wrong"}, {2, "1.0.0:abcdef123456:1"}}) ==
+        IntentStoreResult::Ok);
+  IntentStoreView view{};
+  CHECK(store.view(&view) == IntentStoreResult::Ok);
+  CHECK((*view.intents)[0].state == DurableIntentState::BlockedDefinitionChanged);
+  CHECK((*view.intents)[1].state == DurableIntentState::Queued);
+  CHECK((*view.intents)[2].state == DurableIntentState::Confirmed);
+  CHECK(fake.write_calls == writes + 1);
+  const unsigned int invalid_writes = fake.write_calls;
+  CHECK(store.reconcile({0}, {}) == IntentStoreResult::InvalidArgument);
+  CHECK(store.reconcile({}, {{2, "wrong"}, {2, "wrong"}}) ==
+        IntentStoreResult::InvalidArgument);
+  CHECK(fake.write_calls == invalid_writes);
+  CHECK(store.reconcile({3}, {{2, "1.0.0:abcdef123456:1"}, {1, "wrong"}}) ==
+        IntentStoreResult::Ok);
+  CHECK(fake.write_calls == writes + 1);
+  CHECK(store.reconcile({1, 3}, {}) == IntentStoreResult::Ok);
+  CHECK((*view.intents)[0].state == DurableIntentState::Confirmed);
+  CHECK((*view.intents)[2].state == DurableIntentState::Confirmed);
+  const std::vector<std::uint8_t> stable_bytes(fake.slot, fake.slot + fake.slot_size);
+  fake.write_result = PERSISTENT_STORAGE_IO_ERROR;
+  const auto before_states = std::array<DurableIntentState, 3>{
+      (*view.intents)[0].state, (*view.intents)[1].state, (*view.intents)[2].state};
+  CHECK(store.reconcile({}, {{2, "1.0.0:abcdef123456:1"}}) == IntentStoreResult::IoError);
+  CHECK((*view.intents)[0].state == before_states[0] &&
+        (*view.intents)[1].state == before_states[1] &&
+        (*view.intents)[2].state == before_states[2]);
+  CHECK(stable_bytes == std::vector<std::uint8_t>(fake.slot, fake.slot + fake.slot_size));
+  fake.write_result = PERSISTENT_STORAGE_OK;
+  IntentStore reload(context, &fake.service, id);
+  CHECK(reload.load() == IntentStoreResult::Ok);
+  IntentStoreView reloaded{};
+  CHECK(reload.view(&reloaded) == IntentStoreResult::Ok &&
+        (*reloaded.intents)[0].state == DurableIntentState::Confirmed &&
+        (*reloaded.intents)[1].state == DurableIntentState::BlockedDefinitionChanged &&
+        (*reloaded.intents)[2].state == DurableIntentState::Confirmed);
+  reload.shutdown();
+  store.shutdown();
+  catalog_persistent_storage_fake_destroy(&fake);
 }
 
 void setup(CatalogPersistentStorageFake& fake, const IntentStoreIdentity& id) {
@@ -462,7 +517,7 @@ void test_read_validation_and_buffer_cleanup() {
     put32(bytes, 96, 1);
     semantic_corrupt(bytes);
     bytes = valid;
-    bytes[190] = 1;
+    bytes[194] = 3;
     semantic_corrupt(bytes);
     bytes = valid;
     bytes[191] = 1;
@@ -523,5 +578,6 @@ int main() {
   test_service_and_thread_boundaries();
   test_deterministic_serialization();
   test_read_validation_and_buffer_cleanup();
+  test_reconciliation_lifecycle();
   return failures;
 }

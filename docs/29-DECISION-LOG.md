@@ -416,3 +416,13 @@ De finale path-correctie neemt accountdigest, game-ID en gamehash op in de porta
 Daardoor delen twee game-identiteiten van hetzelfde account geen logical file; de payload herhaalt
 de volledige identiteit als collision defense. De regressietest assert verschillende paden en
 schrijft/herlaadt voor beide identiteiten exact het eigen record.
+
+### D-024 — M5C hergebruik DUSKINT state-byte
+
+Status: implemented.
+
+M5C hergebruikt de bestaande per-record state-byte van DUSKINT v1. De stabiele
+waarden zijn `Queued=0`, `Confirmed=1` en `BlockedDefinitionChanged=2`; daarmee
+blijven M5B-records direct leesbaar en blijft het header-, checksum- en
+recordformaat ongewijzigd. Er is geen retry-, timestamp-, counter-, InFlight- of
+extra opslagveld toegevoegd.

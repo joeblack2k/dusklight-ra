@@ -82,6 +82,15 @@
 
 ## Openstaande gates
 
+- M5C implementeert de standalone durable-intent lifecycle: DUSKINT v1 hergebruikt
+  de bestaande state-byte met `Queued=0`, `Confirmed=1` en
+  `BlockedDefinitionChanged=2`. Alleen Queued intents kunnen worden toegevoegd;
+  creator-thread reconciliation bevestigt remote-unlocks, behoudt alleen exact
+  gematchte mapping-revisies als Queued en blokkeert overige niet-bevestigde
+  intents. Writes zijn transactioneel en maximaal één per reconciliation.
+  M5C blijft offline en buiten provider, publieke award-ABI, HTTP, transport,
+  runtime/shipping, Android-device, retry, catalogussync en UI.
+
 - M5A levert alleen de standalone generic `ra_core_intent_store` library en hosttest.
   Frisse Default/Debug/Release CTests waren elk 8/8 groen; de gerichte test was groen onder
   ASan+UBSan en TSan, en Android ARM64 bouwde de standalone library met nul testtargets. De

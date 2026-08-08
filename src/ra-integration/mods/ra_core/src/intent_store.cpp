@@ -234,6 +234,11 @@ bool valid_intent(const DurableIntent& intent) noexcept {
          intent.evidence.size() <= IntentStore::kMaxEvidence && valid_utf8(intent.evidence);
 }
 
+bool valid_state(DurableIntentState state) noexcept {
+  return state == DurableIntentState::Queued || state == DurableIntentState::Confirmed ||
+         state == DurableIntentState::BlockedDefinitionChanged;
+}
+
 }  // namespace
 
 std::string IntentStore::path_for(const IntentStoreIdentity& identity) {
@@ -358,7 +363,8 @@ IntentStoreResult IntentStore::load_impl() {
               reader.u64(intent.fact_time_unix_ms) && reader.u64(intent.sequence) &&
               reader.u16(revision_size) && reader.u32(evidence_size) && reader.u8(state) &&
               reader.raw(reserved.data(), reserved.size());
-      if (!valid || state != 0 || reserved != std::array<std::uint8_t, 3>{} ||
+      if (!valid || !valid_state(static_cast<DurableIntentState>(state)) ||
+          reserved != std::array<std::uint8_t, 3>{} ||
           intent.achievement_id == 0 || all_zero(intent.fact_fingerprint) ||
           intent.fact_time_unix_ms == 0 || intent.sequence == 0 ||
           revision_size == 0 || revision_size > kMaxMappingRevision ||
@@ -371,6 +377,7 @@ IntentStoreResult IntentStore::load_impl() {
       valid = reader.raw(intent.mapping_revision.data(), revision_size) &&
               reader.raw(intent.evidence.data(), evidence_size) &&
               valid_intent(intent);
+      intent.state = static_cast<DurableIntentState>(state);
       for (const DurableIntent& existing : parsed) {
         if (existing.achievement_id == intent.achievement_id ||
             existing.fact_fingerprint == intent.fact_fingerprint) {
@@ -419,6 +426,9 @@ IntentStoreResult IntentStore::append_impl(const DurableIntent& intent) {
     }
     return IntentStoreResult::InvalidArgument;
   }
+  if (intent.state != DurableIntentState::Queued) {
+    return IntentStoreResult::InvalidArgument;
+  }
   if (current_.size() >= kMaxIntents) {
     return IntentStoreResult::TooLarge;
   }
@@ -436,6 +446,11 @@ IntentStoreResult IntentStore::append_impl(const DurableIntent& intent) {
 
   std::vector<DurableIntent> candidate = current_;
   candidate.push_back(intent);
+  return write_snapshot(candidate, generation_ + 1);
+}
+
+IntentStoreResult IntentStore::write_snapshot(std::vector<DurableIntent>& candidate,
+                                              std::uint64_t generation) {
   std::size_t total_size = kHeaderSize;
   for (const DurableIntent& value : candidate) {
     if (!add_size(total_size, kIntentFixedSize) ||
@@ -444,7 +459,6 @@ IntentStoreResult IntentStore::append_impl(const DurableIntent& intent) {
       return IntentStoreResult::TooLarge;
     }
   }
-
   std::vector<std::uint8_t> encoded(total_size);
   struct EncodedWipeGuard {
     std::vector<std::uint8_t>* bytes;
@@ -462,7 +476,7 @@ IntentStoreResult IntentStore::append_impl(const DurableIntent& intent) {
   writer.raw(identity_.account_digest.data(), identity_.account_digest.size());
   writer.u32(identity_.game_id);
   writer.raw(identity_.game_hash.data(), identity_.game_hash.size());
-  writer.u64(generation_ + 1);
+  writer.u64(generation);
   writer.u32(static_cast<std::uint32_t>(candidate.size()));
   writer.u32(0);
   std::array<std::uint8_t, 32> empty_checksum{};
@@ -474,7 +488,7 @@ IntentStoreResult IntentStore::append_impl(const DurableIntent& intent) {
     writer.u64(value.sequence);
     writer.u16(static_cast<std::uint16_t>(value.mapping_revision.size()));
     writer.u32(static_cast<std::uint32_t>(value.evidence.size()));
-    writer.u8(0);
+    writer.u8(static_cast<std::uint8_t>(value.state));
     writer.raw(empty_checksum.data(), 3);
     writer.raw(value.mapping_revision.data(), value.mapping_revision.size());
     writer.raw(value.evidence.data(), value.evidence.size());
@@ -491,8 +505,62 @@ IntentStoreResult IntentStore::append_impl(const DurableIntent& intent) {
 
   current_.swap(candidate);
   wipe_intents(candidate);
-  generation_ = static_cast<std::uint64_t>(current_.size());
+  generation_ = generation;
   return IntentStoreResult::Ok;
+}
+
+IntentStoreResult IntentStore::reconcile(
+    const std::vector<std::uint32_t>& remote_unlocks,
+    const std::vector<IntentMappingRevision>& mappings) noexcept {
+  if (!on_creator_thread() || !accepting_ || !loaded_) {
+    return IntentStoreResult::Unavailable;
+  }
+  try {
+    if (remote_unlocks.size() > kMaxIntents || mappings.size() > kMaxIntents) {
+      return IntentStoreResult::TooLarge;
+    }
+    for (std::size_t i = 0; i < remote_unlocks.size(); ++i) {
+      if (remote_unlocks[i] == 0) return IntentStoreResult::InvalidArgument;
+      for (std::size_t j = 0; j < i; ++j)
+        if (remote_unlocks[i] == remote_unlocks[j]) return IntentStoreResult::InvalidArgument;
+    }
+    for (std::size_t i = 0; i < mappings.size(); ++i) {
+      if (mappings[i].achievement_id == 0 || !valid_revision(mappings[i].revision))
+        return IntentStoreResult::InvalidArgument;
+      for (std::size_t j = 0; j < i; ++j)
+        if (mappings[i].achievement_id == mappings[j].achievement_id)
+          return IntentStoreResult::InvalidArgument;
+    }
+    std::vector<DurableIntent> candidate = current_;
+    bool changed = false;
+    for (DurableIntent& value : candidate) {
+      if (value.state == DurableIntentState::Confirmed) continue;
+      const bool unlocked = std::find(remote_unlocks.begin(), remote_unlocks.end(),
+                                      value.achievement_id) != remote_unlocks.end();
+      DurableIntentState next = DurableIntentState::BlockedDefinitionChanged;
+      if (unlocked) {
+        next = DurableIntentState::Confirmed;
+      } else {
+        for (const IntentMappingRevision& mapping : mappings) {
+          if (mapping.achievement_id == value.achievement_id &&
+              mapping.revision == value.mapping_revision) {
+            next = DurableIntentState::Queued;
+            break;
+          }
+        }
+      }
+      if (next != value.state) {
+        value.state = next;
+        changed = true;
+      }
+    }
+    if (!changed) return IntentStoreResult::Ok;
+    return write_snapshot(candidate, generation_);
+  } catch (const std::bad_alloc&) {
+    return IntentStoreResult::Unavailable;
+  } catch (...) {
+    return IntentStoreResult::InvalidArgument;
+  }
 }
 
 IntentStoreResult IntentStore::view(IntentStoreView* output) const noexcept {
