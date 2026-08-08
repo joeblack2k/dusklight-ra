@@ -228,6 +228,22 @@ ra_core_restricted_target(ra_core_logical_disc)
 add_subdirectory(mods/ra_core)
 add_subdirectory(mods/tp_gz2e01_ra)
 
+add_library(ra_core_ping_protocol STATIC mods/ra_core/src/protocol/ping_protocol.cpp)
+target_include_directories(ra_core_ping_protocol PUBLIC mods/ra_core/src)
+target_include_directories(ra_core_ping_protocol PRIVATE "${DUSK_DIR}/include" "${RCHEEVOS_ROOT}/include" "${RCHEEVOS_ROOT}/src" "${RCHEEVOS_ROOT}/src/rapi")
+target_link_libraries(ra_core_ping_protocol PUBLIC ra_core_rcheevos_protocol)
+ra_core_restricted_target(ra_core_ping_protocol)
+add_library(ra_core_ping_transport STATIC mods/ra_core/src/ping_transport.cpp)
+target_include_directories(ra_core_ping_transport PUBLIC mods/ra_core/src)
+target_include_directories(ra_core_ping_transport PRIVATE "${DUSK_DIR}/include")
+target_link_libraries(ra_core_ping_transport PUBLIC ra_core_ping_protocol)
+ra_core_restricted_target(ra_core_ping_transport)
+add_library(ra_core_ping_scheduler STATIC mods/ra_core/src/ping_scheduler.cpp)
+target_include_directories(ra_core_ping_scheduler PUBLIC mods/ra_core/src)
+target_include_directories(ra_core_ping_scheduler PRIVATE "${DUSK_DIR}/include")
+target_link_libraries(ra_core_ping_scheduler PUBLIC ra_core_ping_transport)
+ra_core_restricted_target(ra_core_ping_scheduler)
+
 include(CTest)
 if(BUILD_TESTING)
     add_executable(tp_provider_core_test tests/tp_provider_core_test.cpp)
@@ -417,6 +433,32 @@ if(BUILD_TESTING)
     endif()
     add_test(NAME ra-core-award-scheduler COMMAND ra_core_award_scheduler_test)
 
+    add_executable(ra_core_ping_protocol_test tests/ping_protocol_test.cpp)
+    target_include_directories(ra_core_ping_protocol_test PRIVATE
+        "${DUSK_DIR}/include"
+        mods/ra_core/src)
+    target_link_libraries(ra_core_ping_protocol_test PRIVATE
+        ra_core_ping_protocol
+        ra_core_catalog_test_rcheevos)
+    ra_core_restricted_target(ra_core_ping_protocol_test)
+    add_test(NAME ra-core-ping-protocol COMMAND ra_core_ping_protocol_test)
+
+    add_executable(ra_core_ping_transport_test tests/ping_transport_test.cpp)
+    target_include_directories(ra_core_ping_transport_test PRIVATE "${DUSK_DIR}/include" mods/ra_core/src)
+    target_link_libraries(ra_core_ping_transport_test PRIVATE
+        ra_core_ping_transport
+        ra_core_catalog_test_rcheevos)
+    ra_core_restricted_target(ra_core_ping_transport_test)
+    add_test(NAME ra-core-ping-transport COMMAND ra_core_ping_transport_test)
+
+    add_executable(ra_core_ping_scheduler_test tests/ping_scheduler_test.cpp)
+    target_include_directories(ra_core_ping_scheduler_test PRIVATE "${DUSK_DIR}/include" mods/ra_core/src)
+    target_link_libraries(ra_core_ping_scheduler_test PRIVATE
+        ra_core_ping_scheduler
+        ra_core_catalog_test_rcheevos)
+    ra_core_restricted_target(ra_core_ping_scheduler_test)
+    add_test(NAME ra-core-ping-scheduler COMMAND ra_core_ping_scheduler_test)
+
     add_executable(ra_core_session_orchestrator_test
         tests/session_orchestrator_test.cpp
         tests/account_secret_storage_fake.c
@@ -464,5 +506,8 @@ if(BUILD_TESTING)
         ra-core-catalog-protocol
         ra-core-session-orchestrator
         ra-core-intent-store
+        ra-core-ping-protocol
+        ra-core-ping-transport
+        ra-core-ping-scheduler
         PROPERTIES TIMEOUT 30)
 endif()

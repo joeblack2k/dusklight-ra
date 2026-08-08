@@ -62,6 +62,7 @@ class OwnedRequest {
                                                     OwnedRequest& request) noexcept;
   friend ProtocolResult build_login_request(std::string_view username, std::string_view password,
                                             OwnedRequest& request) noexcept;
+  friend ProtocolResult build_ping_request(struct PingRequestInput, OwnedRequest&) noexcept;
 
   std::unique_ptr<rc_api_request_t, RequestDeleter> request_;
   bool initialized_ = false;

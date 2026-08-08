@@ -17,14 +17,29 @@ that it must prove.
 - Huidige fase: Phase 6 / M6A accepted locally; M6B observer selection blocked on the official Game 3934 catalog
 - Baseline: igawa6 `v1.4.1-ds-2.6`, commit `0e181e7f201cdad2430b4c9a974984ee95d3078f`
 - Projecthistorie: M0B-bootstrapserie; actuele SHA via `git rev-parse HEAD`
-- Buildstatus: M6A Default en Release RA CTests 14/14 groen; providercore groen onder ASan+UBSan, TSan en Android ARM64 Release
-- Device status: M6A gebruikte geen ADB en installeerde of startte niets; de gebruiker voert gameplayacceptatie na het titelscherm uit
+- Buildstatus: M7A Debug en Release RA CTests 17/17 groen; pingtests groen onder ASan+UBSan, TSan, warnings-as-errors en Android ARM64 Release
+- Device status: M7A gebruikte geen ADB en installeerde of startte niets; de gebruiker voert gameplayacceptatie na het titelscherm uit
 - RA catalogussyncstatus: tooling is aanwezig, maar er is geen actuele lokale Game 3934 catalogus; netwerk en credentials zijn niet gebruikt
 - Mappingcoverage: 0 actueel verifieerbare officiele mappings; providercore bestaat, maar `tp-gz2e01-ra.dusk` bestaat niet
 - Release readiness: installable M5K debug development package gereed; catalog-backed provider, signing en externe acceptatie staan open
 
 ## Afgerond
 
+- M7A voegt standalone pingprotocol-, transport- en schedulerlibraries toe
+  zonder `RuntimeCore`- of shippinglink. De publieke pinned rcheevos-builder
+  accepteert alleen Game 3934, de goedgekeurde hash, lege rich presence en
+  Casual `hardcore=0`. De transportbridge serialiseert een in-flight request,
+  begrenst request/response, onderdrukt stale callbacks en gebruikt
+  lock-order-veilige callbackbarriers bij invalidatie en off-thread destructie.
+  De scheduler vereist een externe monotone framecounter, wacht eerst 30 en
+  daarna 120 seconden, vereist framevoortgang en voorkomt na pause/resume
+  retries of inhaalstorms.
+- M7A Debug en Release CTests zijn ieder 17/17 groen; ASan+UBSan 3/3, TSan
+  2/2, warnings-as-errors en Android ARM64 Release zijn groen. De Android
+  shipping `ra-core.so` is byte-identiek aan baseline `81c422a` en exporteert
+  nog exact vijf lifecycle-symbolen; verse Luna Max-review gaf
+  `VERDICT: PASS`. Er is geen netwerk, credential-, media-, ADB-, install-,
+  launch-, live-endpoint- of gameplayactie uitgevoerd.
 - M6A voegt uitsluitend een C++17 `tp_provider_core` static library en gerichte
   hosttest toe. De kern bezit maximaal 64 events, vereist monotone sequence en
   actuele session generation, verwerkt de volledige eventqueue voor één
@@ -211,6 +226,10 @@ that it must prove.
   `tp-gz2e01-ra.dusk`-artifact is gemaakt.
 - Report: `m6b-provider-adapter-blocked.md`, mode `0600`, legt de
   catalogusafhankelijke observergrens en de geverifieerde hervatroute vast.
+- Report: `m7a-ping-capability.md`, mode `0600`, SHA-256
+  `f7eb1365540d491a3c1f5ec0e219bfd8170a36e311b50134ee4659afb20b0b6b`;
+  bevat protocol-, timing-, callback-lifetime-, sanitizer-, Android- en
+  shipping-isolatiebewijs.
 - Checksums: M3D current native `build/android-arm64/libmain.so` `1a9288523db6c3b55c4be6b4120801866ffc2c7979df11d7ad719548148a9988`; M3D current staged/APK ARM64-library `936de9e03849ed2f91e1ff1ee2a2a6b9737e91df6fa4804e48eb4d6444b2e477`.
 - Device captures: M1B en M1C private, mode `0600`; geredigeerde PID-log-, launch-, state-, telemetrie- en screenshotcapturen.
 
@@ -235,3 +254,9 @@ that it must prove.
   keuze voor state, edge of attempt en het benodigde bewijs volgt uit de
   officiele achievementdefinition. Zonder die input zou zelfs een technisch
   correcte gamehook mogelijk het verkeerde feit bewijzen.
+- M7A blijft bewust buiten `ra-core.dusk`. De huidige runtime heeft nog geen
+  gezaghebbende frame-progressbron en bereikt alleen via catalog-backed
+  sessionreconciliatie een echte online `Active`-state. Een synthetische teller
+  of ping vanuit `OfflineActive` zou de timingclaim vervalsen. Daarom compileert
+  en test M7A de volledige capability voor host en Android, terwijl live wiring
+  wacht op catalogus, provider en echte gameframe-integratie.
