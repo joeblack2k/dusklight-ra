@@ -145,10 +145,13 @@ target_link_libraries(ra_core_catalog_protocol PUBLIC
 )
 ra_core_restricted_target(ra_core_catalog_protocol)
 
-add_library(ra_core_award_protocol STATIC
-    mods/ra_core/src/protocol/rcheevos_protocol.cpp
-    mods/ra_core/src/protocol/award_protocol.cpp
-)
+add_library(ra_core_rcheevos_protocol STATIC mods/ra_core/src/protocol/rcheevos_protocol.cpp)
+target_include_directories(ra_core_rcheevos_protocol PUBLIC mods/ra_core/src)
+target_include_directories(ra_core_rcheevos_protocol PRIVATE "${DUSK_DIR}/include" "${RCHEEVOS_ROOT}/include" "${RCHEEVOS_ROOT}/src" "${RCHEEVOS_ROOT}/src/rapi")
+target_link_libraries(ra_core_rcheevos_protocol PUBLIC rcheevos_catalog_protocol rcheevos_session)
+ra_core_restricted_target(ra_core_rcheevos_protocol)
+
+add_library(ra_core_award_protocol STATIC mods/ra_core/src/protocol/award_protocol.cpp)
 target_include_directories(ra_core_award_protocol PUBLIC mods/ra_core/src)
 target_include_directories(ra_core_award_protocol PRIVATE
     "${DUSK_DIR}/include"
@@ -156,7 +159,7 @@ target_include_directories(ra_core_award_protocol PRIVATE
     "${RCHEEVOS_ROOT}/src"
     "${RCHEEVOS_ROOT}/src/rapi"
 )
-target_link_libraries(ra_core_award_protocol PUBLIC rcheevos_catalog_protocol rcheevos_session)
+target_link_libraries(ra_core_award_protocol PUBLIC ra_core_rcheevos_protocol)
 ra_core_restricted_target(ra_core_award_protocol)
 
 add_library(ra_core_award_transport STATIC
@@ -175,7 +178,6 @@ target_link_libraries(ra_core_award_scheduler PUBLIC ra_core_award_transport
 ra_core_restricted_target(ra_core_award_scheduler)
 
 add_library(ra_core_start_session STATIC
-    mods/ra_core/src/protocol/rcheevos_protocol.cpp
     mods/ra_core/src/start_session_core.cpp
     mods/ra_core/src/start_session_transport.cpp
 )
@@ -186,8 +188,20 @@ target_include_directories(ra_core_start_session PRIVATE
     "${RCHEEVOS_ROOT}/src"
     "${RCHEEVOS_ROOT}/src/rapi"
 )
-target_link_libraries(ra_core_start_session PUBLIC ra_core_state rcheevos_session)
+target_link_libraries(ra_core_start_session PUBLIC ra_core_state ra_core_rcheevos_protocol)
 ra_core_restricted_target(ra_core_start_session)
+
+add_library(ra_core_login_protocol STATIC mods/ra_core/src/protocol/login_protocol.cpp)
+target_include_directories(ra_core_login_protocol PUBLIC mods/ra_core/src)
+target_include_directories(ra_core_login_protocol PRIVATE "${DUSK_DIR}/include" "${RCHEEVOS_ROOT}/include" "${RCHEEVOS_ROOT}/src" "${RCHEEVOS_ROOT}/src/rapi")
+target_link_libraries(ra_core_login_protocol PUBLIC ra_core_rcheevos_protocol ra_core_account_state)
+ra_core_restricted_target(ra_core_login_protocol)
+
+add_library(ra_core_login_transport STATIC mods/ra_core/src/login_transport.cpp)
+target_include_directories(ra_core_login_transport PUBLIC mods/ra_core/src)
+target_include_directories(ra_core_login_transport PRIVATE "${DUSK_DIR}/include")
+target_link_libraries(ra_core_login_transport PUBLIC ra_core_login_protocol)
+ra_core_restricted_target(ra_core_login_transport)
 
 add_library(ra_core_session_orchestrator STATIC
     mods/ra_core/src/session_orchestrator.cpp
@@ -336,6 +350,18 @@ if(BUILD_TESTING)
     endif()
     add_test(NAME ra-core-catalog-protocol COMMAND ra_core_catalog_protocol_test)
     set_tests_properties(ra-core-catalog-protocol PROPERTIES WORKING_DIRECTORY "${DUSK_ROOT}")
+
+    add_executable(ra_core_login_protocol_test tests/login_protocol_test.cpp)
+    target_include_directories(ra_core_login_protocol_test PRIVATE "${DUSK_DIR}/include" "${CMAKE_CURRENT_SOURCE_DIR}/mods/ra_core/src")
+    target_link_libraries(ra_core_login_protocol_test PRIVATE ra_core_login_protocol)
+    ra_core_restricted_target(ra_core_login_protocol_test)
+    add_test(NAME ra-core-login-protocol COMMAND ra_core_login_protocol_test)
+
+    add_executable(ra_core_login_transport_test tests/login_transport_test.cpp)
+    target_include_directories(ra_core_login_transport_test PRIVATE "${DUSK_DIR}/include" "${CMAKE_CURRENT_SOURCE_DIR}/mods/ra_core/src")
+    target_link_libraries(ra_core_login_transport_test PRIVATE ra_core_login_transport)
+    ra_core_restricted_target(ra_core_login_transport_test)
+    add_test(NAME ra-core-login-transport COMMAND ra_core_login_transport_test)
 
     add_executable(ra_core_award_protocol_test tests/award_protocol_test.cpp)
     target_include_directories(ra_core_award_protocol_test PRIVATE

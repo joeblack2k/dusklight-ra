@@ -34,6 +34,7 @@ enum class ProtocolResult {
   InvalidArgument,
   RequestBuildFailed,
   InvalidRequest,
+  Rejected,
   InvalidResponse,
 };
 
@@ -59,6 +60,8 @@ class OwnedRequest {
                                             OwnedRequest& request) noexcept;
   friend ProtocolResult build_start_session_request(AccountView account, GameView game,
                                                     OwnedRequest& request) noexcept;
+  friend ProtocolResult build_login_request(std::string_view username, std::string_view password,
+                                            OwnedRequest& request) noexcept;
 
   std::unique_ptr<rc_api_request_t, RequestDeleter> request_;
   bool initialized_ = false;
