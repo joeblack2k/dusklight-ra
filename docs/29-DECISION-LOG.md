@@ -435,3 +435,6 @@ bestaande pinned `rcheevos_catalog_protocol` runtimebron, maar wordt niet gelink
 aan `ra-core`, RuntimeCore, transport, provider of package. De form- en
 responsegrenzen zijn fail-closed; er is geen awardtransport, leaderboard,
 `IntentStore`-mutatie, netwerk- of devicebewijs.
+## D-026: Keep award transport isolated
+
+M5F adds `AwardTransport` as a standalone bridge over the documented `HttpService` ABI. It links only through the award protocol target and is intentionally excluded from `ra-core`, runtime orchestration, intent storage, retry/scheduler behavior, and UI. Accepted synchronous submission failures return `false` without a completion; accepted HTTP callbacks produce exactly one copied completion, while invalidation and destruction cancel and discard late callbacks.

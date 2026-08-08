@@ -1,5 +1,9 @@
 # Status
 
+## M5F
+
+Implemented the standalone award transport bridge and isolated host test target from accepted HEAD `e43b97f`. The bridge has one in-flight request, strict token/handle dispatch, copied award completions, and cancellation without completion. Runtime wiring, Android/device, network, credentials, and reconciliation remain deferred.
+
 ## Samenvatting
 
 - Datum/tijd: 2026-08-08, Europe/Amsterdam
