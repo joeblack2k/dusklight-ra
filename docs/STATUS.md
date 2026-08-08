@@ -1,30 +1,38 @@
 # Status
 
-## M6A/M6B
+## M7B
 
-M6A adds a networkless, mapping-independent TP semantic provider core. It
-processes bounded ordered frame events, snapshots, state rules and attempt
-lifecycle, then emits deduplicated semantic facts with deterministic SHA-256
-fingerprints. It deliberately does not build or register `tp-gz2e01-ra.dusk`
-until authoritative Game 3934 IDs, definitions and reviewed mappings exist.
-M6B is fail-closed at that boundary: a concrete game observer cannot be selected
-from local Dusklight conditions without first knowing the official definition
-that it must prove.
+M7B adds a separate RA session-status line to the existing `ra-core.dusk` Mods
+panel. It maps every declared session state, fails unknown values closed to
+`Blocked`, keeps login text independent and stores UI handles only after both
+text elements are built successfully.
 
 ## Samenvatting
 
 - Datum/tijd: 2026-08-08, Europe/Amsterdam
-- Huidige fase: Phase 6 / M6A accepted locally; M6B observer selection blocked on the official Game 3934 catalog
+- Huidige fase: M7B accepted locally; catalog-backed TP observer selection remains blocked on the official Game 3934 catalog
 - Baseline: igawa6 `v1.4.1-ds-2.6`, commit `0e181e7f201cdad2430b4c9a974984ee95d3078f`
 - Projecthistorie: M0B-bootstrapserie; actuele SHA via `git rev-parse HEAD`
-- Buildstatus: M7A Debug en Release RA CTests 17/17 groen; pingtests groen onder ASan+UBSan, TSan, warnings-as-errors en Android ARM64 Release
-- Device status: M7A gebruikte geen ADB en installeerde of startte niets; de gebruiker voert gameplayacceptatie na het titelscherm uit
+- Buildstatus: M7B Default, Debug en Release RA CTests 17/17 groen; runtime groen onder ASan+UBSan, TSan, warnings-as-errors en Android ARM64 Release
+- Device status: M7B gebruikte geen ADB en installeerde of startte niets; de gebruiker voert gameplayacceptatie na het titelscherm uit
 - RA catalogussyncstatus: tooling is aanwezig, maar er is geen actuele lokale Game 3934 catalogus; netwerk en credentials zijn niet gebruikt
 - Mappingcoverage: 0 actueel verifieerbare officiele mappings; providercore bestaat, maar `tp-gz2e01-ra.dusk` bestaat niet
-- Release readiness: installable M5K debug development package gereed; catalog-backed provider, signing en externe acceptatie staan open
+- Release readiness: M5K debug development package bestaat, maar de M7B-kandidaat is nog niet als volledige APK geassembleerd of geinstalleerd; catalog-backed provider, signing en externe acceptatie staan open
 
 ## Afgerond
 
+- M7B voegt in het bestaande `ra-core.dusk` Mods-paneel naast de loginstatus
+  een afzonderlijke sessiestatus toe. Alle twaalf `SessionState`-waarden hebben
+  een directe tekstmapping; onbekende waarden tonen fail-closed `Blocked`.
+  Paneelhandles worden pas na twee geslaagde tekstregistraties opgeslagen en
+  build/update behouden de bestaande creator-thread- en contextcontrole.
+- M7B Default, Debug en Release CTests zijn ieder 17/17 groen; de gerichte
+  runtimetest is groen onder ASan+UBSan, TSan en warnings-as-errors. Android
+  ARM64 Release bouwde zonder testtargets, bevat exact een native library en
+  exporteert alleen de vijf lifecycle-symbolen. De gecombineerde secretscan en
+  verse Luna Max-review `019fe25b-e113-7222-b0c6-e414b03f1fe5` zijn groen.
+  Er is geen netwerk, credential-, media-, ADB-, install-, launch-,
+  live-endpoint- of gameplayactie uitgevoerd.
 - M7A voegt standalone pingprotocol-, transport- en schedulerlibraries toe
   zonder `RuntimeCore`- of shippinglink. De publieke pinned rcheevos-builder
   accepteert alleen Game 3934, de goedgekeurde hash, lege rich presence en
@@ -72,7 +80,10 @@ that it must prove.
 - Unit-test gebruikt uitsluitend synthetische placeholders en representatieve verboden categorieen, waaronder archives en ongebruikelijke bestandsnamen.
 - `tests/unit/test-bootstrap.sh` bewijst met uitsluitend tijdelijke lokale Git-repositories dat afwijkende HEADs/refs, recursive submodule-gitlinks en gewijzigde lockfiles worden geweigerd en behouden.
 - `scripts/bootstrap.sh` maakt de vastgelegde werkmappen idempotent, beveiligt `docs/ra.md` vroegtijdig en valideert M0A-ignores; top-level dirty of verkeerd gepinde checkouts worden voor remote-, fetch- of checkoutmutaties geweigerd, en geinitialiseerde submodules worden voor sync/update tegen cached gitlinks gecontroleerd.
-- Dusklight staat in de genegeerde vendorcheckout op lokale branch `feature/ra-development-package-v1`, exact commit `6616937e17dfcd81159c07131333c95de7447b4e`; remotes zijn `vendor=igawa6` en `upstream=TwilitRealm`.
+- Dusklight staat in de genegeerde vendorcheckout op lokale branch
+  `feature/host-services-v1`, exact commit
+  `d651efbdcc7f583e8cb01f3afa7c3acde2fbdcdd`; remotes zijn `vendor=igawa6`
+  en `upstream=TwilitRealm`.
 - De verplichte recursive submodule is gematerialiseerd op `extern/aurora` commit `2b8de352d327b2c690bf701f7b7aba36d3a99b83`.
 - rcheevos staat in de genegeerde checkout `third_party/rcheevos/` detached op `2ad0b8672f68a48148620164510b963039e49eb1`; annotated tag `v12.4.0` heeft object `7572a3b86e7dac4b2f053f4a21b7793af093e97b`.
 - De Android-bron vereist NDK `29.0.14206865`; die ontbrekende, expliciet vereiste SDK-package is lokaal met `sdkmanager` geinstalleerd. Geen ander pakket is door M0B geinstalleerd.
@@ -230,11 +241,22 @@ that it must prove.
   `f7eb1365540d491a3c1f5ec0e219bfd8170a36e311b50134ee4659afb20b0b6b`;
   bevat protocol-, timing-, callback-lifetime-, sanitizer-, Android- en
   shipping-isolatiebewijs.
+- Report: `m7b-session-status-ui.md`, mode `0600`, SHA-256
+  `ab4363fe446ce65cbbfa1e8ed2b50bc97c8f6cb1919a5cd52f29cca028df7efc`;
+  bevat state-, UI-handle-, sanitizer-, Android-, ABI- en
+  architectuurgrensbewijs.
 - Checksums: M3D current native `build/android-arm64/libmain.so` `1a9288523db6c3b55c4be6b4120801866ffc2c7979df11d7ad719548148a9988`; M3D current staged/APK ARM64-library `936de9e03849ed2f91e1ff1ee2a2a6b9737e91df6fa4804e48eb4d6444b2e477`.
 - Device captures: M1B en M1C private, mode `0600`; geredigeerde PID-log-, launch-, state-, telemetrie- en screenshotcapturen.
 
 ## Materiele keuze
 
+- De RA-implementatie blijft `ra-core.dusk`; TP-observers en mappings blijven
+  de afzonderlijke geplande `tp-gz2e01-ra.dusk`. De Dusklight-fork bevat alleen
+  generieke hostvoorzieningen die een mod niet zelf via een ontbrekende ABI kan
+  verkrijgen: HTTP, persistente opslag, Android-backed geheime opslag,
+  logische-disc-toegang, veilige secret-UI en deterministische mod-packaging.
+  Er staat geen RA-protocol-, account-, catalogus-, sessie-, award-, ping-,
+  provider- of TP-gameplaylogica in Dusklight.
 - M0B gebruikt geen lockfile-generator of externe framework: `bootstrap.sh` herleidt de root via `docs/90-GOAL-PROMPT.md`, controleert release-tagobjecten rechtstreeks bij de remotes, bewaart lokale checkout- en lockfilewijzigingen door te stoppen, schrijft `versions.lock` atomair en draait daarna de root-secretguard.
 - M1A behoudt de upstream CMake- en Gradle-commando's exact. Omdat de via `env-android.sh` gevonden Homebrew Rust geen lokaal `aarch64-linux-android` target had, koos de build uitsluitend de reeds geinstalleerde rustup-stable Cargo/Rustc via `PATH`; er is geen toolchain geinstalleerd, geen source aangepast en geen wrapper toegevoegd.
 - M1B gebruikt een afzonderlijke development package identity in plaats van een vendorpackage te vervangen. De provider en debug dump action volgen runtime package identity zodat beide APKs naast elkaar kunnen bestaan wanneer de vendorpackage werkelijk aanwezig is. De M1B devicegate houdt de feitelijke vendor-afwezigheid zichtbaar en vult die niet aan door installatie of launch.

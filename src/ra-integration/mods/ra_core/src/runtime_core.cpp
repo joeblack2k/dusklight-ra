@@ -344,6 +344,31 @@ void RuntimeCore::set_login_status(const char* status) {
   if (login_status_ && ui_) ui_->elem_set_text(core_context_, login_status_, login_status_text_);
 }
 
+void RuntimeCore::set_session_status(SessionState state) {
+  const char* status = "RA session: Blocked";
+  switch (state) {
+    case SessionState::Disabled: status = "RA session: Disabled"; break;
+    case SessionState::WaitingForDisc: status = "RA session: Waiting for disc"; break;
+    case SessionState::HashingDisc: status = "RA session: Hashing disc"; break;
+    case SessionState::UnsupportedDisc: status = "RA session: Unsupported disc"; break;
+    case SessionState::NeedsAuthentication:
+      status = "RA session: Needs authentication";
+      break;
+    case SessionState::Authenticating: status = "RA session: Authenticating"; break;
+    case SessionState::FetchingCatalog: status = "RA session: Fetching catalog"; break;
+    case SessionState::StartingSession: status = "RA session: Starting session"; break;
+    case SessionState::Active: status = "RA session: Active"; break;
+    case SessionState::OfflineActive: status = "RA session: Offline active"; break;
+    case SessionState::Blocked: break;
+    case SessionState::ShuttingDown: status = "RA session: Shutting down"; break;
+  }
+  const std::size_t size = std::min(std::strlen(status), sizeof(session_status_text_) - 1);
+  std::memcpy(session_status_text_, status, size);
+  session_status_text_[size] = '\0';
+  if (session_status_ && ui_)
+    ui_->elem_set_text(core_context_, session_status_, session_status_text_);
+}
+
 bool RuntimeCore::sign_in_disabled(ModContext* context, void* user_data) {
   auto* runtime = static_cast<RuntimeCore*>(user_data);
   if (!runtime || !runtime->valid_ui_context(context)) return true;
@@ -430,6 +455,8 @@ ModResult RuntimeCore::build_login_panel(
   auto* runtime = static_cast<RuntimeCore*>(user_data);
   if (!runtime || !runtime->valid_ui_context(context) || !pane) return MOD_UNAVAILABLE;
   runtime->login_status_ = 0;
+  runtime->session_status_ = 0;
+  runtime->set_session_status(runtime->session_.snapshot().state);
   UiControlDesc username = UI_CONTROL_DESC_INIT;
   username.kind = UI_CONTROL_STRING;
   username.label = "Username";
@@ -452,18 +479,25 @@ ModResult RuntimeCore::build_login_panel(
   button.is_disabled = sign_in_disabled;
   button.user_data = runtime;
   UiElementHandle ignored = 0;
+  UiElementHandle login_status = 0;
+  UiElementHandle session_status = 0;
   if (runtime->ui_->pane_add_control(runtime->core_context_, pane, &username, &ignored) != MOD_OK ||
       runtime->ui_->pane_add_control(runtime->core_context_, pane, &password, &ignored) != MOD_OK ||
       runtime->ui_->pane_add_control(runtime->core_context_, pane, &button, &ignored) != MOD_OK ||
       runtime->ui_->pane_add_text(runtime->core_context_, pane, runtime->login_status_text_,
-                                  &runtime->login_status_) != MOD_OK)
+                                  &login_status) != MOD_OK ||
+      runtime->ui_->pane_add_text(runtime->core_context_, pane, runtime->session_status_text_,
+                                  &session_status) != MOD_OK)
     return MOD_ERROR;
+  runtime->login_status_ = login_status;
+  runtime->session_status_ = session_status;
   return MOD_OK;
 }
 
 ModResult RuntimeCore::update_login_panel(ModContext* context, void* user_data, ModError*) {
   auto* runtime = static_cast<RuntimeCore*>(user_data);
   if (!runtime || !runtime->valid_ui_context(context)) return MOD_UNAVAILABLE;
+  runtime->set_session_status(runtime->session_.snapshot().state);
   return MOD_OK;
 }
 

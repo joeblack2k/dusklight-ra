@@ -311,6 +311,7 @@ struct FakeUi {
   UiModsPanelDesc panel{};
   std::vector<UiControlDesc> controls;
   std::string text;
+  std::vector<std::string> texts;
   std::string status;
   std::vector<UiElementHandle> handles;
   unsigned register_count = 0;
@@ -320,6 +321,8 @@ struct FakeUi {
   ModResult set_text_result = MOD_OK;
   UiElementHandle next_handle = 10;
   unsigned set_text_calls = 0;
+  unsigned add_text_calls = 0;
+  unsigned fail_text_call = 0;
 
   FakeUi() { reset(); }
   static FakeUi& instance() { static FakeUi fake; return fake; }
@@ -332,10 +335,12 @@ struct FakeUi {
   static ModResult add_text(ModContext*, UiElementHandle, const char* value,
                             UiElementHandle* out) {
     auto& fake = instance();
+    ++fake.add_text_calls;
     if (value) fake.text = value;
+    fake.texts.emplace_back(value ? value : "");
     if (out) *out = fake.next_handle++;
     fake.handles.push_back(out ? fake.next_handle - 1 : 0);
-    return fake.text_result;
+    return fake.fail_text_call == fake.add_text_calls ? MOD_ERROR : fake.text_result;
   }
   static ModResult add_control(ModContext*, UiElementHandle, const UiControlDesc* value,
                                UiElementHandle* out) {
@@ -355,12 +360,15 @@ struct FakeUi {
     panel = UI_MODS_PANEL_DESC_INIT;
     controls.clear();
     text.clear();
+    texts.clear();
     status.clear();
     handles.clear();
     register_count = 0;
     register_result = add_result = text_result = set_text_result = MOD_OK;
     next_handle = 10;
     set_text_calls = 0;
+    add_text_calls = 0;
+    fail_text_call = 0;
     service = {SERVICE_HEADER(UiService, UI_SERVICE_MAJOR, UI_SERVICE_MINOR),
                register_panel, nullptr, add_text, nullptr, nullptr, add_control, set_text,
                nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
@@ -369,6 +377,10 @@ struct FakeUi {
   ModResult build(ModContext* context, UiElementHandle pane) {
     ModError error = MOD_ERROR_INIT;
     return panel.build ? panel.build(context, pane, panel.user_data, &error) : MOD_ERROR;
+  }
+  ModResult update(ModContext* context) {
+    ModError error = MOD_ERROR_INIT;
+    return panel.update ? panel.update(context, panel.user_data, &error) : MOD_ERROR;
   }
 };
 
@@ -1670,6 +1682,15 @@ void test_runtime_login_ui() {
   CHECK(fake.panel.update != nullptr);
   CHECK(fake.build(other_context, 1) == MOD_UNAVAILABLE);
   CHECK(fake.build(core_context, 0) == MOD_UNAVAILABLE);
+  fake.fail_text_call = 2;
+  CHECK(fake.build(core_context, 1) == MOD_ERROR);
+  CHECK(runtime.login_status_ == 0);
+  CHECK(runtime.session_status_ == 0);
+  fake.fail_text_call = 0;
+  fake.controls.clear();
+  fake.text.clear();
+  fake.texts.clear();
+  fake.handles.clear();
   CHECK(fake.build(core_context, 1) == MOD_OK);
   CHECK(fake.controls.size() == 3);
   CHECK(fake.controls[0].kind == UI_CONTROL_STRING);
@@ -1683,7 +1704,44 @@ void test_runtime_login_ui() {
   CHECK(fake.controls[1].max_length == AccountRecord::kUsernameMax);
   CHECK(fake.controls[2].kind == UI_CONTROL_BUTTON);
   CHECK(fake.controls[2].on_pressed && fake.controls[2].is_disabled);
-  CHECK(fake.text == "Not signed in");
+  CHECK(fake.texts.size() == 2);
+  CHECK(fake.texts[0] == "Not signed in");
+  CHECK(fake.texts[1] == "RA session: Waiting for disc");
+  CHECK(runtime.login_status_ != 0);
+  CHECK(runtime.session_status_ != 0);
+  CHECK(runtime.login_status_ != runtime.session_status_);
+
+  struct SessionStatusCase {
+    SessionState state;
+    const char* text;
+  };
+  const SessionStatusCase session_status_cases[] = {
+      {SessionState::Disabled, "RA session: Disabled"},
+      {SessionState::WaitingForDisc, "RA session: Waiting for disc"},
+      {SessionState::HashingDisc, "RA session: Hashing disc"},
+      {SessionState::UnsupportedDisc, "RA session: Unsupported disc"},
+      {SessionState::NeedsAuthentication, "RA session: Needs authentication"},
+      {SessionState::Authenticating, "RA session: Authenticating"},
+      {SessionState::FetchingCatalog, "RA session: Fetching catalog"},
+      {SessionState::StartingSession, "RA session: Starting session"},
+      {SessionState::Active, "RA session: Active"},
+      {SessionState::OfflineActive, "RA session: Offline active"},
+      {SessionState::Blocked, "RA session: Blocked"},
+      {SessionState::ShuttingDown, "RA session: Shutting down"},
+  };
+  CHECK(fake.update(other_context) == MOD_UNAVAILABLE);
+  for (const auto& status_case : session_status_cases) {
+    runtime.session_.state_ = status_case.state;
+    fake.status.clear();
+    CHECK(fake.update(core_context) == MOD_OK);
+    CHECK(fake.status == status_case.text);
+    CHECK(std::strcmp(runtime.session_status_text_, status_case.text) == 0);
+    CHECK(std::strcmp(runtime.login_status_text_, "Not signed in") == 0);
+  }
+  runtime.session_.state_ = static_cast<SessionState>(255);
+  CHECK(fake.update(core_context) == MOD_OK);
+  CHECK(fake.status == "RA session: Blocked");
+  runtime.session_.state_ = SessionState::WaitingForDisc;
 
   const char* hashes[] = {"0d02d0c796d09d6df9109ffba0dca877"};
   RaProviderDesc matching = descriptor(hashes, 1);
@@ -1755,9 +1813,12 @@ void test_runtime_login_ui() {
 
   fake.controls.clear();
   fake.text.clear();
+  fake.texts.clear();
   fake.handles.clear();
   CHECK(fake.build(core_context, 2) == MOD_OK);
-  CHECK(fake.text == "Sign-in rejected");
+  CHECK(fake.texts.size() == 2);
+  CHECK(fake.texts[0] == "Sign-in rejected");
+  CHECK(fake.texts[1] == "RA session: Needs authentication");
   CHECK(fake.controls.size() == 3);
 
   request_index = submit_login("user", "unavailable-value");

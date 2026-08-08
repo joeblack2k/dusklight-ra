@@ -109,6 +109,7 @@ class RuntimeCore final : public LoginTransportSink {
   static void press_sign_in(ModContext*, void*);
   static bool sign_in_disabled(ModContext*, void*);
   void set_login_status(const char*);
+  void set_session_status(SessionState);
   void consume_login_completion();
   void invalidate_login() noexcept;
 
@@ -138,6 +139,8 @@ class RuntimeCore final : public LoginTransportSink {
   char login_password_[AccountRecord::kUsernameMax + 1] = {};
   char login_status_text_[64] = "Not signed in";
   UiElementHandle login_status_ = 0;
+  char session_status_text_[64] = "RA session: Disabled";
+  UiElementHandle session_status_ = 0;
   std::optional<LoginTransportCompletion> login_completion_;
   std::uint64_t accepted_login_generation_ = 0;
   std::unique_ptr<LoginTransport> login_transport_;
