@@ -3,6 +3,7 @@
 
 #include <array>
 #include <cstdio>
+#include <cstdint>
 #include <string>
 
 using namespace dusk::ra::core;
@@ -16,6 +17,11 @@ struct FakeHttp {
   HttpCompletionFn callback = nullptr;
   void* data = nullptr;
   std::string body;
+  HttpRequestHandle handle{1};
+  std::uint32_t requests = 0;
+  std::string response_body;
+  std::uint32_t response_status = 200;
+  HttpResult response_result = HTTP_RESULT_OK;
   static ModResult begin(ModContext* ctx, const HttpRequestDesc* desc,
                          HttpCompletionFn callback, void* data,
                          HttpRequestHandle* handle) {
@@ -24,15 +30,26 @@ struct FakeHttp {
     active->callback = callback;
     active->data = data;
     active->body.assign(reinterpret_cast<const char*>(desc->body), desc->body_size);
-    *handle = {1};
+    active->handle = {1};
+    ++active->requests;
+    *handle = active->handle;
     return MOD_OK;
   }
   static ModResult cancel(ModContext*, HttpRequestHandle) { return MOD_OK; }
+  void deliver() {
+    HttpResponseView response{sizeof(HttpResponseView), response_result, response_status,
+                              nullptr, 0,
+                              reinterpret_cast<const std::uint8_t*>(response_body.data()),
+                              response_body.size()};
+    callback(context, handle, &response, data);
+  }
 };
 FakeHttp* FakeHttp::active = nullptr;
 
 int failures = 0;
+int checks = 0;
 void check(bool value, const char* expression, int line) {
+  ++checks;
   if (!value) {
     std::fprintf(stderr, "CHECK failed at line %d: %s\n", line, expression);
     ++failures;
@@ -61,6 +78,11 @@ int main() {
   intent.mapping_revision = "1";
   intent.evidence = {1};
   CHECK(store.append_durable(intent) == IntentStoreResult::Ok);
+  DurableIntent second = intent;
+  second.achievement_id = 2;
+  second.fact_fingerprint.fill(2);
+  second.sequence = 12;
+  CHECK(store.append_durable(second) == IntentStoreResult::Ok);
 
   HttpService http{};
   http.header = (ServiceHeader)SERVICE_HEADER(HttpService, HTTP_SERVICE_MAJOR,
@@ -73,12 +95,22 @@ int main() {
   CHECK(scheduler.schedule_next({"user", "token"}, 2000) ==
         AwardSchedulerResult::Submitted);
   CHECK(fake.body.find("&h=0") != std::string::npos);
+  fake.response_body = R"({"Success":false,"Error":"Authentication failed"})";
+  fake.deliver();
+  CHECK(scheduler.pump() == AwardSchedulerResult::PermanentFailure);
+  IntentStoreView view{};
+  CHECK(store.view(&view) == IntentStoreResult::Ok &&
+        (*view.intents)[0].state == DurableIntentState::Queued);
+  const auto requests_after_permanent = fake.requests;
   CHECK(scheduler.schedule_next({"user", "token"}, 2000) ==
-        AwardSchedulerResult::Deferred);
+        AwardSchedulerResult::InvalidState);
+  CHECK(fake.requests == requests_after_permanent);
+  CHECK(scheduler.schedule_next({"user", "token"}, 2000) ==
+        AwardSchedulerResult::InvalidState);
   scheduler.invalidate();
   CHECK(scheduler.schedule_next({"user", "token"}, 2000) ==
         AwardSchedulerResult::InvalidState);
   catalog_persistent_storage_fake_destroy(&storage);
-  std::printf("award scheduler checks: 7\n");
+  std::printf("award scheduler checks: %d\n", checks);
   return failures;
 }

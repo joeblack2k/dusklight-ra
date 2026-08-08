@@ -116,9 +116,11 @@ AwardSchedulerResult AwardScheduler::pump() noexcept {
     }
     return AwardSchedulerResult::Confirmed;
   }
-  return value.response.result == protocol::AwardResult::PermanentFailure
-             ? AwardSchedulerResult::PermanentFailure
-             : AwardSchedulerResult::Deferred;
+  if (value.response.result == protocol::AwardResult::PermanentFailure) {
+    blocked_ = true;
+    return AwardSchedulerResult::PermanentFailure;
+  }
+  return AwardSchedulerResult::Deferred;
 }
 
 void AwardScheduler::invalidate() noexcept {
