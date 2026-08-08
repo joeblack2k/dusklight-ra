@@ -86,6 +86,8 @@ class RuntimeCore {
   void force_blocked();
   void return_to_waiting();
   void block_hashing_disc();
+  bool build_intent_identity(IntentStoreIdentity& out) const noexcept;
+  bool reconcile_active_session(const SessionSnapshot&);
   bool poll_disc(DiscInfo& out_info, DiscResult& out_result) const;
   bool start_hash(const DiscInfo& info);
   void consume_completion(const DiscInfo& current_info);
@@ -120,6 +122,7 @@ class RuntimeCore {
   std::unique_ptr<StartSessionTransport> start_transport_;
   std::unique_ptr<IntentStore> intent_store_;
   std::optional<IntentStoreIdentity> intent_identity_;
+  std::optional<std::uint64_t> intents_ready_generation_;
   std::uint64_t disc_generation_ = 0;
   std::uint64_t logical_size_ = 0;
   char disc_id_[7] = {};

@@ -240,6 +240,9 @@ void RuntimeCore::join_completed_worker() {
 }
 
 void RuntimeCore::clear_presented_disc() {
+  intents_ready_generation_.reset();
+  intent_store_.reset();
+  intent_identity_.reset();
   disc_generation_ = 0;
   logical_size_ = 0;
   std::memset(disc_id_, 0, sizeof(disc_id_));
@@ -266,11 +269,66 @@ bool RuntimeCore::clear_provider(bool shutdown_orchestrator) {
   if (account_) account_->shutdown();
   catalog_.reset();
   account_.reset();
-  intent_store_.reset();
-  intent_identity_.reset();
   provider_.reset();
   clear_presented_disc();
   return result;
+}
+
+bool RuntimeCore::build_intent_identity(IntentStoreIdentity& identity) const noexcept {
+  try {
+    AccountView account_view;
+    if (!provider_ || !account_ || account_->view(&account_view) != AccountStateResult::Ok ||
+        !account_view.username || account_view.username_size == 0 ||
+        account_view.username_size > AccountRecord::kUsernameMax ||
+        !is_lower_hex_hash(game_hash_))
+      return false;
+    std::vector<std::uint8_t> bytes;
+    static constexpr std::uint8_t prefix[] = "dusklight.ra.intent.account.v1";
+    bytes.insert(bytes.end(), std::begin(prefix), std::end(prefix) - 1);
+    bytes.push_back(0);
+    for (unsigned shift = 0; shift != 4; ++shift)
+      bytes.push_back(static_cast<std::uint8_t>(account_view.username_size >> (shift * 8)));
+    bytes.insert(bytes.end(), account_view.username,
+                 account_view.username + account_view.username_size);
+    identity.account_digest = sha256(bytes.data(), bytes.size());
+    identity.game_id = provider_->game_id;
+    std::copy(game_hash_, game_hash_ + 32, identity.game_hash.begin());
+    return true;
+  } catch (...) {
+    return false;
+  }
+}
+
+bool RuntimeCore::reconcile_active_session(const SessionSnapshot& snapshot) {
+  try {
+    if (snapshot.state != SessionState::Active || snapshot.generation == 0 ||
+        !provider_ || !orchestrator_ || !is_lower_hex_hash(game_hash_))
+      return false;
+    IntentStoreIdentity identity;
+    if (!build_intent_identity(identity)) return false;
+    const SessionOrchestratorSnapshot orchestration = orchestrator_->snapshot();
+    if (orchestration.mapping_statuses.size() != provider_->submission_mappings.size())
+      return false;
+    std::vector<IntentMappingRevision> mappings;
+    mappings.reserve(provider_->submission_mappings.size());
+    for (std::size_t index = 0; index < provider_->submission_mappings.size(); ++index) {
+      const auto& mapping = provider_->submission_mappings[index];
+      if (mapping.live_ready &&
+          orchestration.mapping_statuses[index] == MappingDefinitionStatus::Matched)
+        mappings.push_back({mapping.achievement_id, mapping.revision});
+    }
+    auto candidate = std::make_unique<IntentStore>(core_context_, persistent_, identity);
+    const IntentStoreResult loaded = candidate->load();
+    if (loaded != IntentStoreResult::Ok && loaded != IntentStoreResult::NotFound) return false;
+    if (candidate->reconcile(snapshot.remote_unlocks, mappings) != IntentStoreResult::Ok)
+      return false;
+    intent_store_ = std::move(candidate);
+    intent_identity_ = identity;
+    intents_ready_generation_ = snapshot.generation;
+    return true;
+  } catch (...) {
+    return false;
+  }
 }
 
 void RuntimeCore::force_blocked() {
@@ -452,7 +510,19 @@ ModResult RuntimeCore::get_state(
 ModResult RuntimeCore::submit_fact(
     ModContext* context, std::uint64_t handle, const RaFactSubmission* fact) noexcept {
   try {
-    if (!fact || fact->struct_size < sizeof(RaFactSubmission) || fact->achievement_id == 0 ||
+    if (!fact) return MOD_INVALID_ARGUMENT;
+    if (!on_creator_thread() || !initialized_) return MOD_UNAVAILABLE;
+    if (!provider_ || provider_->owner != context || provider_->handle != handle)
+      return MOD_INVALID_ARGUMENT;
+    const SessionSnapshot snapshot = session_.snapshot();
+    if (snapshot.state != SessionState::Active || forced_blocked_ ||
+        !intents_ready_generation_ || *intents_ready_generation_ != snapshot.generation)
+      return MOD_UNAVAILABLE;
+    IntentStoreIdentity current_identity;
+    if (!build_intent_identity(current_identity) || !intent_store_ || !intent_identity_ ||
+        !same_identity(*intent_identity_, current_identity))
+      return MOD_UNAVAILABLE;
+    if (fact->struct_size < sizeof(RaFactSubmission) || fact->achievement_id == 0 ||
         fact->occurred_at_unix_ms == 0 || fact->monotonic_sequence == 0 ||
         !fact->evidence || fact->evidence_size == 0 ||
         fact->evidence_size > IntentStore::kMaxEvidence)
@@ -460,12 +530,6 @@ ModResult RuntimeCore::submit_fact(
     bool fingerprint_empty = true;
     for (const auto byte : fact->fact_fingerprint) fingerprint_empty &= byte == 0;
     if (fingerprint_empty) return MOD_INVALID_ARGUMENT;
-    if (!on_creator_thread() || !initialized_) return MOD_UNAVAILABLE;
-    if (!provider_ || provider_->owner != context || provider_->handle != handle)
-      return MOD_INVALID_ARGUMENT;
-    const SessionSnapshot snapshot = session_.snapshot();
-    if (snapshot.state != SessionState::Active || forced_blocked_ || !is_lower_hex_hash(game_hash_))
-      return MOD_UNAVAILABLE;
     const auto mapping = std::find_if(provider_->submission_mappings.begin(),
         provider_->submission_mappings.end(),
         [fact](const Provider::SubmissionMapping& item) {
@@ -483,31 +547,7 @@ ModResult RuntimeCore::submit_fact(
     if (std::binary_search(snapshot.remote_unlocks.begin(), snapshot.remote_unlocks.end(),
                            fact->achievement_id))
       return MOD_CONFLICT;
-    AccountView account_view;
-    if (!account_ || account_->view(&account_view) != AccountStateResult::Ok ||
-        !account_view.username || account_view.username_size == 0)
-      return MOD_UNAVAILABLE;
     std::vector<std::uint8_t> evidence(fact->evidence, fact->evidence + fact->evidence_size);
-    std::vector<std::uint8_t> identity_bytes;
-    static constexpr std::uint8_t prefix[] = "dusklight.ra.intent.account.v1";
-    identity_bytes.insert(identity_bytes.end(), std::begin(prefix), std::end(prefix) - 1);
-    identity_bytes.push_back(0);
-    for (unsigned shift = 0; shift != 4; ++shift)
-      identity_bytes.push_back(static_cast<std::uint8_t>(account_view.username_size >> (shift * 8)));
-    identity_bytes.insert(identity_bytes.end(), account_view.username,
-                          account_view.username + account_view.username_size);
-    IntentStoreIdentity identity;
-    identity.account_digest = sha256(identity_bytes.data(), identity_bytes.size());
-    identity.game_id = provider_->game_id;
-    std::copy(game_hash_, game_hash_ + 32, identity.game_hash.begin());
-    if (!intent_identity_ || !same_identity(*intent_identity_, identity)) {
-      auto candidate = std::make_unique<IntentStore>(core_context_, persistent_, identity);
-      const IntentStoreResult loaded = candidate->load();
-      if (loaded != IntentStoreResult::Ok && loaded != IntentStoreResult::NotFound)
-        return MOD_ERROR;
-      intent_store_ = std::move(candidate);
-      intent_identity_ = identity;
-    }
     DurableIntent intent;
     intent.achievement_id = fact->achievement_id;
     std::copy(std::begin(fact->fact_fingerprint), std::end(fact->fact_fingerprint),
@@ -681,6 +721,11 @@ ModResult RuntimeCore::update() {
       if (!submitted) force_blocked();
     }
   }
+  const SessionSnapshot current = session_.snapshot();
+  if (current.state == SessionState::Active &&
+      (!intents_ready_generation_ || *intents_ready_generation_ != current.generation) &&
+      !reconcile_active_session(current))
+    force_blocked();
   return MOD_OK;
 }
 

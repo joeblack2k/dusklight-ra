@@ -1072,6 +1072,7 @@ void test_submit_fact_runtime() {
     std::lock_guard<std::mutex> lock(runtime.orchestrator_->mutex_);
     runtime.orchestrator_->mapping_statuses_[0] = MappingDefinitionStatus::Matched;
   }
+  CHECK(runtime.reconcile_active_session(runtime.session_.snapshot()));
   const unsigned writes_before = persistent_fake.write_calls;
   CHECK(runtime.submit_fact(provider_context, handle, &fact) == MOD_OK);
   CHECK(persistent_fake.write_calls == writes_before + 1);
@@ -1104,11 +1105,11 @@ void test_submit_fact_runtime() {
   persistent_fake.read_result = PERSISTENT_STORAGE_CORRUPT;
   runtime.intent_store_.reset();
   runtime.intent_identity_.reset();
-  CHECK(runtime.submit_fact(provider_context, handle, &future) == MOD_ERROR);
+  CHECK(runtime.submit_fact(provider_context, handle, &future) == MOD_UNAVAILABLE);
   persistent_fake.read_result = PERSISTENT_STORAGE_IO_ERROR;
   runtime.intent_store_.reset();
   runtime.intent_identity_.reset();
-  CHECK(runtime.submit_fact(provider_context, handle, &future) == MOD_ERROR);
+  CHECK(runtime.submit_fact(provider_context, handle, &future) == MOD_UNAVAILABLE);
   persistent_fake.read_result = PERSISTENT_STORAGE_OK;
   runtime.intent_store_.reset();
   runtime.intent_identity_.reset();
@@ -1116,13 +1117,14 @@ void test_submit_fact_runtime() {
   RaFactSubmission write_failure = future;
   write_failure.achievement_id = 503;
   write_failure.fact_fingerprint[0] = 0x44;
-  CHECK(runtime.submit_fact(provider_context, handle, &write_failure) == MOD_ERROR);
+  CHECK(runtime.submit_fact(provider_context, handle, &write_failure) == MOD_UNAVAILABLE);
   persistent_fake.write_result = PERSISTENT_STORAGE_QUOTA_EXCEEDED;
   runtime.intent_store_.reset();
   runtime.intent_identity_.reset();
   write_failure.fact_fingerprint[0] = 0x45;
-  CHECK(runtime.submit_fact(provider_context, handle, &write_failure) == MOD_ERROR);
+  CHECK(runtime.submit_fact(provider_context, handle, &write_failure) == MOD_UNAVAILABLE);
   persistent_fake.write_result = PERSISTENT_STORAGE_OK;
+  CHECK(runtime.reconcile_active_session(runtime.session_.snapshot()));
   const unsigned before_gate_checks = persistent_fake.write_calls;
 
   const std::uint8_t* bad = reinterpret_cast<const std::uint8_t*>(UINTPTR_MAX);
@@ -1207,6 +1209,7 @@ void test_submit_fact_runtime() {
     reopened.session_.remote_unlocks_.clear();
   }
   std::memcpy(reopened.game_hash_, hashes[0], 33);
+  CHECK(reopened.reconcile_active_session(reopened.session_.snapshot()));
   CHECK(reopened.submit_fact(provider_context, reopened_handle, &fact) == MOD_CONFLICT);
   CHECK(reopened.unregister_provider(provider_context, reopened_handle) == MOD_OK);
   CHECK(reopened.shutdown() == MOD_OK);
