@@ -454,3 +454,8 @@ allows one in-flight transport request, and consumes copied callbacks only from
 outcomes remain queued and are not retried in that generation. RuntimeCore,
 provider ABI, shipping, registry/retry/timer, live gameplay, network and device
 acceptance remain deferred.
+
+Status: accepted. Default, Debug, Release, ASan+UBSan, TSan, offline Android,
+shipping-isolation and durable-transaction checks passed. Fresh Luna Max review
+returned `VERDICT: SHIP`. Network, device, RuntimeCore wiring and the user's
+normal-gameplay acceptance remain later gates.
