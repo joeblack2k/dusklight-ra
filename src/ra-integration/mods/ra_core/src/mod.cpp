@@ -44,11 +44,16 @@ ModResult get_state(ModContext* context, std::uint64_t handle, RaProviderState* 
   return runtime->get_state(context, handle, out_state);
 }
 
+ModResult submit_fact(ModContext* context, uint64_t handle, const RaFactSubmission* fact) noexcept {
+  return runtime ? runtime->submit_fact(context, handle, fact) : MOD_UNAVAILABLE;
+}
+
 RaAwardService award_service{
     SERVICE_HEADER(RaAwardService, RA_AWARD_SERVICE_MAJOR, RA_AWARD_SERVICE_MINOR),
     register_provider,
     unregister_provider,
     get_state,
+    submit_fact,
 };
 
 }  // namespace

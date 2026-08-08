@@ -43,6 +43,14 @@ extern "C" ModResult mod_shutdown(ModError*);
 namespace {
 
 using dusk::ra::core::RuntimeCore;
+using dusk::ra::core::AccountRecord;
+using dusk::ra::core::AccountStateResult;
+using dusk::ra::core::DurableIntent;
+using dusk::ra::core::IntentStoreResult;
+using dusk::ra::core::IntentStoreView;
+using dusk::ra::core::IntentStore;
+using dusk::ra::core::MappingDefinitionStatus;
+using dusk::ra::core::SessionState;
 
 int failures = 0;
 
@@ -331,6 +339,18 @@ void initialize(const RaAwardService*& service) {
   CHECK(service->register_provider != nullptr);
   CHECK(service->unregister_provider != nullptr);
   CHECK(service->get_state != nullptr);
+  CHECK(service->submit_fact != nullptr);
+  CHECK(SERVICE_HAS(service, RaAwardService, submit_fact));
+  struct V1Service {
+    ServiceHeader header;
+    decltype(((RaAwardService*)0)->register_provider) register_provider;
+    decltype(((RaAwardService*)0)->unregister_provider) unregister_provider;
+    decltype(((RaAwardService*)0)->get_state) get_state;
+  };
+  V1Service v1_service{};
+  v1_service.header.struct_size = RA_AWARD_SERVICE_V1_SIZE;
+  CHECK(!SERVICE_HAS(reinterpret_cast<const RaAwardService*>(&v1_service),
+                     RaAwardService, submit_fact));
   ModError error = MOD_ERROR_INIT;
   CHECK(mod_initialize(&error) == MOD_OK);
 }
@@ -444,7 +464,7 @@ void test_abi_and_validation() {
   CHECK(service->register_provider(nullptr, &valid, &handle) == MOD_INVALID_ARGUMENT);
   CHECK(handle == 0);
   RaProviderDesc small_desc = valid;
-  small_desc.struct_size = sizeof(small_desc) - 1;
+  small_desc.struct_size = RA_PROVIDER_DESC_V1_SIZE - 1;
   CHECK(service->register_provider(provider_context, &small_desc, &handle) == MOD_INVALID_ARGUMENT);
   RaProviderDesc zero_game = valid;
   zero_game.game_id = 0;
@@ -497,6 +517,47 @@ void test_abi_and_validation() {
     CHECK(service->get_state(provider_context, handle, &cleared) == MOD_UNAVAILABLE);
   });
   wrong_thread.join();
+  CHECK(service->unregister_provider(provider_context, handle) == MOD_OK);
+
+  const char* revisions[] = {"m5b.1"};
+  const std::uint32_t flags[] = {RA_MAPPING_LIVE_READY};
+  RaProviderDesc live = valid;
+  live.mapping_revisions = revisions;
+  live.mapping_flags = flags;
+  CHECK(service->register_provider(provider_context, &live, &handle) == MOD_OK);
+  RaFactSubmission malformed_fact = RA_FACT_SUBMISSION_INIT;
+  malformed_fact.achievement_id = 1;
+  std::fill(std::begin(malformed_fact.fact_fingerprint),
+            std::end(malformed_fact.fact_fingerprint), 1);
+  malformed_fact.occurred_at_unix_ms = 1;
+  malformed_fact.monotonic_sequence = 1;
+  malformed_fact.evidence = reinterpret_cast<const std::uint8_t*>(UINTPTR_MAX);
+  malformed_fact.evidence_size = 1;
+  CHECK(service->submit_fact(other_context, handle, &malformed_fact) == MOD_INVALID_ARGUMENT);
+  std::thread submit_worker([&] {
+    CHECK(service->submit_fact(provider_context, handle, &malformed_fact) == MOD_UNAVAILABLE);
+  });
+  submit_worker.join();
+  CHECK(service->submit_fact(provider_context, handle, &malformed_fact) == MOD_UNAVAILABLE);
+  CHECK(service->unregister_provider(provider_context, handle) == MOD_OK);
+
+  RaMappingDefinition old_mappings[2] = {
+      {sizeof(RaMappingDefinition), 41u, {1}},
+      {sizeof(RaMappingDefinition), 42u, {2}},
+  };
+  struct OldProviderDesc {
+    uint32_t struct_size;
+    uint32_t game_id;
+    uint32_t console_id;
+    const char* const* allowed_hashes;
+    size_t allowed_hash_count;
+    const RaMappingDefinition* mappings;
+    size_t mapping_count;
+  } old = {RA_PROVIDER_DESC_V1_SIZE, 3934u, RC_CONSOLE_GAMECUBE, hashes, 1,
+           old_mappings, 2};
+  CHECK(service->register_provider(provider_context, reinterpret_cast<const RaProviderDesc*>(&old),
+                                   &handle) == MOD_OK);
+  CHECK(handle != 0);
   CHECK(service->unregister_provider(provider_context, handle) == MOD_OK);
 
   RaProviderState c_state = RA_PROVIDER_STATE_INIT;
@@ -899,6 +960,261 @@ void test_exhaustion_fail_closed() {
   CHECK(session_runtime.shutdown() == MOD_ERROR);
 }
 
+void test_submit_fact_runtime() {
+  std::cerr << "running focused durable fact acceptance\n";
+  prepare_direct_runtime();
+  account_secret_storage_fake_init(&secret_fake, core_context);
+  CHECK(catalog_persistent_storage_fake_init(&persistent_fake, core_context));
+  RuntimeCore runtime(&host_service, &disc_service, &http_service,
+                      &persistent_fake.service, &secret_fake.service, core_context);
+  CHECK(runtime.initialize() == MOD_OK);
+
+  const char* hashes[] = {"0d02d0c796d09d6df9109ffba0dca877"};
+  RaMappingDefinition mappings[] = {
+      {sizeof(RaMappingDefinition), 501u, {0}},
+      {sizeof(RaMappingDefinition), 502u, {0}},
+      {sizeof(RaMappingDefinition), 503u, {0}},
+  };
+  const char* revisions[] = {"m5b-copied", "m5b-second", "m5b-third"};
+  const std::uint32_t flags[] = {
+      RA_MAPPING_LIVE_READY, RA_MAPPING_LIVE_READY, RA_MAPPING_LIVE_READY};
+  RaProviderDesc desc = RA_PROVIDER_DESC_INIT;
+  desc.game_id = 3934;
+  desc.console_id = RC_CONSOLE_GAMECUBE;
+  desc.allowed_hashes = hashes;
+  desc.allowed_hash_count = 1;
+  desc.mappings = mappings;
+  desc.mapping_count = 3;
+  desc.mapping_revisions = revisions;
+  desc.mapping_flags = flags;
+  std::uint64_t handle = 0;
+  struct OldProviderDesc {
+    uint32_t struct_size;
+    uint32_t game_id;
+    uint32_t console_id;
+    const char* const* allowed_hashes;
+    size_t allowed_hash_count;
+    const RaMappingDefinition* mappings;
+    size_t mapping_count;
+  };
+  RaMappingDefinition old_mappings[] = {
+      {sizeof(RaMappingDefinition), 41u, {1}},
+      {sizeof(RaMappingDefinition), 42u, {2}},
+  };
+  OldProviderDesc old = {RA_PROVIDER_DESC_V1_SIZE, 3934u, RC_CONSOLE_GAMECUBE, hashes, 1,
+                         old_mappings, 2};
+  CHECK(runtime.register_provider(provider_context,
+                                  reinterpret_cast<const RaProviderDesc*>(&old), &handle) == MOD_OK);
+  CHECK(runtime.provider_->submission_mappings.size() == 2);
+  CHECK(runtime.provider_->submission_mappings[0].achievement_id == 41u);
+  CHECK(runtime.provider_->submission_mappings[1].achievement_id == 42u);
+  CHECK(runtime.unregister_provider(provider_context, handle) == MOD_OK);
+  CHECK(runtime.register_provider(provider_context, &desc, &handle) == MOD_OK);
+  CHECK(runtime.provider_->submission_mappings.size() == 3);
+  CHECK(runtime.provider_->submission_mappings[0].achievement_id == 501u);
+  CHECK(runtime.provider_->submission_mappings[1].achievement_id == 502u);
+  CHECK(runtime.orchestrator_ != nullptr);
+  {
+    std::lock_guard<std::mutex> lock(runtime.orchestrator_->mutex_);
+    runtime.orchestrator_->mapping_statuses_ = {
+        MappingDefinitionStatus::Matched,
+        MappingDefinitionStatus::Matched,
+        MappingDefinitionStatus::Matched,
+    };
+  }
+
+  AccountRecord account;
+  std::memcpy(account.username.data(), "user", 4);
+  std::memcpy(account.display_name.data(), "User", 4);
+  std::memcpy(account.token.data(), "synthetic-token", 15);
+  account.username_size = 4;
+  account.display_name_size = 4;
+  account.token_size = 15;
+  CHECK(runtime.account_->store(std::move(account)) == AccountStateResult::Ok);
+  {
+    std::lock_guard<std::mutex> lock(runtime.session_.mutex_);
+    runtime.session_.state_ = SessionState::Active;
+    runtime.session_.generation_ = 3;
+    runtime.session_.remote_unlocks_.clear();
+  }
+  std::memcpy(runtime.game_hash_, hashes[0], 33);
+  const char* path =
+      "intents/3f071341fe16d0aa6a6c4c646fe38f96b6deef2a776957060feb5bd06ab88bd0/"
+      "3934-0d02d0c796d09d6df9109ffba0dca877.v1";
+  CHECK(catalog_persistent_storage_fake_set_expected_path(&persistent_fake, path));
+
+  std::array<std::uint8_t, 4> evidence{{'f', 'a', 'c', 't'}};
+  RaFactSubmission fact = RA_FACT_SUBMISSION_INIT;
+  fact.achievement_id = 501;
+  fact.fact_fingerprint[0] = 0x42;
+  fact.occurred_at_unix_ms = 1700000000000ull;
+  fact.monotonic_sequence = 7;
+  fact.evidence = evidence.data();
+  fact.evidence_size = evidence.size();
+  RaFactSubmission gated_fact = fact;
+  gated_fact.evidence = reinterpret_cast<const std::uint8_t*>(UINTPTR_MAX);
+  gated_fact.evidence_size = 1;
+  const unsigned reads_before_status_gate = persistent_fake.read_calls;
+  const unsigned writes_before_status_gate = persistent_fake.write_calls;
+  {
+    std::lock_guard<std::mutex> lock(runtime.orchestrator_->mutex_);
+    runtime.orchestrator_->mapping_statuses_[0] = MappingDefinitionStatus::Missing;
+  }
+  CHECK(runtime.submit_fact(provider_context, handle, &gated_fact) == MOD_UNAVAILABLE);
+  {
+    std::lock_guard<std::mutex> lock(runtime.orchestrator_->mutex_);
+    runtime.orchestrator_->mapping_statuses_[0] = MappingDefinitionStatus::Changed;
+  }
+  CHECK(runtime.submit_fact(provider_context, handle, &gated_fact) == MOD_UNAVAILABLE);
+  CHECK(persistent_fake.read_calls == reads_before_status_gate);
+  CHECK(persistent_fake.write_calls == writes_before_status_gate);
+  {
+    std::lock_guard<std::mutex> lock(runtime.orchestrator_->mutex_);
+    runtime.orchestrator_->mapping_statuses_[0] = MappingDefinitionStatus::Matched;
+  }
+  const unsigned writes_before = persistent_fake.write_calls;
+  CHECK(runtime.submit_fact(provider_context, handle, &fact) == MOD_OK);
+  CHECK(persistent_fake.write_calls == writes_before + 1);
+  CHECK(persistent_fake.path_matched);
+  CHECK(persistent_fake.remove_calls == 0);
+  IntentStoreView view;
+  CHECK(runtime.intent_store_->view(&view) == IntentStoreResult::Ok);
+  CHECK(view.intents->size() == 1);
+  const DurableIntent& stored = view.intents->front();
+  CHECK(stored.achievement_id == 501);
+  CHECK(stored.mapping_revision == "m5b-copied");
+  CHECK(stored.fact_time_unix_ms == fact.occurred_at_unix_ms);
+  CHECK(stored.sequence == fact.monotonic_sequence);
+  CHECK(stored.fact_fingerprint[0] == 0x42);
+  CHECK(stored.evidence == std::vector<std::uint8_t>(evidence.begin(), evidence.end()));
+
+  const unsigned stable_writes = persistent_fake.write_calls;
+  CHECK(runtime.submit_fact(provider_context, handle, &fact) == MOD_CONFLICT);
+  RaFactSubmission duplicate_fingerprint = fact;
+  duplicate_fingerprint.achievement_id = 502;
+  CHECK(runtime.submit_fact(provider_context, handle, &duplicate_fingerprint) == MOD_CONFLICT);
+  CHECK(persistent_fake.write_calls == stable_writes);
+
+  RaFactSubmission future = fact;
+  future.struct_size = sizeof(RaFactSubmission) + 8;
+  future.achievement_id = 502;
+  future.fact_fingerprint[0] = 0x43;
+  CHECK(runtime.submit_fact(provider_context, handle, &future) == MOD_OK);
+
+  persistent_fake.read_result = PERSISTENT_STORAGE_CORRUPT;
+  runtime.intent_store_.reset();
+  runtime.intent_identity_.reset();
+  CHECK(runtime.submit_fact(provider_context, handle, &future) == MOD_ERROR);
+  persistent_fake.read_result = PERSISTENT_STORAGE_IO_ERROR;
+  runtime.intent_store_.reset();
+  runtime.intent_identity_.reset();
+  CHECK(runtime.submit_fact(provider_context, handle, &future) == MOD_ERROR);
+  persistent_fake.read_result = PERSISTENT_STORAGE_OK;
+  runtime.intent_store_.reset();
+  runtime.intent_identity_.reset();
+  persistent_fake.write_result = PERSISTENT_STORAGE_IO_ERROR;
+  RaFactSubmission write_failure = future;
+  write_failure.achievement_id = 503;
+  write_failure.fact_fingerprint[0] = 0x44;
+  CHECK(runtime.submit_fact(provider_context, handle, &write_failure) == MOD_ERROR);
+  persistent_fake.write_result = PERSISTENT_STORAGE_QUOTA_EXCEEDED;
+  runtime.intent_store_.reset();
+  runtime.intent_identity_.reset();
+  write_failure.fact_fingerprint[0] = 0x45;
+  CHECK(runtime.submit_fact(provider_context, handle, &write_failure) == MOD_ERROR);
+  persistent_fake.write_result = PERSISTENT_STORAGE_OK;
+  const unsigned before_gate_checks = persistent_fake.write_calls;
+
+  const std::uint8_t* bad = reinterpret_cast<const std::uint8_t*>(UINTPTR_MAX);
+  RaFactSubmission invalid = fact;
+  invalid.evidence = bad;
+  invalid.evidence_size = 1;
+  CHECK(runtime.submit_fact(other_context, handle, &invalid) == MOD_INVALID_ARGUMENT);
+  std::thread wrong_thread([&] {
+    CHECK(runtime.submit_fact(provider_context, handle, &invalid) == MOD_UNAVAILABLE);
+  });
+  wrong_thread.join();
+  for (const SessionState state : {SessionState::Disabled, SessionState::WaitingForDisc,
+                                   SessionState::HashingDisc, SessionState::UnsupportedDisc,
+                                   SessionState::NeedsAuthentication, SessionState::Authenticating,
+                                   SessionState::FetchingCatalog, SessionState::StartingSession,
+                                   SessionState::OfflineActive, SessionState::Blocked,
+                                   SessionState::ShuttingDown}) {
+    {
+      std::lock_guard<std::mutex> lock(runtime.session_.mutex_);
+      runtime.session_.state_ = state;
+    }
+    CHECK(runtime.submit_fact(provider_context, handle, &invalid) == MOD_UNAVAILABLE);
+  }
+  {
+    std::lock_guard<std::mutex> lock(runtime.session_.mutex_);
+    runtime.session_.state_ = SessionState::Active;
+    runtime.session_.remote_unlocks_ = {501};
+  }
+  CHECK(runtime.submit_fact(provider_context, handle, &invalid) == MOD_CONFLICT);
+  CHECK(persistent_fake.write_calls == before_gate_checks);
+
+  runtime.session_.remote_unlocks_.clear();
+  RaFactSubmission truncated = fact;
+  truncated.struct_size = sizeof(RaFactSubmission) - 1;
+  CHECK(runtime.submit_fact(provider_context, handle, &truncated) == MOD_INVALID_ARGUMENT);
+  RaFactSubmission zero = fact;
+  zero.achievement_id = 0;
+  CHECK(runtime.submit_fact(provider_context, handle, &zero) == MOD_INVALID_ARGUMENT);
+  zero = fact;
+  std::fill(std::begin(zero.fact_fingerprint), std::end(zero.fact_fingerprint), 0);
+  CHECK(runtime.submit_fact(provider_context, handle, &zero) == MOD_INVALID_ARGUMENT);
+  zero = fact;
+  zero.occurred_at_unix_ms = 0;
+  CHECK(runtime.submit_fact(provider_context, handle, &zero) == MOD_INVALID_ARGUMENT);
+  zero = fact;
+  zero.monotonic_sequence = 0;
+  CHECK(runtime.submit_fact(provider_context, handle, &zero) == MOD_INVALID_ARGUMENT);
+  zero = fact;
+  zero.evidence = nullptr;
+  CHECK(runtime.submit_fact(provider_context, handle, &zero) == MOD_INVALID_ARGUMENT);
+  zero = fact;
+  zero.evidence_size = IntentStore::kMaxEvidence + 1;
+  CHECK(runtime.submit_fact(provider_context, handle, &zero) == MOD_INVALID_ARGUMENT);
+  zero = fact;
+  zero.evidence = evidence.data();
+  zero.evidence_size = 2;
+  evidence[0] = 0xc0;
+  evidence[1] = 0x80;
+  CHECK(runtime.submit_fact(provider_context, handle, &zero) == MOD_INVALID_ARGUMENT);
+  evidence = {{'f', 'a', 'c', 't'}};
+  CHECK(runtime.unregister_provider(provider_context, handle) == MOD_OK);
+  CHECK(persistent_fake.remove_calls == 0);
+  CHECK(runtime.shutdown() == MOD_OK);
+  CHECK(persistent_fake.remove_calls == 0);
+  RuntimeCore reopened(&host_service, &disc_service, &http_service,
+                       &persistent_fake.service, &secret_fake.service, core_context);
+  CHECK(reopened.initialize() == MOD_OK);
+  std::uint64_t reopened_handle = 0;
+  CHECK(reopened.register_provider(provider_context, &desc, &reopened_handle) == MOD_OK);
+  CHECK(reopened.account_->load() == AccountStateResult::Ok);
+  {
+    std::lock_guard<std::mutex> lock(reopened.orchestrator_->mutex_);
+    reopened.orchestrator_->mapping_statuses_ = {
+        MappingDefinitionStatus::Matched,
+        MappingDefinitionStatus::Matched,
+        MappingDefinitionStatus::Matched,
+    };
+  }
+  {
+    std::lock_guard<std::mutex> lock(reopened.session_.mutex_);
+    reopened.session_.state_ = SessionState::Active;
+    reopened.session_.remote_unlocks_.clear();
+  }
+  std::memcpy(reopened.game_hash_, hashes[0], 33);
+  CHECK(reopened.submit_fact(provider_context, reopened_handle, &fact) == MOD_CONFLICT);
+  CHECK(reopened.unregister_provider(provider_context, reopened_handle) == MOD_OK);
+  CHECK(reopened.shutdown() == MOD_OK);
+  CHECK(persistent_fake.remove_calls == 0);
+  account_secret_storage_fake_destroy(&secret_fake);
+  catalog_persistent_storage_fake_destroy(&persistent_fake);
+}
+
 }  // namespace
 
 int main() {
@@ -912,6 +1228,7 @@ int main() {
   test_fail_closed_disc_inputs();
   test_shutdown_join();
   test_exhaustion_fail_closed();
+  test_submit_fact_runtime();
   if (failures != 0) {
     std::cerr << "ra-core runtime shell tests failed: " << failures << '\n';
     return 1;

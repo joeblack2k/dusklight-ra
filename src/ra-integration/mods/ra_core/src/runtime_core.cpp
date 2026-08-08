@@ -1,6 +1,7 @@
 #include "runtime_core.hpp"
 
 #include "logical_disc.hpp"
+#include "sha256.hpp"
 
 extern "C" {
 #include "rc_consoles.h"
@@ -25,6 +26,29 @@ bool is_lower_hex_hash(const char* hash) {
     if (!((value >= '0' && value <= '9') || (value >= 'a' && value <= 'f'))) return false;
   }
   return hash[32] == '\0';
+}
+
+bool valid_revision(const char* value, std::string& copy) {
+  if (!value) return false;
+  std::size_t size = 0;
+  while (size <= IntentStore::kMaxMappingRevision && value[size] != '\0') ++size;
+  if (size == 0 || size > IntentStore::kMaxMappingRevision) return false;
+  for (std::size_t i = 0; i < size; ++i) {
+    const unsigned char c = static_cast<unsigned char>(value[i]);
+    if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') ||
+          c == '-' || c == '_' || c == '.' || c == '+' || c == ':')) return false;
+  }
+  copy.assign(value, size);
+  return true;
+}
+
+bool has_field(std::uint32_t size, std::size_t offset, std::size_t width) {
+  return size >= offset && width <= size - offset;
+}
+
+bool same_identity(const IntentStoreIdentity& a, const IntentStoreIdentity& b) {
+  return a.account_digest == b.account_digest && a.game_id == b.game_id &&
+         a.game_hash == b.game_hash;
 }
 
 bool is_valid_disc_id(const char id[7]) {
@@ -173,7 +197,7 @@ ModResult RuntimeCore::initialize() {
 }
 
 bool RuntimeCore::valid_descriptor(const RaProviderDesc& descriptor) const noexcept {
-  if (descriptor.struct_size < sizeof(RaProviderDesc) || descriptor.game_id == 0 ||
+  if (descriptor.struct_size < RA_PROVIDER_DESC_V1_SIZE || descriptor.game_id == 0 ||
       !descriptor.allowed_hashes || descriptor.allowed_hash_count == 0 ||
       descriptor.allowed_hash_count > 16 || !descriptor.mappings || descriptor.mapping_count == 0 ||
       descriptor.mapping_count > 4096)
@@ -184,7 +208,7 @@ bool RuntimeCore::valid_descriptor(const RaProviderDesc& descriptor) const noexc
     if (!is_lower_hex_hash(descriptor.allowed_hashes[index])) return false;
   }
   for (std::size_t index = 0; index < descriptor.mapping_count; ++index)
-    if (descriptor.mappings[index].struct_size < sizeof(RaMappingDefinition) ||
+    if (descriptor.mappings[index].struct_size < RA_MAPPING_DEFINITION_V1_SIZE ||
         descriptor.mappings[index].achievement_id == 0)
       return false;
   return true;
@@ -242,6 +266,8 @@ bool RuntimeCore::clear_provider(bool shutdown_orchestrator) {
   if (account_) account_->shutdown();
   catalog_.reset();
   account_.reset();
+  intent_store_.reset();
+  intent_identity_.reset();
   provider_.reset();
   clear_presented_disc();
   return result;
@@ -279,7 +305,8 @@ void RuntimeCore::block_hashing_disc() {
 ModResult RuntimeCore::register_provider(
     ModContext* context, const RaProviderDesc* descriptor, std::uint64_t* out_handle) {
   if (out_handle) *out_handle = RA_AWARD_INVALID_HANDLE;
-  if (!context || !descriptor || !out_handle || descriptor->struct_size < sizeof(RaProviderDesc))
+  if (!context || !descriptor || !out_handle ||
+      descriptor->struct_size < RA_PROVIDER_DESC_V1_SIZE)
     return MOD_INVALID_ARGUMENT;
   if (!on_creator_thread() || !initialized_) return MOD_UNAVAILABLE;
   if (!valid_descriptor(*descriptor)) {
@@ -312,18 +339,32 @@ ModResult RuntimeCore::register_provider(
     for (std::size_t index = 0; index < descriptor->allowed_hash_count; ++index)
       provider.allowed_hashes.emplace_back(descriptor->allowed_hashes[index]);
     mappings.reserve(descriptor->mapping_count);
+    provider.submission_mappings.reserve(descriptor->mapping_count);
     for (std::size_t index = 0; index < descriptor->mapping_count; ++index) {
       MappingDefinition mapping;
       mapping.achievement_id = descriptor->mappings[index].achievement_id;
       std::copy(std::begin(descriptor->mappings[index].expected_definition_sha256),
                 std::end(descriptor->mappings[index].expected_definition_sha256),
                 mapping.expected_digest.begin());
+      const bool has_revision_array =
+          has_field(descriptor->struct_size, offsetof(RaProviderDesc, mapping_revisions),
+                    sizeof(descriptor->mapping_revisions));
+      const bool has_flags_array =
+          has_field(descriptor->struct_size, offsetof(RaProviderDesc, mapping_flags),
+                    sizeof(descriptor->mapping_flags));
       mappings.push_back(mapping);
+      Provider::SubmissionMapping submission;
+      submission.achievement_id = mapping.achievement_id;
+      if (has_revision_array && has_flags_array && descriptor->mapping_revisions &&
+          descriptor->mapping_flags && (descriptor->mapping_flags[index] & RA_MAPPING_LIVE_READY) &&
+          valid_revision(descriptor->mapping_revisions[index], submission.revision)) {
+        submission.live_ready = true;
+      }
+      provider.submission_mappings.push_back(std::move(submission));
     }
   } catch (const std::bad_alloc&) {
     return MOD_ERROR;
   }
-
   try {
     auto account = std::make_unique<AccountState>(core_context_, secret_);
     auto catalog = std::make_unique<CatalogState>(core_context_, persistent_);
@@ -406,6 +447,85 @@ ModResult RuntimeCore::get_state(
   std::memcpy(out_state->disc_id, disc_id_, sizeof(disc_id_));
   std::memcpy(out_state->game_hash, game_hash_, sizeof(game_hash_));
   return MOD_OK;
+}
+
+ModResult RuntimeCore::submit_fact(
+    ModContext* context, std::uint64_t handle, const RaFactSubmission* fact) noexcept {
+  try {
+    if (!fact || fact->struct_size < sizeof(RaFactSubmission) || fact->achievement_id == 0 ||
+        fact->occurred_at_unix_ms == 0 || fact->monotonic_sequence == 0 ||
+        !fact->evidence || fact->evidence_size == 0 ||
+        fact->evidence_size > IntentStore::kMaxEvidence)
+      return MOD_INVALID_ARGUMENT;
+    bool fingerprint_empty = true;
+    for (const auto byte : fact->fact_fingerprint) fingerprint_empty &= byte == 0;
+    if (fingerprint_empty) return MOD_INVALID_ARGUMENT;
+    if (!on_creator_thread() || !initialized_) return MOD_UNAVAILABLE;
+    if (!provider_ || provider_->owner != context || provider_->handle != handle)
+      return MOD_INVALID_ARGUMENT;
+    const SessionSnapshot snapshot = session_.snapshot();
+    if (snapshot.state != SessionState::Active || forced_blocked_ || !is_lower_hex_hash(game_hash_))
+      return MOD_UNAVAILABLE;
+    const auto mapping = std::find_if(provider_->submission_mappings.begin(),
+        provider_->submission_mappings.end(),
+        [fact](const Provider::SubmissionMapping& item) {
+          return item.achievement_id == fact->achievement_id;
+        });
+    if (mapping == provider_->submission_mappings.end() || !mapping->live_ready)
+      return MOD_UNAVAILABLE;
+    const std::size_t mapping_index =
+        static_cast<std::size_t>(mapping - provider_->submission_mappings.begin());
+    if (!orchestrator_) return MOD_UNAVAILABLE;
+    const SessionOrchestratorSnapshot orchestrator = orchestrator_->snapshot();
+    if (mapping_index >= orchestrator.mapping_statuses.size() ||
+        orchestrator.mapping_statuses[mapping_index] != MappingDefinitionStatus::Matched)
+      return MOD_UNAVAILABLE;
+    if (std::binary_search(snapshot.remote_unlocks.begin(), snapshot.remote_unlocks.end(),
+                           fact->achievement_id))
+      return MOD_CONFLICT;
+    AccountView account_view;
+    if (!account_ || account_->view(&account_view) != AccountStateResult::Ok ||
+        !account_view.username || account_view.username_size == 0)
+      return MOD_UNAVAILABLE;
+    std::vector<std::uint8_t> evidence(fact->evidence, fact->evidence + fact->evidence_size);
+    std::vector<std::uint8_t> identity_bytes;
+    static constexpr std::uint8_t prefix[] = "dusklight.ra.intent.account.v1";
+    identity_bytes.insert(identity_bytes.end(), std::begin(prefix), std::end(prefix) - 1);
+    identity_bytes.push_back(0);
+    for (unsigned shift = 0; shift != 4; ++shift)
+      identity_bytes.push_back(static_cast<std::uint8_t>(account_view.username_size >> (shift * 8)));
+    identity_bytes.insert(identity_bytes.end(), account_view.username,
+                          account_view.username + account_view.username_size);
+    IntentStoreIdentity identity;
+    identity.account_digest = sha256(identity_bytes.data(), identity_bytes.size());
+    identity.game_id = provider_->game_id;
+    std::copy(game_hash_, game_hash_ + 32, identity.game_hash.begin());
+    if (!intent_identity_ || !same_identity(*intent_identity_, identity)) {
+      auto candidate = std::make_unique<IntentStore>(core_context_, persistent_, identity);
+      const IntentStoreResult loaded = candidate->load();
+      if (loaded != IntentStoreResult::Ok && loaded != IntentStoreResult::NotFound)
+        return MOD_ERROR;
+      intent_store_ = std::move(candidate);
+      intent_identity_ = identity;
+    }
+    DurableIntent intent;
+    intent.achievement_id = fact->achievement_id;
+    std::copy(std::begin(fact->fact_fingerprint), std::end(fact->fact_fingerprint),
+              intent.fact_fingerprint.begin());
+    intent.fact_time_unix_ms = fact->occurred_at_unix_ms;
+    intent.sequence = fact->monotonic_sequence;
+    intent.mapping_revision = mapping->revision;
+    intent.evidence = std::move(evidence);
+    switch (intent_store_->append_durable(intent)) {
+      case IntentStoreResult::Ok: return MOD_OK;
+      case IntentStoreResult::DuplicateAchievement:
+      case IntentStoreResult::DuplicateFingerprint: return MOD_CONFLICT;
+      case IntentStoreResult::InvalidArgument: return MOD_INVALID_ARGUMENT;
+      default: return MOD_ERROR;
+    }
+  } catch (...) {
+    return MOD_ERROR;
+  }
 }
 
 bool RuntimeCore::valid_disc_info(const DiscInfo& info) const noexcept {

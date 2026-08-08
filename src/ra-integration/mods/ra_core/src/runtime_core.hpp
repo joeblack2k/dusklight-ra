@@ -7,6 +7,7 @@
 #include "session_orchestrator.hpp"
 #include "start_session_transport.hpp"
 #include "session_core.hpp"
+#include "intent_store.hpp"
 
 #include "mods/svc/disc.h"
 #include "mods/svc/host.h"
@@ -36,6 +37,8 @@ class RuntimeCore {
       ModContext* context, const RaProviderDesc* descriptor, std::uint64_t* out_handle);
   ModResult unregister_provider(ModContext* context, std::uint64_t handle);
   ModResult get_state(ModContext* context, std::uint64_t handle, RaProviderState* out_state) const;
+  ModResult submit_fact(ModContext* context, std::uint64_t handle,
+                        const RaFactSubmission* fact) noexcept;
   ModResult update();
   ModResult shutdown();
   void on_lifecycle(ModContext* context, ModContext* subject, ModLifecycleEvent event);
@@ -46,6 +49,12 @@ class RuntimeCore {
     std::uint64_t handle = RA_AWARD_INVALID_HANDLE;
     std::uint32_t game_id = 0;
     std::vector<std::string> allowed_hashes;
+    struct SubmissionMapping {
+      std::uint32_t achievement_id = 0;
+      std::string revision;
+      bool live_ready = false;
+    };
+    std::vector<SubmissionMapping> submission_mappings;
   };
 
   struct Job {
@@ -109,6 +118,8 @@ class RuntimeCore {
   std::unique_ptr<SessionOrchestrator> orchestrator_;
   std::unique_ptr<CatalogTransport> catalog_transport_;
   std::unique_ptr<StartSessionTransport> start_transport_;
+  std::unique_ptr<IntentStore> intent_store_;
+  std::optional<IntentStoreIdentity> intent_identity_;
   std::uint64_t disc_generation_ = 0;
   std::uint64_t logical_size_ = 0;
   char disc_id_[7] = {};

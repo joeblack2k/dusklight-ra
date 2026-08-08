@@ -96,3 +96,12 @@ Hot reload is toegestaan in debug wanneer:
 - provider attemptstate expliciet wordt gereset of hersteld.
 
 In productie wordt hot reload van beide RA-mods uitgeschakeld of verborgen om halverwege een achievementpoging geen ambiguïteit te creëren.
+# M5B award ABI
+
+The award service is minor version 2. `RaMappingDefinition` is a frozen 40-byte
+v1 array element. Submission metadata is an optional, append-only parallel tail
+on `RaProviderDesc`, gated independently by the descriptor `struct_size`.
+`submit_fact` accepts a validated provider fact for local durable storage only;
+`MOD_OK` means the existing IntentStore write completed. It does not send an
+award request or perform retry, reconciliation, ping, catalog, or unlock
+transport.
