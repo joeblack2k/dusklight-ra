@@ -68,8 +68,9 @@ struct AwardTransport::DispatchState {
           if (response->body_size <= protocol::kMaxAwardResponseBytes &&
               (response->body_size == 0) == (response->body == nullptr)) {
             out.outcome = AwardTransportOutcome::Response;
-            const auto body = std::string_view(reinterpret_cast<const char*>(response->body),
-                                               response->body_size);
+            std::string_view body;
+            if (response->body_size)
+              body = {reinterpret_cast<const char*>(response->body), response->body_size};
             protocol::parse_award_response(out.achievement_id, static_cast<int>(response->status_code),
                                            body, out.response);
           }

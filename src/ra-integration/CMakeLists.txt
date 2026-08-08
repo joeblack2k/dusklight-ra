@@ -115,14 +115,6 @@ add_library(rcheevos_catalog_protocol STATIC
     "${RCHEEVOS_ROOT}/src/rc_util.c"
     "${RCHEEVOS_ROOT}/src/rhash/md5.c"
     "${RCHEEVOS_ROOT}/src/rcheevos/format.c"
-    "${RCHEEVOS_ROOT}/src/rcheevos/value.c"
-    "${RCHEEVOS_ROOT}/src/rcheevos/alloc.c"
-    "${RCHEEVOS_ROOT}/src/rcheevos/condition.c"
-    "${RCHEEVOS_ROOT}/src/rcheevos/condset.c"
-    "${RCHEEVOS_ROOT}/src/rcheevos/memref.c"
-    "${RCHEEVOS_ROOT}/src/rcheevos/operand.c"
-    "${RCHEEVOS_ROOT}/src/rcheevos/runtime.c"
-    "${RCHEEVOS_ROOT}/src/rcheevos/trigger.c"
     "${RCHEEVOS_ROOT}/src/rapi/rc_api_common.c"
     "${RCHEEVOS_ROOT}/src/rapi/rc_api_runtime.c"
 )
@@ -163,8 +155,7 @@ target_include_directories(ra_core_award_protocol PRIVATE
     "${RCHEEVOS_ROOT}/src"
     "${RCHEEVOS_ROOT}/src/rapi"
 )
-target_link_libraries(ra_core_award_protocol PUBLIC rcheevos_catalog_protocol rcheevos_session
-    rcheevos_common)
+target_link_libraries(ra_core_award_protocol PUBLIC rcheevos_catalog_protocol rcheevos_session)
 ra_core_restricted_target(ra_core_award_protocol)
 
 add_library(ra_core_award_transport STATIC
@@ -359,6 +350,11 @@ if(BUILD_TESTING)
         "${CMAKE_CURRENT_SOURCE_DIR}/mods/ra_core/src")
     target_link_libraries(ra_core_award_transport_test PRIVATE ra_core_award_transport)
     ra_core_restricted_target(ra_core_award_transport_test)
+    if(APPLE)
+        target_link_options(ra_core_award_transport_test PRIVATE -Wl,-dead_strip)
+    elseif(UNIX)
+        target_link_options(ra_core_award_transport_test PRIVATE -Wl,--gc-sections)
+    endif()
     add_test(NAME ra-core-award-transport COMMAND ra_core_award_transport_test)
 
     add_executable(ra_core_session_orchestrator_test
