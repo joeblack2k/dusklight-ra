@@ -1,28 +1,40 @@
 # Status
 
-## M5J/M5K
+## M6A
 
-M5J accepted the shipping Mods-window login, secret handling, account
-persistence and catalog restart path at `21ffc90`; the private acceptance report
-is `24a2646`. M5K assembled a current offline Android ARM64 development APK and
-the separate `ra-core.dusk`. Official Game 3934 catalog data, the TP provider,
-device behavior, live server evidence and user-owned gameplay acceptance remain
-open.
+M6A adds a networkless, mapping-independent TP semantic provider core. It
+processes bounded ordered frame events, snapshots, state rules and attempt
+lifecycle, then emits deduplicated semantic facts with deterministic SHA-256
+fingerprints. It deliberately does not build or register `tp-gz2e01-ra.dusk`
+until authoritative Game 3934 IDs, definitions and reviewed mappings exist.
 
 ## Samenvatting
 
 - Datum/tijd: 2026-08-08, Europe/Amsterdam
-- Huidige fase: Phase 5 / M5K local development package ready - official catalog/provider and external acceptance are next
+- Huidige fase: Phase 6 / M6A networkless TP provider foundation accepted locally - official catalog-backed mappings are next
 - Baseline: igawa6 `v1.4.1-ds-2.6`, commit `0e181e7f201cdad2430b4c9a974984ee95d3078f`
 - Projecthistorie: M0B-bootstrapserie; actuele SHA via `git rev-parse HEAD`
-- Buildstatus: actuele offline ARM64 host-APK `1.4.1-ds-2.6-ra.0.1.1` en unieke `ra-core.dusk` gebouwd; Default en Release RA CTests 13/13 groen
-- Device status: M5K gebruikte geen ADB en installeerde of startte niets; M1C blijft het laatste fysieke baselinebewijs
+- Buildstatus: M6A Default en Release RA CTests 14/14 groen; providercore groen onder ASan+UBSan, TSan en Android ARM64 Release
+- Device status: M6A gebruikte geen ADB en installeerde of startte niets; de gebruiker voert gameplayacceptatie na het titelscherm uit
 - RA catalogussyncstatus: tooling is aanwezig, maar er is geen actuele lokale Game 3934 catalogus; netwerk en credentials zijn niet gebruikt
-- Mappingcoverage: 0 actueel verifieerbare officiele mappings; `tp-gz2e01-ra.dusk` bestaat niet
-- Release readiness: installable debug development package gereed; complete provider, signing en externe acceptatie staan open
+- Mappingcoverage: 0 actueel verifieerbare officiele mappings; providercore bestaat, maar `tp-gz2e01-ra.dusk` bestaat niet
+- Release readiness: installable M5K debug development package gereed; catalog-backed provider, signing en externe acceptatie staan open
 
 ## Afgerond
 
+- M6A voegt uitsluitend een C++17 `tp_provider_core` static library en gerichte
+  hosttest toe. De kern bezit maximaal 64 events, vereist monotone sequence en
+  actuele session generation, verwerkt de volledige eventqueue voor één
+  consistente snapshot, ondersteunt expliciete state-on-load en abandonneert
+  attempts bij save-load of generation reset. Edge-, state- en attemptfacts
+  bevatten geen achievement-ID en krijgen een 32-byte SHA-256 over vijf
+  length-prefixed velden. Ongeldige volgorde, generation, evidence, rule,
+  snapshot of queuecapaciteit blokkeert zonder gedeeltelijke fact.
+- M6A Default en Release CTests zijn ieder 14/14 groen. De gerichte providercore
+  is daarnaast groen onder ASan+UBSan en TSan en compileert offline voor Android
+  ARM64 Release. De buildgraph bevat alleen `tp_provider_core`, geen loadable
+  TP-modtarget. Er is geen netwerk, credential-, media-, ADB-, install-,
+  launch- of gameplayactie uitgevoerd.
 - M5J maakt `UiService@1` verplicht voor shipping `ra-core`, registreert een
   Mods-windowpaneel met username, setter-only `UI_CONTROL_SECRET`, sign-in en
   status, en consumeert generatiegebonden logincompletions uitsluitend in
@@ -187,6 +199,9 @@ open.
 - Report: `m5i-login-protocol-transport.md`, mode `0600`; verse Luna Max-review `019fe1a9-e670-7af2-829b-98b3737802c2` gaf `VERDICT: SHIP`.
 - Report: `m5j-login-ui-runtime.md`, mode `0600`, SHA-256 `5d0d6555daecb588289005dd9373b4a3052ebe9ed844c144163ed56f161d8c8b`; verse Luna Max-review `019fe1df-a535-7330-b490-1dae77060b1f` gaf `VERDICT: SHIP`.
 - Report: `m5k-offline-development-package.md`, mode `0600`, SHA-256 `beba8615bd21f525725a9c9bfb84bcd7cd9f4adddd7165d23ffd786df9ef569b`, bevat de actuele lokale APK/modchecks en externe blockers.
+- Report: `m6a-tp-provider-foundation.md`, mode `0600`, bevat de netwerkloze
+  providercore-, host-, sanitizer-, Android- en fail-closed-gates; geen
+  `tp-gz2e01-ra.dusk`-artifact is gemaakt.
 - Checksums: M3D current native `build/android-arm64/libmain.so` `1a9288523db6c3b55c4be6b4120801866ffc2c7979df11d7ad719548148a9988`; M3D current staged/APK ARM64-library `936de9e03849ed2f91e1ff1ee2a2a6b9737e91df6fa4804e48eb4d6444b2e477`.
 - Device captures: M1B en M1C private, mode `0600`; geredigeerde PID-log-, launch-, state-, telemetrie- en screenshotcapturen.
 
@@ -201,3 +216,8 @@ open.
 - M5B voegt ABI-minor 2 toe met append-only `RaFactSubmission` en ABI-veilige parallelle provider-metadata: `RaMappingDefinition` blijft exact v1/40 bytes. Een creator-thread kan in uitsluitend een verse online `Active`-sessie een gevalideerd providerfeit lokaal naar de bestaande `IntentStore` kopieren en duurzaam schrijven voordat `MOD_OK`; er is geen awardtransport.
 - M5G is geaccepteerd als standalone `AwardScheduler` bovenop de bestaande awardtransportlaag. De scheduler gebruikt alleen vaste game-ID/hash en Casual (`h=0`), houdt maximaal een poging en een in-flight request per verse sessiegeneratie bij, slaat toekomstige intents zonder starvation over en bevestigt uitsluitend `Awarded`/`AlreadyAwarded` duurzaam. Default, Debug, Release, sanitizers, offline Android en shipping-isolatie zijn groen. RuntimeCore/provider/shipping wiring, netwerk/devicebewijs en de ingame-test door de gebruiker blijven latere gates.
 - M5H houdt awardfouten los van gameplay: een permanent protocolresultaat, ongeldige schedulerstate of mislukte durable confirmation vernietigt alleen de scheduler voor de huidige sessiegeneratie. De intent blijft Queued en kan pas na reconciliation in een verse online sessie opnieuw worden geprobeerd. Er is geen timer, backoff, UI, ABI- of schema-uitbreiding toegevoegd.
+- M6A bouwt bewust geen lege of synthetische TP-mod. `RaAwardService@1`
+  vereist echte mapping-ID's en definition-hashes; zonder de actuele officiele
+  Game 3934-catalogus zou registratie dus misleidend of onveilig zijn. De
+  mapping-onafhankelijke providercore wordt nu afzonderlijk getest en pas na
+  catalogussync aan gamehooks, mappings en `RaAwardService` gekoppeld.

@@ -226,9 +226,16 @@ target_link_libraries(ra_core_logical_disc PUBLIC rcheevos_hash)
 ra_core_restricted_target(ra_core_logical_disc)
 
 add_subdirectory(mods/ra_core)
+add_subdirectory(mods/tp_gz2e01_ra)
 
 include(CTest)
 if(BUILD_TESTING)
+    add_executable(tp_provider_core_test tests/tp_provider_core_test.cpp)
+    target_include_directories(tp_provider_core_test PRIVATE mods/tp_gz2e01_ra/src)
+    target_link_libraries(tp_provider_core_test PRIVATE tp_provider_core)
+    ra_core_restricted_target(tp_provider_core_test)
+    add_test(NAME tp-provider-core COMMAND tp_provider_core_test)
+
     add_library(ra_core_catalog_test_rcheevos STATIC
         "${RCHEEVOS_ROOT}/src/rcheevos/alloc.c"
         "${RCHEEVOS_ROOT}/src/rcheevos/condition.c"
@@ -449,6 +456,7 @@ if(BUILD_TESTING)
     set_tests_properties(ra-core-catalog-transport PROPERTIES WORKING_DIRECTORY "${DUSK_ROOT}")
 
     set_tests_properties(
+        tp-provider-core
         ra-core-session-kernel
         ra-core-runtime-shell
         ra-core-account-state
