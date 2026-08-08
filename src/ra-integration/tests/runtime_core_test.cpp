@@ -50,6 +50,7 @@ using dusk::ra::core::DurableIntent;
 using dusk::ra::core::IntentStoreResult;
 using dusk::ra::core::IntentStoreView;
 using dusk::ra::core::IntentStore;
+using dusk::ra::core::DurableIntentState;
 using dusk::ra::core::MappingDefinitionStatus;
 using dusk::ra::core::SessionState;
 
@@ -444,6 +445,15 @@ bool activate_via_runtime_update(RuntimeCore& runtime, std::vector<std::uint32_t
   account.token_size = 15;
   if (runtime.account_->store(std::move(account)) != AccountStateResult::Ok) return false;
 
+  if (runtime.game_hash_[0] == '\0') {
+    const auto hash = synthetic_hash();
+    std::memcpy(runtime.game_hash_, hash.data(), hash.size());
+  }
+  if (runtime.disc_generation_ == 0) {
+    runtime.disc_generation_ = FakeDisc::instance().info.generation;
+    runtime.logical_size_ = FakeDisc::instance().info.logical_size;
+    std::memcpy(runtime.disc_id_, FakeDisc::instance().info.game_id, sizeof(runtime.disc_id_));
+  }
   runtime.session_.state_ = SessionState::FetchingCatalog;
   runtime.game_hash_[32] = '\0';
   AccountView account_view;
@@ -1231,11 +1241,161 @@ void test_submit_fact_runtime() {
     reopened.session_.remote_unlocks_.clear();
   }
   std::memcpy(reopened.game_hash_, hashes[0], 33);
-  CHECK(reopened.reconcile_active_session(reopened.session_.snapshot()));
+  reopened.disc_generation_ = FakeDisc::instance().info.generation;
+  reopened.logical_size_ = FakeDisc::instance().info.logical_size;
+  std::memcpy(reopened.disc_id_, FakeDisc::instance().info.game_id, sizeof(reopened.disc_id_));
+  CHECK(reopened.update() == MOD_OK);
   CHECK(reopened.submit_fact(provider_context, reopened_handle, &fact) == MOD_CONFLICT);
   CHECK(reopened.unregister_provider(provider_context, reopened_handle) == MOD_OK);
   CHECK(reopened.shutdown() == MOD_OK);
   CHECK(persistent_fake.remove_calls == 0);
+  account_secret_storage_fake_destroy(&secret_fake);
+  catalog_persistent_storage_fake_destroy(&persistent_fake);
+}
+
+void test_runtime_update_lifecycle_reconciliation() {
+  std::cerr << "running end-to-end runtime update reconciliation\n";
+  prepare_direct_runtime();
+  account_secret_storage_fake_init(&secret_fake, core_context);
+  CHECK(catalog_persistent_storage_fake_init(&persistent_fake, core_context));
+
+  const char* hashes[] = {"0d02d0c796d09d6df9109ffba0dca877"};
+  RaMappingDefinition mappings[] = {
+      {sizeof(RaMappingDefinition), 601u, {0}},
+      {sizeof(RaMappingDefinition), 602u, {0}},
+      {sizeof(RaMappingDefinition), 603u, {0}},
+      {sizeof(RaMappingDefinition), 604u, {0}},
+  };
+  const char* revisions[] = {"m5d-remote", "m5d-non-live", "m5d-mismatch", "m5d-queued"};
+  const std::uint32_t all_live_flags[] = {
+      RA_MAPPING_LIVE_READY, RA_MAPPING_LIVE_READY, RA_MAPPING_LIVE_READY,
+      RA_MAPPING_LIVE_READY};
+  RaProviderDesc desc = RA_PROVIDER_DESC_INIT;
+  desc.game_id = 3934;
+  desc.console_id = RC_CONSOLE_GAMECUBE;
+  desc.allowed_hashes = hashes;
+  desc.allowed_hash_count = 1;
+  desc.mappings = mappings;
+  desc.mapping_count = 4;
+  desc.mapping_revisions = revisions;
+  desc.mapping_flags = all_live_flags;
+
+  RuntimeCore runtime(&host_service, &disc_service, &http_service,
+                      &persistent_fake.service, &secret_fake.service, core_context);
+  CHECK(runtime.initialize() == MOD_OK);
+  std::uint64_t handle = 0;
+  CHECK(runtime.register_provider(provider_context, &desc, &handle) == MOD_OK);
+  CHECK(catalog_persistent_storage_fake_set_expected_path(
+      &persistent_fake,
+      "intents/3f071341fe16d0aa6a6c4c646fe38f96b6deef2a776957060feb5bd06ab88bd0/"
+      "3934-0d02d0c796d09d6df9109ffba0dca877.v1"));
+  std::memcpy(runtime.game_hash_, hashes[0], 33);
+  runtime.disc_generation_ = FakeDisc::instance().info.generation;
+  runtime.logical_size_ = FakeDisc::instance().info.logical_size;
+  std::memcpy(runtime.disc_id_, FakeDisc::instance().info.game_id, sizeof(runtime.disc_id_));
+  {
+    std::lock_guard<std::mutex> lock(runtime.orchestrator_->mutex_);
+    runtime.orchestrator_->mapping_statuses_ = {
+        MappingDefinitionStatus::Matched, MappingDefinitionStatus::Matched,
+        MappingDefinitionStatus::Matched, MappingDefinitionStatus::Matched};
+  }
+  CHECK(activate_via_runtime_update(runtime, {}));
+  CHECK(runtime.session_.snapshot().state == SessionState::Active);
+  CHECK(runtime.intents_ready_generation_.has_value());
+  const auto ready_generation = runtime.intents_ready_generation_;
+  const unsigned stable_reads = persistent_fake.read_calls;
+  const unsigned stable_writes = persistent_fake.write_calls;
+  CHECK(runtime.update() == MOD_OK);
+  CHECK(runtime.update() == MOD_OK);
+  CHECK(persistent_fake.read_calls == stable_reads);
+  CHECK(persistent_fake.write_calls == stable_writes);
+
+  std::array<std::uint8_t, 1> evidence{{0x41}};
+  for (std::uint32_t achievement : {601u, 602u, 603u, 604u}) {
+    RaFactSubmission fact = RA_FACT_SUBMISSION_INIT;
+    fact.achievement_id = achievement;
+    fact.fact_fingerprint[0] = static_cast<std::uint8_t>(achievement);
+    fact.occurred_at_unix_ms = achievement;
+    fact.monotonic_sequence = achievement;
+    fact.evidence = evidence.data();
+    fact.evidence_size = evidence.size();
+    CHECK(runtime.submit_fact(provider_context, handle, &fact) == MOD_OK);
+  }
+  CHECK(runtime.intents_ready_generation_ == ready_generation);
+  runtime.on_lifecycle(core_context, provider_context, MOD_LIFECYCLE_DETACHED);
+  CHECK(!runtime.provider_);
+  CHECK(!runtime.intent_store_);
+  CHECK(!runtime.intent_identity_);
+  CHECK(!runtime.intents_ready_generation_);
+
+  CHECK(runtime.shutdown() == MOD_OK);
+  RuntimeCore reopened(&host_service, &disc_service, &http_service,
+                       &persistent_fake.service, &secret_fake.service, core_context);
+  CHECK(reopened.initialize() == MOD_OK);
+  std::uint64_t reopened_handle = 0;
+  const std::uint32_t current_flags[] = {
+      RA_MAPPING_LIVE_READY, 0, RA_MAPPING_LIVE_READY, RA_MAPPING_LIVE_READY};
+  RaProviderDesc current_desc = desc;
+  current_desc.mapping_flags = current_flags;
+  CHECK(reopened.register_provider(provider_context, &current_desc, &reopened_handle) == MOD_OK);
+  {
+    std::lock_guard<std::mutex> lock(reopened.orchestrator_->mutex_);
+    reopened.orchestrator_->mapping_statuses_ = {
+        MappingDefinitionStatus::Matched, MappingDefinitionStatus::Missing,
+        MappingDefinitionStatus::Changed, MappingDefinitionStatus::Matched};
+  }
+  std::memcpy(reopened.game_hash_, hashes[0], 33);
+  reopened.disc_generation_ = FakeDisc::instance().info.generation;
+  reopened.logical_size_ = FakeDisc::instance().info.logical_size;
+  std::memcpy(reopened.disc_id_, FakeDisc::instance().info.game_id, sizeof(reopened.disc_id_));
+  CHECK(activate_via_runtime_update(reopened, {601}));
+  CHECK(reopened.intents_ready_generation_.has_value());
+  IntentStoreView view;
+  CHECK(reopened.intent_store_->view(&view) == IntentStoreResult::Ok);
+  CHECK(view.intents->size() == 4);
+  CHECK((*view.intents)[0].state == DurableIntentState::Confirmed);
+  CHECK((*view.intents)[1].state == DurableIntentState::BlockedDefinitionChanged);
+  CHECK((*view.intents)[2].state == DurableIntentState::BlockedDefinitionChanged);
+  CHECK((*view.intents)[3].state == DurableIntentState::Queued);
+  const unsigned reopened_reads = persistent_fake.read_calls;
+  const unsigned reopened_writes = persistent_fake.write_calls;
+  CHECK(reopened.update() == MOD_OK);
+  CHECK(persistent_fake.read_calls == reopened_reads);
+  CHECK(persistent_fake.write_calls == reopened_writes);
+  CHECK(reopened.unregister_provider(provider_context, reopened_handle) == MOD_OK);
+  CHECK(reopened.shutdown() == MOD_OK);
+
+  auto fail_closed = [&](PersistentStorageResult read_result,
+                         PersistentStorageResult write_result) {
+    prepare_direct_runtime();
+    persistent_fake.read_result = read_result;
+    persistent_fake.write_result = write_result;
+    RuntimeCore failing(&host_service, &disc_service, &http_service,
+                        &persistent_fake.service, &secret_fake.service, core_context);
+    CHECK(failing.initialize() == MOD_OK);
+    std::uint64_t failing_handle = 0;
+    CHECK(failing.register_provider(provider_context, &desc, &failing_handle) == MOD_OK);
+    {
+      std::lock_guard<std::mutex> lock(failing.orchestrator_->mutex_);
+      failing.orchestrator_->mapping_statuses_ = {
+          MappingDefinitionStatus::Matched, MappingDefinitionStatus::Matched,
+          MappingDefinitionStatus::Matched, MappingDefinitionStatus::Matched};
+    }
+    CHECK(!activate_via_runtime_update(failing, {}));
+    CHECK(failing.public_state(failing.session_.snapshot().state) == RA_SESSION_BLOCKED);
+    CHECK(!failing.intent_store_);
+    CHECK(!failing.intent_identity_);
+    CHECK(!failing.intents_ready_generation_);
+    RaFactSubmission unavailable = RA_FACT_SUBMISSION_INIT;
+    CHECK(failing.submit_fact(provider_context, failing_handle, &unavailable) == MOD_UNAVAILABLE);
+    CHECK(failing.shutdown() == MOD_OK);
+    persistent_fake.read_result = PERSISTENT_STORAGE_OK;
+    persistent_fake.write_result = PERSISTENT_STORAGE_OK;
+  };
+  fail_closed(PERSISTENT_STORAGE_CORRUPT, PERSISTENT_STORAGE_OK);
+  fail_closed(PERSISTENT_STORAGE_IO_ERROR, PERSISTENT_STORAGE_OK);
+  fail_closed(PERSISTENT_STORAGE_OK, PERSISTENT_STORAGE_IO_ERROR);
+
   account_secret_storage_fake_destroy(&secret_fake);
   catalog_persistent_storage_fake_destroy(&persistent_fake);
 }
@@ -1254,6 +1414,7 @@ int main() {
   test_shutdown_join();
   test_exhaustion_fail_closed();
   test_submit_fact_runtime();
+  test_runtime_update_lifecycle_reconciliation();
   if (failures != 0) {
     std::cerr << "ra-core runtime shell tests failed: " << failures << '\n';
     return 1;
