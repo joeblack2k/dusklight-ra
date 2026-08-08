@@ -79,7 +79,12 @@ Taken:
 - gewijzigde definitions blokkeren;
 - oude catalogus bewaren voor diagnose, niet voor live-awards.
 
-Cache validity bevat server `updated`-velden en een eigen schema. Bij netwerkuitval kan een eerder gevalideerde catalogus worden gebruikt, maar alleen als de mappingdefinitionhash exact overeenkomt. Een nieuw account kan offline geen sessie starten en dus geen awards verzenden.
+Een persistente catalogus is nooit vers: iedere sessie probeert eerst de catalogus via het netwerk te
+laden. Alleen de expliciete transportuitkomsten unavailable of timeout mogen een eerder gevalideerde
+catalogus gebruiken, en dan uitsluitend wanneer iedere mappingdefinitionhash exact overeenkomt.
+Deze fallback gaat alleen naar `OfflineActive`: er is geen start-session request en awards blijven
+inactief. Ambigue serverresponses, parser-, gate- en storagefouten blokkeren de sessie en verwijderen
+de cache niet.
 
 ## Session manager
 

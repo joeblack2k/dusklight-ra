@@ -4,6 +4,31 @@
 #include <utility>
 
 namespace dusk::ra::core {
+namespace {
+
+constexpr const char* kCatalogUnavailable = "catalog unavailable";
+
+}  // namespace
+
+bool SessionCore::activate_offline_catalog() {
+  if (!on_creator_thread()) return false;
+  std::lock_guard<std::mutex> lock(mutex_);
+  if (state_ != SessionState::FetchingCatalog) return false;
+  clear_session_data();
+  block_reason_ = "";
+  state_ = SessionState::OfflineActive;
+  return true;
+}
+
+bool SessionCore::block_catalog() {
+  if (!on_creator_thread()) return false;
+  std::lock_guard<std::mutex> lock(mutex_);
+  if (state_ != SessionState::FetchingCatalog) return false;
+  clear_session_data();
+  block_reason_ = kCatalogUnavailable;
+  state_ = SessionState::Blocked;
+  return true;
+}
 
 std::optional<StartSessionEpoch> SessionCore::begin_start_session(protocol::AccountView account,
                                                                    protocol::GameView game) {

@@ -316,6 +316,45 @@ ARM64 package-only compile en package hash/export/import/duplicate-entry checks.
 
 Supersedes: none.
 
+### D-021 — M4F2 network-first offline session orchestration
+
+Status: implemented.
+
+Context: M4F1 kan een begrensde catalogusresponse parsen en M4D/M4E bewaren lokaal account- en
+catalogusstate, maar geen van deze standalone libraries bepaalt de sessievolgorde of het
+fallbackbeleid.
+
+Beslissing: M4F2 voegt alleen de standalone `SessionOrchestrator` toe. Een geldige Game ID
+3934/hash/mappingconfiguratie leest het account, bouwt de bestaande exacte
+`fetch_game_sets`-request en probeert altijd eerst netwerktransport. Een verse catalogus bestaat
+uitsluitend uit de eerste actuele 2xx-response die parser, mappinggate en cataloguswrite doorloopt.
+De persistente catalogus is nooit vers en gebruikt geen klok-, TTL- of ageheuristiek. Alleen de
+actuele `Unavailable` of `Timeout`-uitkomst kan naar `OfflineActive` vallen, uitsluitend na een
+succesvolle load/view/gate van deze begin-aanroep met niet-lege mappings die allemaal `Matched`
+zijn. Die fallback start geen session en houdt awards inactief. Iedere response met een niet-2xx,
+lege, te grote of malformed body, een parse/gate/storefout, malformed completion of cancel
+blokkeert zonder automatische cacheverwijdering.
+
+Alternatieven: een persistente catalogus als vers behandelen, TTL toevoegen, na een ambigue
+serverresponse offline doorgaan, de transportcallback of `HttpService` al aansluiten, of de
+orchestrator in `ra-core.dusk` linken.
+
+Gevolgen: alleen `post_catalog_completion` mag vanaf een workerthread werken; die methode
+accepteert exact een begrensde completion voor de actieve generatie en kopieert pas na
+statevalidatie. Creator-thread `pump` verwerkt catalogus of reeds geposte start-session
+completions. Invalidate en shutdown sluiten de inbox voor oude posts en verhogen daarna via
+`SessionCore` de generatie. `SessionCore` krijgt uitsluitend de creator-thread-only
+`activate_offline_catalog` en `block_catalog`-transities. M4F3 blijft eigenaar van echte
+transportcallback-lifetime, runtime/shipping wiring en imports.
+
+Tests/migratie: standalone assert-test met bestaande SecretStorage- en PersistentStorage-fakes
+voor verse active-flow, disabled mappingstatuses, blockgevallen, timeout/unavailable-fallback,
+cacheweigeringen, account/configuratie, completion-generation/lifecycle en post-races. Default,
+Debug en Release host CTest, ASan+UBSan/TSan, Android ARM64 package-only build en
+shipping-byte/import/export-controles blijven vereist.
+
+Supersedes: none.
+
 ## Format voor nieuwe beslissingen
 
 ```text

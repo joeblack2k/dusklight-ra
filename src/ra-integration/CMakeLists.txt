@@ -151,6 +151,18 @@ target_include_directories(ra_core_start_session PRIVATE
 target_link_libraries(ra_core_start_session PUBLIC ra_core_state rcheevos_session)
 ra_core_restricted_target(ra_core_start_session)
 
+add_library(ra_core_session_orchestrator STATIC
+    mods/ra_core/src/session_orchestrator.cpp
+)
+target_include_directories(ra_core_session_orchestrator PUBLIC mods/ra_core/src)
+target_include_directories(ra_core_session_orchestrator PRIVATE "${DUSK_DIR}/include")
+target_link_libraries(ra_core_session_orchestrator PUBLIC
+    ra_core_account_state
+    ra_core_catalog_protocol
+    ra_core_start_session
+)
+ra_core_restricted_target(ra_core_session_orchestrator)
+
 add_library(ra_core_logical_disc STATIC disc/logical_disc.cpp)
 target_include_directories(ra_core_logical_disc PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}/disc"
@@ -255,11 +267,35 @@ if(BUILD_TESTING)
     add_test(NAME ra-core-catalog-protocol COMMAND ra_core_catalog_protocol_test)
     set_tests_properties(ra-core-catalog-protocol PROPERTIES WORKING_DIRECTORY "${DUSK_ROOT}")
 
+    add_executable(ra_core_session_orchestrator_test
+        tests/session_orchestrator_test.cpp
+        tests/account_secret_storage_fake.c
+        tests/catalog_persistent_storage_fake.c
+    )
+    target_include_directories(ra_core_session_orchestrator_test PRIVATE
+        "${DUSK_DIR}/include"
+        "${CMAKE_CURRENT_SOURCE_DIR}/mods/ra_core/src"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests"
+    )
+    target_link_libraries(ra_core_session_orchestrator_test PRIVATE
+        ra_core_session_orchestrator
+    )
+    ra_core_restricted_target(ra_core_session_orchestrator_test)
+    if(APPLE)
+        target_link_options(ra_core_session_orchestrator_test PRIVATE -Wl,-dead_strip)
+    elseif(UNIX)
+        target_link_options(ra_core_session_orchestrator_test PRIVATE -Wl,--gc-sections)
+    endif()
+    add_test(NAME ra-core-session-orchestrator COMMAND ra_core_session_orchestrator_test)
+    set_tests_properties(ra-core-session-orchestrator PROPERTIES
+        WORKING_DIRECTORY "${DUSK_ROOT}")
+
     set_tests_properties(
         ra-core-session-kernel
         ra-core-runtime-shell
         ra-core-account-state
         ra-core-catalog-state
         ra-core-catalog-protocol
+        ra-core-session-orchestrator
         PROPERTIES TIMEOUT 30)
 endif()

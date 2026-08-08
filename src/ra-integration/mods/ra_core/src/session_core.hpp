@@ -52,6 +52,8 @@ class SessionCore {
   bool begin_authentication();
   bool authentication_rejected();
   bool authentication_accepted();
+  bool activate_offline_catalog();
+  bool block_catalog();
   std::optional<StartSessionEpoch> begin_start_session(protocol::AccountView account,
                                                         protocol::GameView game);
   void post_start_session_completion(std::uint64_t generation, int http_status,
