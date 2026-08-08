@@ -128,7 +128,7 @@ AwardResult parse_award_response(std::uint32_t expected, int status,
   output.new_player_score = response.new_player_score;
   output.new_player_score_softcore = response.new_player_score_softcore;
   output.achievements_remaining = response.achievements_remaining;
-  if (already && response.awarded_achievement_id == 0)
+  if (already && succeeded && response.awarded_achievement_id == 0)
     output.result = AwardResult::AlreadyAwarded;
   else if (already)
     output.result = AwardResult::InvalidResponse;
