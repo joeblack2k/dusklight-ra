@@ -4,6 +4,7 @@
 #include "mods/svc/disc.h"
 #include "mods/svc/host.h"
 #include "mods/svc/http.h"
+#include "mods/svc/ui.h"
 #include "account_secret_storage_fake.h"
 #include "catalog_persistent_storage_fake.h"
 
@@ -305,10 +306,77 @@ HttpService http_service{
     FakeHttp::cancel,
 };
 
+struct FakeUi {
+  UiService service{};
+  UiModsPanelDesc panel{};
+  std::vector<UiControlDesc> controls;
+  std::string text;
+  std::string status;
+  std::vector<UiElementHandle> handles;
+  unsigned register_count = 0;
+  ModResult register_result = MOD_OK;
+  ModResult add_result = MOD_OK;
+  ModResult text_result = MOD_OK;
+  ModResult set_text_result = MOD_OK;
+  UiElementHandle next_handle = 10;
+  unsigned set_text_calls = 0;
+
+  FakeUi() { reset(); }
+  static FakeUi& instance() { static FakeUi fake; return fake; }
+  static ModResult register_panel(ModContext*, const UiModsPanelDesc* value) {
+    auto& fake = instance();
+    ++fake.register_count;
+    if (value) fake.panel = *value;
+    return fake.register_result;
+  }
+  static ModResult add_text(ModContext*, UiElementHandle, const char* value,
+                            UiElementHandle* out) {
+    auto& fake = instance();
+    if (value) fake.text = value;
+    if (out) *out = fake.next_handle++;
+    fake.handles.push_back(out ? fake.next_handle - 1 : 0);
+    return fake.text_result;
+  }
+  static ModResult add_control(ModContext*, UiElementHandle, const UiControlDesc* value,
+                               UiElementHandle* out) {
+    auto& fake = instance();
+    if (value) fake.controls.push_back(*value);
+    if (out) *out = fake.next_handle++;
+    fake.handles.push_back(out ? fake.next_handle - 1 : 0);
+    return fake.add_result;
+  }
+  static ModResult set_text(ModContext*, UiElementHandle, const char* value) {
+    auto& fake = instance();
+    ++fake.set_text_calls;
+    fake.status = value ? value : "";
+    return fake.set_text_result;
+  }
+  void reset() {
+    panel = UI_MODS_PANEL_DESC_INIT;
+    controls.clear();
+    text.clear();
+    status.clear();
+    handles.clear();
+    register_count = 0;
+    register_result = add_result = text_result = set_text_result = MOD_OK;
+    next_handle = 10;
+    set_text_calls = 0;
+    service = {SERVICE_HEADER(UiService, UI_SERVICE_MAJOR, UI_SERVICE_MINOR),
+               register_panel, nullptr, add_text, nullptr, nullptr, add_control, set_text,
+               nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+               nullptr, nullptr, nullptr};
+  }
+  ModResult build(ModContext* context, UiElementHandle pane) {
+    ModError error = MOD_ERROR_INIT;
+    return panel.build ? panel.build(context, pane, panel.user_data, &error) : MOD_ERROR;
+  }
+};
+
+UiService& ui_service = FakeUi::instance().service;
 const RaAwardService* award_service() {
   const ModManifest* manifest = mod_get_manifest();
   CHECK(manifest != nullptr);
-  CHECK(manifest->import_count == 5);
+  CHECK(manifest->import_count == 6);
   CHECK(manifest->export_count == 1);
   CHECK(manifest->imports[0].major_version == HOST_SERVICE_MAJOR);
   CHECK(manifest->imports[1].major_version == DISC_SERVICE_MAJOR);
@@ -316,11 +384,14 @@ const RaAwardService* award_service() {
   CHECK(manifest->imports[3].major_version == PERSISTENT_STORAGE_SERVICE_MAJOR);
   CHECK(manifest->imports[4].major_version == SECRET_STORAGE_SERVICE_MAJOR);
   CHECK(manifest->imports[2].min_minor_version >= 1);
+  CHECK(manifest->imports[5].major_version == UI_SERVICE_MAJOR);
+  CHECK(manifest->imports[5].min_minor_version >= 1);
   CHECK(std::strcmp(manifest->imports[0].service_id, HOST_SERVICE_ID) == 0);
   CHECK(std::strcmp(manifest->imports[1].service_id, DISC_SERVICE_ID) == 0);
   CHECK(std::strcmp(manifest->imports[2].service_id, HTTP_SERVICE_ID) == 0);
   CHECK(std::strcmp(manifest->imports[3].service_id, PERSISTENT_STORAGE_SERVICE_ID) == 0);
   CHECK(std::strcmp(manifest->imports[4].service_id, SECRET_STORAGE_SERVICE_ID) == 0);
+  CHECK(std::strcmp(manifest->imports[5].service_id, UI_SERVICE_ID) == 0);
   CHECK(std::strcmp(manifest->exports[0].service_id, RA_AWARD_SERVICE_ID) == 0);
   CHECK(manifest->exports[0].major_version == RA_AWARD_SERVICE_MAJOR);
   CHECK(manifest->exports[0].minor_version == RA_AWARD_SERVICE_MINOR);
@@ -337,6 +408,8 @@ const RaAwardService* award_service() {
     if (std::strcmp(manifest->imports[index].service_id, SECRET_STORAGE_SERVICE_ID) == 0)
       *static_cast<const SecretStorageService**>(manifest->imports[index].slot) =
           &secret_fake.service;
+    if (std::strcmp(manifest->imports[index].service_id, UI_SERVICE_ID) == 0)
+      *static_cast<const UiService**>(manifest->imports[index].slot) = &ui_service;
   }
   return static_cast<const RaAwardService*>(manifest->exports[0].service);
 }
@@ -501,8 +574,7 @@ void test_abi_and_validation() {
   CHECK(RA_SESSION_SHUTTING_DOWN == 11);
   const RaAwardService* service = nullptr;
   initialize(service);
-  const auto hash = synthetic_hash();
-  const char* hashes[] = {hash.data()};
+  const char* hashes[] = {"0d02d0c796d09d6df9109ffba0dca877"};
   RaProviderDesc valid = descriptor(hashes, 1);
 
   RaProviderState small{};
@@ -1554,6 +1626,290 @@ void test_runtime_update_lifecycle_reconciliation() {
   catalog_persistent_storage_fake_destroy(&persistent_fake);
 }
 
+void test_runtime_login_ui() {
+  std::cerr << "running captured runtime login UI\n";
+  prepare_direct_runtime();
+  auto& fake = FakeUi::instance();
+  fake.reset();
+  account_secret_storage_fake_init(&secret_fake, core_context);
+  CHECK(catalog_persistent_storage_fake_init(&persistent_fake, core_context));
+
+  auto expect_ui_init_failure = [&](UiService service) {
+    FakeHost::instance().watcher = nullptr;
+    FakeHost::instance().watcher_data = nullptr;
+    RuntimeCore invalid(&host_service, &disc_service, &http_service,
+                        &persistent_fake.service, &secret_fake.service, core_context, &service);
+    CHECK(invalid.initialize() == MOD_UNAVAILABLE);
+    CHECK(FakeHost::instance().watcher == nullptr);
+  };
+
+  UiService invalid_ui = fake.service;
+  invalid_ui.header.struct_size =
+      offsetof(UiService, elem_set_text) + sizeof(UiService::elem_set_text) - 1;
+  expect_ui_init_failure(invalid_ui);
+  invalid_ui = fake.service;
+  ++invalid_ui.header.major_version;
+  expect_ui_init_failure(invalid_ui);
+  invalid_ui = fake.service;
+  invalid_ui.header.minor_version = UI_SERVICE_MINOR - 1;
+  expect_ui_init_failure(invalid_ui);
+  invalid_ui = fake.service;
+  invalid_ui.pane_add_control = nullptr;
+  expect_ui_init_failure(invalid_ui);
+  fake.register_result = MOD_ERROR;
+  expect_ui_init_failure(fake.service);
+  fake.reset();
+
+  RuntimeCore runtime(&host_service, &disc_service, &http_service,
+                      &persistent_fake.service, &secret_fake.service, core_context,
+                      &fake.service);
+  CHECK(runtime.initialize() == MOD_OK);
+  CHECK(fake.register_count == 1);
+  CHECK(fake.panel.struct_size == sizeof(UiModsPanelDesc));
+  CHECK(fake.panel.build != nullptr);
+  CHECK(fake.panel.update != nullptr);
+  CHECK(fake.build(other_context, 1) == MOD_UNAVAILABLE);
+  CHECK(fake.build(core_context, 0) == MOD_UNAVAILABLE);
+  CHECK(fake.build(core_context, 1) == MOD_OK);
+  CHECK(fake.controls.size() == 3);
+  CHECK(fake.controls[0].kind == UI_CONTROL_STRING);
+  CHECK(fake.controls[0].get && fake.controls[0].set);
+  CHECK(fake.controls[0].binding == UI_BINDING_CALLBACKS);
+  CHECK(fake.controls[0].max_length == AccountRecord::kUsernameMax);
+  CHECK(fake.controls[1].kind == UI_CONTROL_SECRET);
+  CHECK(fake.controls[1].get == nullptr && fake.controls[1].set);
+  CHECK(fake.controls[1].binding == UI_BINDING_CALLBACKS);
+  CHECK(fake.controls[1].config_var == 0);
+  CHECK(fake.controls[1].max_length == AccountRecord::kUsernameMax);
+  CHECK(fake.controls[2].kind == UI_CONTROL_BUTTON);
+  CHECK(fake.controls[2].on_pressed && fake.controls[2].is_disabled);
+  CHECK(fake.text == "Not signed in");
+
+  const char* hashes[] = {"0d02d0c796d09d6df9109ffba0dca877"};
+  RaProviderDesc matching = descriptor(hashes, 1);
+  std::uint64_t handle = 0;
+  CHECK(runtime.register_provider(provider_context, &matching, &handle) == MOD_OK);
+  std::memcpy(runtime.game_hash_, hashes[0], 33);
+  runtime.disc_generation_ = FakeDisc::instance().info.generation;
+  runtime.logical_size_ = FakeDisc::instance().info.logical_size;
+  std::memcpy(runtime.disc_id_, FakeDisc::instance().info.game_id, sizeof(runtime.disc_id_));
+  runtime.session_.state_ = SessionState::NeedsAuthentication;
+  FakeHttp::instance().pending.clear();
+
+  auto password_cleared = [&] {
+    return std::all_of(std::begin(runtime.login_password_), std::end(runtime.login_password_),
+                       [](char value) { return value == '\0'; });
+  };
+  UiControlValue value = UI_CONTROL_VALUE_INIT;
+  value.string_value = "user";
+  fake.controls[0].set(core_context, fake.controls[0].user_data, &value);
+  UiControlValue username_out = UI_CONTROL_VALUE_INIT;
+  fake.controls[0].get(core_context, fake.controls[0].user_data, &username_out);
+  CHECK(std::strcmp(username_out.string_value, "user") == 0);
+
+  value.string_value = "keep";
+  fake.controls[1].set(core_context, fake.controls[1].user_data, &value);
+  fake.controls[1].set(other_context, fake.controls[1].user_data, &value);
+  CHECK(std::strcmp(runtime.login_password_, "keep") == 0);
+  std::thread wrong_thread([&] {
+    UiControlValue wrong = UI_CONTROL_VALUE_INIT;
+    wrong.string_value = "wrong-thread";
+    fake.controls[1].set(core_context, fake.controls[1].user_data, &wrong);
+  });
+  wrong_thread.join();
+  CHECK(std::strcmp(runtime.login_password_, "keep") == 0);
+  fake.controls[1].set(core_context, fake.controls[1].user_data, nullptr);
+  CHECK(password_cleared());
+  std::string oversized(AccountRecord::kUsernameMax + 1, 'x');
+  value.string_value = oversized.c_str();
+  fake.controls[1].set(core_context, fake.controls[1].user_data, &value);
+  CHECK(password_cleared());
+
+  auto submit_login = [&](const char* username, const char* password) {
+    value.string_value = username;
+    fake.controls[0].set(core_context, fake.controls[0].user_data, &value);
+    value.string_value = password;
+    fake.controls[1].set(core_context, fake.controls[1].user_data, &value);
+    const std::size_t index = FakeHttp::instance().pending.size();
+    CHECK(!fake.controls[2].is_disabled(core_context, fake.controls[2].user_data));
+    fake.controls[2].on_pressed(core_context, fake.controls[2].user_data);
+    CHECK(FakeHttp::instance().pending.size() == index + 1);
+    CHECK(dusk::ra::core::protocol::valid_login_post_data(
+        FakeHttp::instance().pending[index].body));
+    CHECK(FakeHttp::instance().pending[index].body.find("&t=") == std::string::npos);
+    CHECK(password_cleared());
+    fake.controls[2].on_pressed(core_context, fake.controls[2].user_data);
+    CHECK(FakeHttp::instance().pending.size() == index + 1);
+    return index;
+  };
+
+  const unsigned initial_puts = secret_fake.put_calls;
+  std::size_t request_index = submit_login("user", "rejected-value");
+  FakeHttp::instance().deliver(request_index, HTTP_RESULT_OK, 200,
+      "{\"Success\":false,\"Error\":\"Rejected\"}");
+  CHECK(runtime.update() == MOD_OK);
+  CHECK(secret_fake.put_calls == initial_puts);
+  CHECK(std::strcmp(runtime.login_status_text_, "Sign-in rejected") == 0);
+  AccountView account_view;
+  CHECK(runtime.account_->view(&account_view) == AccountStateResult::NotFound);
+
+  fake.controls.clear();
+  fake.text.clear();
+  fake.handles.clear();
+  CHECK(fake.build(core_context, 2) == MOD_OK);
+  CHECK(fake.text == "Sign-in rejected");
+  CHECK(fake.controls.size() == 3);
+
+  request_index = submit_login("user", "unavailable-value");
+  FakeHttp::instance().deliver(request_index, HTTP_RESULT_UNAVAILABLE, 0, "");
+  CHECK(runtime.update() == MOD_OK);
+  CHECK(secret_fake.put_calls == initial_puts);
+  CHECK(std::strcmp(runtime.login_status_text_, "Sign-in failed") == 0);
+
+  request_index = submit_login("user", "malformed-value");
+  FakeHttp::instance().deliver(request_index, HTTP_RESULT_OK, 200, "{");
+  CHECK(runtime.update() == MOD_OK);
+  CHECK(secret_fake.put_calls == initial_puts);
+  CHECK(runtime.account_->view(&account_view) == AccountStateResult::NotFound);
+
+  secret_fake.put_result = SECRET_STORAGE_IO_ERROR;
+  request_index = submit_login("user", "storage-value");
+  const std::size_t before_storage_failure = FakeHttp::instance().pending.size();
+  FakeHttp::instance().deliver(request_index, HTTP_RESULT_OK, 200,
+      "{\"Success\":true,\"User\":\"user\",\"Token\":\"t\"}");
+  CHECK(runtime.update() == MOD_OK);
+  CHECK(FakeHttp::instance().pending.size() == before_storage_failure);
+  CHECK(runtime.account_->view(&account_view) == AccountStateResult::NotFound);
+  CHECK(std::strcmp(runtime.login_status_text_, "Sign-in storage failed") == 0);
+  secret_fake.put_result = SECRET_STORAGE_OK;
+
+  request_index = submit_login("user", "accepted-value");
+  const std::size_t before_success = FakeHttp::instance().pending.size();
+  FakeHttp::instance().deliver(request_index, HTTP_RESULT_OK, 200,
+      "{\"Success\":true,\"User\":\"user\",\"Token\":\"t\"}");
+  CHECK(runtime.update() == MOD_OK);
+  CHECK(FakeHttp::instance().pending.size() == before_success + 1);
+  CHECK(dusk::ra::core::protocol::valid_fetch_game_sets_post_data(
+      FakeHttp::instance().pending.back().body));
+  CHECK(runtime.account_->view(&account_view) == AccountStateResult::Ok);
+  CHECK(account_view.username_size == 4);
+  CHECK(std::memcmp(account_view.username, "user", 4) == 0);
+  CHECK(std::strcmp(runtime.login_status_text_, "Signed in") == 0);
+
+  runtime.session_.state_ = SessionState::NeedsAuthentication;
+  request_index = submit_login("other", "state-change-value");
+  runtime.session_.state_ = SessionState::FetchingCatalog;
+  const unsigned puts_before_state_change = secret_fake.put_calls;
+  FakeHttp::instance().deliver(request_index, HTTP_RESULT_OK, 200,
+      "{\"Success\":true,\"User\":\"other\",\"Token\":\"other-token\"}");
+  CHECK(runtime.update() == MOD_OK);
+  CHECK(secret_fake.put_calls == puts_before_state_change);
+  CHECK(runtime.account_->view(&account_view) == AccountStateResult::Ok);
+  CHECK(std::memcmp(account_view.username, "user", 4) == 0);
+  CHECK(std::strcmp(runtime.login_status_text_, "Sign-in unavailable") == 0);
+
+  runtime.session_.state_ = SessionState::Active;
+  value.string_value = "other";
+  fake.controls[0].set(core_context, fake.controls[0].user_data, &value);
+  value.string_value = "active-value";
+  fake.controls[1].set(core_context, fake.controls[1].user_data, &value);
+  const std::size_t before_active_press = FakeHttp::instance().pending.size();
+  CHECK(fake.controls[2].is_disabled(core_context, fake.controls[2].user_data));
+  fake.controls[2].on_pressed(core_context, fake.controls[2].user_data);
+  CHECK(FakeHttp::instance().pending.size() == before_active_press);
+  runtime.session_.state_ = SessionState::OfflineActive;
+  CHECK(fake.controls[2].is_disabled(core_context, fake.controls[2].user_data));
+
+  runtime.session_.state_ = SessionState::NeedsAuthentication;
+  runtime.login_generation_ = 100;
+  runtime.login_in_flight_ = true;
+  {
+    std::lock_guard<std::mutex> lock(runtime.completion_mutex_);
+    runtime.accepted_login_generation_ = 100;
+    runtime.login_completion_.reset();
+  }
+  dusk::ra::core::LoginTransportCompletion stale;
+  stale.generation = 99;
+  stale.result = dusk::ra::core::LoginTransportResult::Success;
+  runtime.post_login_completion(std::move(stale));
+  {
+    std::lock_guard<std::mutex> lock(runtime.completion_mutex_);
+    CHECK(!runtime.login_completion_);
+  }
+  dusk::ra::core::LoginTransportCompletion exact;
+  exact.generation = 100;
+  exact.result = dusk::ra::core::LoginTransportResult::Failed;
+  runtime.post_login_completion(std::move(exact));
+  dusk::ra::core::LoginTransportCompletion duplicate;
+  duplicate.generation = 100;
+  duplicate.result = dusk::ra::core::LoginTransportResult::Success;
+  runtime.post_login_completion(std::move(duplicate));
+  {
+    std::lock_guard<std::mutex> lock(runtime.completion_mutex_);
+    CHECK(runtime.login_completion_.has_value());
+    CHECK(runtime.login_completion_->result == dusk::ra::core::LoginTransportResult::Failed);
+  }
+  CHECK(runtime.update() == MOD_OK);
+  CHECK(std::strcmp(runtime.login_status_text_, "Sign-in failed") == 0);
+
+  runtime.session_.state_ = SessionState::NeedsAuthentication;
+  request_index = submit_login("late", "detach-value");
+  const unsigned puts_before_detach = secret_fake.put_calls;
+  runtime.on_lifecycle(core_context, provider_context, MOD_LIFECYCLE_DETACHED);
+  FakeHttp::instance().deliver(request_index, HTTP_RESULT_OK, 200,
+      "{\"Success\":true,\"User\":\"late\",\"Token\":\"late-token\"}");
+  CHECK(runtime.update() == MOD_OK);
+  CHECK(secret_fake.put_calls == puts_before_detach);
+  CHECK(!runtime.provider_);
+  CHECK(fake.controls[2].is_disabled(core_context, fake.controls[2].user_data));
+  CHECK(runtime.shutdown() == MOD_OK);
+
+  prepare_direct_runtime();
+  fake.reset();
+  FakeHttp::instance().reset();
+  RuntimeCore shutdown_runtime(&host_service, &disc_service, &http_service,
+                               &persistent_fake.service, &secret_fake.service, core_context,
+                               &fake.service);
+  CHECK(shutdown_runtime.initialize() == MOD_OK);
+  CHECK(fake.build(core_context, 3) == MOD_OK);
+  handle = 0;
+  CHECK(shutdown_runtime.register_provider(provider_context, &matching, &handle) == MOD_OK);
+  std::memcpy(shutdown_runtime.game_hash_, hashes[0], 33);
+  shutdown_runtime.session_.state_ = SessionState::NeedsAuthentication;
+  shutdown_runtime.login_generation_ = std::numeric_limits<std::uint64_t>::max();
+  value.string_value = "shutdown";
+  fake.controls[0].set(core_context, fake.controls[0].user_data, &value);
+  value.string_value = "max-value";
+  fake.controls[1].set(core_context, fake.controls[1].user_data, &value);
+  fake.controls[2].on_pressed(core_context, fake.controls[2].user_data);
+  CHECK(FakeHttp::instance().pending.empty());
+  CHECK(shutdown_runtime.login_generation_ == std::numeric_limits<std::uint64_t>::max());
+  CHECK(std::all_of(std::begin(shutdown_runtime.login_password_),
+                    std::end(shutdown_runtime.login_password_),
+                    [](char item) { return item == '\0'; }));
+  CHECK(!shutdown_runtime.forced_blocked_);
+  shutdown_runtime.login_generation_ = 0;
+  value.string_value = "shutdown";
+  fake.controls[0].set(core_context, fake.controls[0].user_data, &value);
+  value.string_value = "shutdown-value";
+  fake.controls[1].set(core_context, fake.controls[1].user_data, &value);
+  fake.controls[2].on_pressed(core_context, fake.controls[2].user_data);
+  CHECK(FakeHttp::instance().pending.size() == 1);
+  const unsigned puts_before_shutdown = secret_fake.put_calls;
+  CHECK(shutdown_runtime.shutdown() == MOD_OK);
+  FakeHttp::instance().deliver(0, HTTP_RESULT_OK, 200,
+      "{\"Success\":true,\"User\":\"shutdown\",\"Token\":\"shutdown-token\"}");
+  CHECK(secret_fake.put_calls == puts_before_shutdown);
+  {
+    std::lock_guard<std::mutex> lock(shutdown_runtime.completion_mutex_);
+    CHECK(!shutdown_runtime.login_completion_);
+    CHECK(shutdown_runtime.accepted_login_generation_ == 0);
+  }
+
+  account_secret_storage_fake_destroy(&secret_fake);
+  catalog_persistent_storage_fake_destroy(&persistent_fake);
+}
+
 }  // namespace
 
 int main() {
@@ -1570,6 +1926,7 @@ int main() {
   test_submit_fact_runtime();
   test_runtime_award_scheduler();
   test_runtime_update_lifecycle_reconciliation();
+  test_runtime_login_ui();
   if (failures != 0) {
     std::cerr << "ra-core runtime shell tests failed: " << failures << '\n';
     return 1;

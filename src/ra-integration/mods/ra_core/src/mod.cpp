@@ -4,6 +4,7 @@
 #include "mods/service.hpp"
 #include "mods/svc/disc.h"
 #include "mods/svc/host.h"
+#include "mods/svc/ui.h"
 
 #include <memory>
 #include <new>
@@ -14,6 +15,7 @@ IMPORT_SERVICE(DiscService, svc_disc);
 IMPORT_SERVICE_VERSION(HttpService, svc_http, 1);
 IMPORT_SERVICE(PersistentStorageService, svc_persistent);
 IMPORT_SERVICE(SecretStorageService, svc_secret);
+IMPORT_SERVICE_VERSION(UiService, svc_ui, 1);
 
 namespace {
 
@@ -64,9 +66,10 @@ extern "C" {
 
 MOD_EXPORT ModResult mod_initialize(ModError*) {
   if (runtime) return MOD_CONFLICT;
+  if (!svc_ui) return MOD_UNAVAILABLE;
   try {
     runtime = std::make_unique<dusk::ra::core::RuntimeCore>(
-        svc_host, svc_disc, svc_http, svc_persistent, svc_secret, mod_ctx);
+        svc_host, svc_disc, svc_http, svc_persistent, svc_secret, mod_ctx, svc_ui);
   } catch (const std::bad_alloc&) {
     return MOD_ERROR;
   }

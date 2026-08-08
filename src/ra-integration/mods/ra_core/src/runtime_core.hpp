@@ -9,12 +9,14 @@
 #include "start_session_transport.hpp"
 #include "session_core.hpp"
 #include "intent_store.hpp"
+#include "login_transport.hpp"
 
 #include "mods/svc/disc.h"
 #include "mods/svc/host.h"
 #include "mods/svc/http.h"
 #include "mods/svc/persistent_storage.h"
 #include "mods/svc/secret_storage.h"
+#include "mods/svc/ui.h"
 
 #include <atomic>
 #include <cstdint>
@@ -26,11 +28,11 @@
 
 namespace dusk::ra::core {
 
-class RuntimeCore {
+class RuntimeCore final : public LoginTransportSink {
  public:
   RuntimeCore(const HostService* host, const DiscService* disc, const HttpService* http,
               const PersistentStorageService* persistent, const SecretStorageService* secret,
-              ModContext* core_context);
+              ModContext* core_context, const UiService* ui = nullptr);
   ~RuntimeCore();
 
   ModResult initialize();
@@ -43,6 +45,7 @@ class RuntimeCore {
   ModResult update();
   ModResult shutdown();
   void on_lifecycle(ModContext* context, ModContext* subject, ModLifecycleEvent event);
+  void post_login_completion(LoginTransportCompletion completion) noexcept override;
 
  private:
   struct Provider {
@@ -75,6 +78,8 @@ class RuntimeCore {
 
   bool on_creator_thread() const noexcept;
   bool valid_runtime_services() const noexcept;
+  bool valid_ui_service() const noexcept;
+  bool valid_ui_context(ModContext* context) const noexcept;
   bool valid_descriptor(const RaProviderDesc& descriptor) const noexcept;
   bool valid_disc_info(const DiscInfo& info) const noexcept;
   bool increment_provider_generation();
@@ -95,6 +100,17 @@ class RuntimeCore {
   bool matches_provider_hash(const char hash[33]) const;
   RaSessionState public_state(SessionState state) const noexcept;
   void run_job(Job job);
+  bool register_login_panel();
+  static ModResult build_login_panel(ModContext*, UiElementHandle, void*, ModError*);
+  static ModResult update_login_panel(ModContext*, void*, ModError*);
+  static void get_username(ModContext*, void*, UiControlValue*);
+  static void set_username(ModContext*, void*, const UiControlValue*);
+  static void set_password(ModContext*, void*, const UiControlValue*);
+  static void press_sign_in(ModContext*, void*);
+  static bool sign_in_disabled(ModContext*, void*);
+  void set_login_status(const char*);
+  void consume_login_completion();
+  void invalidate_login() noexcept;
 
   const std::thread::id creator_thread_;
   const HostService* const host_;
@@ -103,6 +119,7 @@ class RuntimeCore {
   const PersistentStorageService* const persistent_;
   const SecretStorageService* const secret_;
   ModContext* const core_context_;
+  const UiService* const ui_;
   SessionCore session_;
   mutable std::mutex completion_mutex_;
   std::optional<Completion> completion_;
@@ -115,6 +132,15 @@ class RuntimeCore {
   std::uint64_t lifecycle_handle_ = 0;
   std::uint64_t next_handle_ = 1;
   std::uint64_t provider_generation_ = 0;
+  std::uint64_t login_generation_ = 0;
+  bool login_in_flight_ = false;
+  char login_username_[AccountRecord::kUsernameMax + 1] = {};
+  char login_password_[AccountRecord::kUsernameMax + 1] = {};
+  char login_status_text_[64] = "Not signed in";
+  UiElementHandle login_status_ = 0;
+  std::optional<LoginTransportCompletion> login_completion_;
+  std::uint64_t accepted_login_generation_ = 0;
+  std::unique_ptr<LoginTransport> login_transport_;
   std::optional<Provider> provider_;
   std::unique_ptr<AccountState> account_;
   std::unique_ptr<CatalogState> catalog_;

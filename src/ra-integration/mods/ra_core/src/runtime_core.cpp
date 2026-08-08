@@ -16,9 +16,15 @@ extern "C" {
 #include <new>
 #include <system_error>
 #include <utility>
+#include <string_view>
 
 namespace dusk::ra::core {
 namespace {
+
+void wipe_secret(char* value, std::size_t size) noexcept {
+  volatile char* target = value;
+  while (size--) *target++ = '\0';
+}
 
 bool is_lower_hex_hash(const char* hash) {
   if (!hash) return false;
@@ -131,14 +137,16 @@ class DiscAdapter {
 
 RuntimeCore::RuntimeCore(const HostService* host, const DiscService* disc, const HttpService* http,
                          const PersistentStorageService* persistent,
-                         const SecretStorageService* secret, ModContext* core_context)
+                         const SecretStorageService* secret, ModContext* core_context,
+                         const UiService* ui)
     : creator_thread_(std::this_thread::get_id()),
       host_(host),
       disc_(disc),
       http_(http),
       persistent_(persistent),
       secret_(secret),
-      core_context_(core_context) {}
+      core_context_(core_context),
+      ui_(ui) {}
 
 RuntimeCore::~RuntimeCore() {
   cancelled_.store(true, std::memory_order_release);
@@ -147,6 +155,7 @@ RuntimeCore::~RuntimeCore() {
     accepting_posts_ = false;
     completion_.reset();
   }
+  invalidate_login();
   if (worker_.joinable()) worker_.join();
 }
 
@@ -176,9 +185,24 @@ bool RuntimeCore::valid_runtime_services() const noexcept {
          secret_->get && secret_->free && secret_->put && secret_->remove;
 }
 
+bool RuntimeCore::valid_ui_service() const noexcept {
+  constexpr std::size_t required_size =
+      offsetof(UiService, elem_set_text) + sizeof(UiService::elem_set_text);
+  return ui_ && ui_->header.struct_size >= required_size &&
+         ui_->header.major_version == UI_SERVICE_MAJOR &&
+         ui_->header.minor_version >= UI_SERVICE_MINOR &&
+         ui_->register_mods_panel && ui_->pane_add_text && ui_->pane_add_control &&
+         ui_->elem_set_text;
+}
+
+bool RuntimeCore::valid_ui_context(ModContext* context) const noexcept {
+  return on_creator_thread() && context == core_context_ && initialized_ && valid_ui_service();
+}
+
 ModResult RuntimeCore::initialize() {
   if (!on_creator_thread()) return MOD_UNAVAILABLE;
-  if (initialized_ || !valid_runtime_services()) return MOD_UNAVAILABLE;
+  if (initialized_ || !valid_runtime_services() || (ui_ && !valid_ui_service()))
+    return MOD_UNAVAILABLE;
   if (!session_.enable()) return MOD_ERROR;
 
   std::uint64_t watcher = 0;
@@ -189,11 +213,28 @@ ModResult RuntimeCore::initialize() {
   }
 
   lifecycle_handle_ = watcher;
+  try {
+    login_transport_ = std::make_unique<LoginTransport>(*this, core_context_, *http_);
+    if (!login_transport_->ready()) throw std::bad_alloc();
+  } catch (...) {
+    initialized_ = false;
+    host_->unwatch_mod_lifecycle(core_context_, lifecycle_handle_);
+    lifecycle_handle_ = 0;
+    session_.shutdown();
+    return MOD_UNAVAILABLE;
+  }
+  initialized_ = true;
+  if (ui_ && !register_login_panel()) {
+    initialized_ = false;
+    host_->unwatch_mod_lifecycle(core_context_, lifecycle_handle_);
+    lifecycle_handle_ = 0;
+    session_.shutdown();
+    return MOD_UNAVAILABLE;
+  }
   {
     std::lock_guard<std::mutex> lock(completion_mutex_);
     accepting_posts_ = true;
   }
-  initialized_ = true;
   return MOD_OK;
 }
 
@@ -258,6 +299,7 @@ void RuntimeCore::invalidate_transports() noexcept {
 }
 
 bool RuntimeCore::clear_provider(bool shutdown_orchestrator) {
+  invalidate_login();
   invalidate_transports();
   bool result = true;
   if (orchestrator_) {
@@ -275,6 +317,203 @@ bool RuntimeCore::clear_provider(bool shutdown_orchestrator) {
   provider_.reset();
   clear_presented_disc();
   return result;
+}
+
+void RuntimeCore::invalidate_login() noexcept {
+  if (login_generation_ != std::numeric_limits<std::uint64_t>::max()) ++login_generation_;
+  login_in_flight_ = false;
+  wipe_secret(login_password_, sizeof(login_password_));
+  if (login_transport_) login_transport_->invalidate();
+  std::lock_guard<std::mutex> lock(completion_mutex_);
+  login_completion_.reset();
+  accepted_login_generation_ = 0;
+}
+
+void RuntimeCore::post_login_completion(LoginTransportCompletion completion) noexcept {
+  std::lock_guard<std::mutex> lock(completion_mutex_);
+  if (accepting_posts_ && !login_completion_ && accepted_login_generation_ != 0 &&
+      completion.generation == accepted_login_generation_)
+    login_completion_ = std::move(completion);
+}
+
+void RuntimeCore::set_login_status(const char* status) {
+  const char* value = status ? status : "";
+  const std::size_t size = std::min(std::strlen(value), sizeof(login_status_text_) - 1);
+  std::memcpy(login_status_text_, value, size);
+  login_status_text_[size] = '\0';
+  if (login_status_ && ui_) ui_->elem_set_text(core_context_, login_status_, login_status_text_);
+}
+
+bool RuntimeCore::sign_in_disabled(ModContext* context, void* user_data) {
+  auto* runtime = static_cast<RuntimeCore*>(user_data);
+  if (!runtime || !runtime->valid_ui_context(context)) return true;
+  const SessionSnapshot snapshot = runtime->session_.snapshot();
+  return !runtime->provider_ || !runtime->account_ || !runtime->orchestrator_ ||
+         !runtime->login_transport_ || snapshot.state != SessionState::NeedsAuthentication ||
+         runtime->login_generation_ == std::numeric_limits<std::uint64_t>::max() ||
+         !is_lower_hex_hash(runtime->game_hash_) || runtime->login_in_flight_ ||
+         runtime->login_username_[0] == '\0' || runtime->login_password_[0] == '\0';
+}
+
+void RuntimeCore::get_username(ModContext* context, void* user_data, UiControlValue* out) {
+  auto* runtime = static_cast<RuntimeCore*>(user_data);
+  if (!runtime || !runtime->valid_ui_context(context) || !out ||
+      out->struct_size < sizeof(UiControlValue)) return;
+  *out = UI_CONTROL_VALUE_INIT;
+  out->string_value = runtime->login_username_;
+}
+
+void RuntimeCore::set_username(ModContext* context, void* user_data, const UiControlValue* value) {
+  auto* runtime = static_cast<RuntimeCore*>(user_data);
+  if (!runtime || !runtime->valid_ui_context(context)) return;
+  std::memset(runtime->login_username_, 0, sizeof(runtime->login_username_));
+  if (!value || value->struct_size < sizeof(UiControlValue) || !value->string_value) return;
+  const std::size_t size = strnlen(value->string_value, AccountRecord::kUsernameMax + 1);
+  if (size <= AccountRecord::kUsernameMax) {
+    std::memcpy(runtime->login_username_, value->string_value, size);
+    runtime->login_username_[size] = '\0';
+  }
+}
+
+void RuntimeCore::set_password(ModContext* context, void* user_data, const UiControlValue* value) {
+  auto* runtime = static_cast<RuntimeCore*>(user_data);
+  if (!runtime || !runtime->valid_ui_context(context)) return;
+  wipe_secret(runtime->login_password_, sizeof(runtime->login_password_));
+  if (!value || value->struct_size < sizeof(UiControlValue) || !value->string_value) return;
+  const std::size_t size = strnlen(value->string_value, AccountRecord::kUsernameMax + 1);
+  if (size <= AccountRecord::kUsernameMax) {
+    std::memcpy(runtime->login_password_, value->string_value, size);
+  }
+}
+
+void RuntimeCore::press_sign_in(ModContext* context, void* user_data) {
+  auto* runtime = static_cast<RuntimeCore*>(user_data);
+  if (!runtime || !runtime->valid_ui_context(context)) return;
+  if (runtime->login_generation_ == std::numeric_limits<std::uint64_t>::max()) {
+    runtime->invalidate_login();
+    runtime->set_login_status("Sign-in unavailable");
+    return;
+  }
+  if (sign_in_disabled(context, user_data)) return;
+  protocol::OwnedRequest request;
+  const std::uint64_t generation = ++runtime->login_generation_;
+  {
+    std::lock_guard<std::mutex> lock(runtime->completion_mutex_);
+    runtime->login_completion_.reset();
+    runtime->accepted_login_generation_ = generation;
+  }
+  const auto result = protocol::build_login_request(
+      runtime->login_username_, runtime->login_password_, request);
+  wipe_secret(runtime->login_password_, sizeof(runtime->login_password_));
+  if (result != protocol::ProtocolResult::Ok) {
+    {
+      std::lock_guard<std::mutex> lock(runtime->completion_mutex_);
+      runtime->accepted_login_generation_ = 0;
+    }
+    runtime->set_login_status("Sign-in failed");
+    return;
+  }
+  runtime->login_in_flight_ = true;
+  runtime->set_login_status("Signing in");
+  if (!runtime->login_transport_->submit({generation, std::move(request)})) {
+    runtime->login_in_flight_ = false;
+    {
+      std::lock_guard<std::mutex> lock(runtime->completion_mutex_);
+      runtime->accepted_login_generation_ = 0;
+    }
+    runtime->set_login_status("Sign-in unavailable");
+  }
+}
+
+ModResult RuntimeCore::build_login_panel(
+    ModContext* context, UiElementHandle pane, void* user_data, ModError*) {
+  auto* runtime = static_cast<RuntimeCore*>(user_data);
+  if (!runtime || !runtime->valid_ui_context(context) || !pane) return MOD_UNAVAILABLE;
+  runtime->login_status_ = 0;
+  UiControlDesc username = UI_CONTROL_DESC_INIT;
+  username.kind = UI_CONTROL_STRING;
+  username.label = "Username";
+  username.binding = UI_BINDING_CALLBACKS;
+  username.get = get_username;
+  username.set = set_username;
+  username.user_data = runtime;
+  username.max_length = AccountRecord::kUsernameMax;
+  UiControlDesc password = UI_CONTROL_DESC_INIT;
+  password.kind = UI_CONTROL_SECRET;
+  password.label = "Password";
+  password.binding = UI_BINDING_CALLBACKS;
+  password.set = set_password;
+  password.user_data = runtime;
+  password.max_length = AccountRecord::kUsernameMax;
+  UiControlDesc button = UI_CONTROL_DESC_INIT;
+  button.kind = UI_CONTROL_BUTTON;
+  button.label = "Sign in";
+  button.on_pressed = press_sign_in;
+  button.is_disabled = sign_in_disabled;
+  button.user_data = runtime;
+  UiElementHandle ignored = 0;
+  if (runtime->ui_->pane_add_control(runtime->core_context_, pane, &username, &ignored) != MOD_OK ||
+      runtime->ui_->pane_add_control(runtime->core_context_, pane, &password, &ignored) != MOD_OK ||
+      runtime->ui_->pane_add_control(runtime->core_context_, pane, &button, &ignored) != MOD_OK ||
+      runtime->ui_->pane_add_text(runtime->core_context_, pane, runtime->login_status_text_,
+                                  &runtime->login_status_) != MOD_OK)
+    return MOD_ERROR;
+  return MOD_OK;
+}
+
+ModResult RuntimeCore::update_login_panel(ModContext* context, void* user_data, ModError*) {
+  auto* runtime = static_cast<RuntimeCore*>(user_data);
+  if (!runtime || !runtime->valid_ui_context(context)) return MOD_UNAVAILABLE;
+  return MOD_OK;
+}
+
+bool RuntimeCore::register_login_panel() {
+  UiModsPanelDesc panel = UI_MODS_PANEL_DESC_INIT;
+  panel.build = build_login_panel;
+  panel.update = update_login_panel;
+  panel.user_data = this;
+  return ui_->register_mods_panel(core_context_, &panel) == MOD_OK;
+}
+
+void RuntimeCore::consume_login_completion() {
+  std::optional<LoginTransportCompletion> completion;
+  {
+    std::lock_guard<std::mutex> lock(completion_mutex_);
+    if (login_completion_) {
+      completion = std::move(login_completion_);
+      login_completion_.reset();
+      accepted_login_generation_ = 0;
+    }
+  }
+  if (!completion || completion->generation != login_generation_ || !login_in_flight_) return;
+  login_in_flight_ = false;
+  if (completion->result != LoginTransportResult::Success) {
+    set_login_status(completion->result == LoginTransportResult::Rejected ? "Sign-in rejected"
+                                                                            : "Sign-in failed");
+    return;
+  }
+  const SessionSnapshot snapshot = session_.snapshot();
+  if (!provider_ || !account_ || !orchestrator_ ||
+      snapshot.state != SessionState::NeedsAuthentication || !is_lower_hex_hash(game_hash_)) {
+    set_login_status("Sign-in unavailable");
+    return;
+  }
+  if (account_->store(std::move(completion->account)) != AccountStateResult::Ok) {
+    set_login_status("Sign-in storage failed");
+    return;
+  }
+  auto outcome = orchestrator_->begin({provider_->game_id, std::string_view(game_hash_)});
+  if (outcome.result == OrchestratorBeginResult::RequestReady && outcome.catalog &&
+      catalog_transport_ && catalog_transport_->submit(std::move(*outcome.catalog))) {
+    set_login_status("Signed in");
+    return;
+  }
+  if (outcome.result == OrchestratorBeginResult::NeedsAuthentication) {
+    set_login_status("Signed in");
+    return;
+  }
+  force_blocked();
+  set_login_status("Sign-in unavailable");
 }
 
 bool RuntimeCore::build_intent_identity(IntentStoreIdentity& identity) const noexcept {
@@ -688,6 +927,7 @@ void RuntimeCore::consume_completion(const DiscInfo& current_info) {
 ModResult RuntimeCore::update() {
   if (!on_creator_thread() || !initialized_) return MOD_UNAVAILABLE;
   join_completed_worker();
+  consume_login_completion();
   if (!provider_ || forced_blocked_) return MOD_OK;
 
   const SessionSnapshot snapshot = session_.snapshot();
