@@ -9,11 +9,20 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 get_filename_component(DUSK_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABSOLUTE)
 set(RCHEEVOS_ROOT "${DUSK_ROOT}/third_party/rcheevos")
 
-if(NOT APPLE OR NOT EXISTS "${RCHEEVOS_ROOT}/include/rc_api_user.h")
-  message(FATAL_ERROR "ra-catalog requires macOS SDK CommonCrypto and pinned rcheevos")
+if(NOT EXISTS "${RCHEEVOS_ROOT}/include/rc_api_user.h")
+  message(FATAL_ERROR "ra-catalog requires pinned rcheevos")
 endif()
 
 find_package(CURL REQUIRED)
+set(RA_CORE_SOURCE "${DUSK_ROOT}/src/ra-integration/mods/ra_core/src")
+
+add_library(ra_catalog_common STATIC
+  "${RA_CORE_SOURCE}/sha256.cpp"
+  "${RA_CORE_SOURCE}/protocol/raw_catalog_enums.cpp"
+)
+target_compile_options(ra_catalog_common PRIVATE -ffunction-sections -fdata-sections)
+target_include_directories(ra_catalog_common PUBLIC "${RA_CORE_SOURCE}")
+
 add_library(rcheevos_catalog STATIC
   "${RCHEEVOS_ROOT}/src/rc_compat.c"
   "${RCHEEVOS_ROOT}/src/rcheevos/format.c"
@@ -39,7 +48,7 @@ target_include_directories(ra_catalog_lib PRIVATE
   "${RCHEEVOS_ROOT}/src"
   "${RCHEEVOS_ROOT}/src/rapi"
 )
-target_link_libraries(ra_catalog_lib PUBLIC rcheevos_catalog CURL::libcurl)
+target_link_libraries(ra_catalog_lib PUBLIC ra_catalog_common rcheevos_catalog CURL::libcurl)
 
 add_library(ra_catalog_test_lib STATIC catalog.cpp)
 target_compile_definitions(ra_catalog_test_lib PRIVATE DUSK_RA_CATALOG_TESTING)
@@ -50,7 +59,7 @@ target_include_directories(ra_catalog_test_lib PRIVATE
   "${RCHEEVOS_ROOT}/src"
   "${RCHEEVOS_ROOT}/src/rapi"
 )
-target_link_libraries(ra_catalog_test_lib PUBLIC rcheevos_catalog CURL::libcurl)
+target_link_libraries(ra_catalog_test_lib PUBLIC ra_catalog_common rcheevos_catalog CURL::libcurl)
 
 add_executable(ra-catalog main.cpp)
 target_link_libraries(ra-catalog PRIVATE ra_catalog_lib)

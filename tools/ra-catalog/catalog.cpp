@@ -1,6 +1,8 @@
 #include "catalog.hpp"
 
-#include <CommonCrypto/CommonDigest.h>
+#include "protocol/raw_catalog_enums.hpp"
+#include "sha256.hpp"
+
 #include <curl/curl.h>
 
 extern "C" {
@@ -485,156 +487,6 @@ void sort_catalog(Catalog& catalog) {
   }
 }
 
-void skip_json_space(const std::string& input, size_t& offset) {
-  while (offset < input.size() && ascii_space(static_cast<unsigned char>(input[offset])))
-    ++offset;
-}
-
-bool parse_json_string(const std::string& input, size_t& offset, std::string& value) {
-  if (offset >= input.size() || input[offset++] != '"')
-    return false;
-  while (offset < input.size()) {
-    const char character = input[offset++];
-    if (character == '"')
-      return true;
-    if (static_cast<unsigned char>(character) < 0x20)
-      return false;
-    if (character != '\\') {
-      value.push_back(character);
-      continue;
-    }
-    if (offset >= input.size())
-      return false;
-    const char escaped = input[offset++];
-    if (escaped == 'u') {
-      if (offset + 4 > input.size())
-        return false;
-      for (size_t index = 0; index < 4; ++index) {
-        unsigned char ignored = 0;
-        if (!hex_value(input[offset + index], ignored))
-          return false;
-      }
-      offset += 4;
-      value.push_back('?');
-    } else if (escaped == '"' || escaped == '\\' || escaped == '/' || escaped == 'b' ||
-               escaped == 'f' || escaped == 'n' || escaped == 'r' || escaped == 't') {
-      value.push_back(escaped == 'n' ? '\n' : escaped == 'r' ? '\r' : escaped == 't' ? '\t' : escaped);
-    } else {
-      return false;
-    }
-  }
-  return false;
-}
-
-bool parse_json_uint(const std::string& input, size_t& offset, uint32_t& value) {
-  const size_t start = offset;
-  uint64_t result = 0;
-  while (offset < input.size() && input[offset] >= '0' && input[offset] <= '9') {
-    result = result * 10 + static_cast<uint64_t>(input[offset++] - '0');
-    if (result > UINT32_MAX)
-      return false;
-  }
-  if (start == offset)
-    return false;
-  value = static_cast<uint32_t>(result);
-  return true;
-}
-
-bool validate_raw_enum_value(const std::string& input, size_t& offset);
-
-bool validate_raw_enum_object(const std::string& input, size_t& offset) {
-  if (offset >= input.size() || input[offset++] != '{')
-    return false;
-  bool has_set = false;
-  bool has_flags = false;
-  bool has_type = false;
-  uint32_t flags = 0;
-  std::string type;
-  skip_json_space(input, offset);
-  while (offset < input.size() && input[offset] != '}') {
-    std::string key;
-    if (!parse_json_string(input, offset, key))
-      return false;
-    skip_json_space(input, offset);
-    if (offset >= input.size() || input[offset++] != ':')
-      return false;
-    skip_json_space(input, offset);
-    if (key == "AchievementSetId") {
-      uint32_t ignored = 0;
-      if (!parse_json_uint(input, offset, ignored))
-        return false;
-      has_set = true;
-    } else if (key == "Flags") {
-      if (!parse_json_uint(input, offset, flags))
-        return false;
-      has_flags = true;
-    } else if (key == "Type") {
-      if (!parse_json_string(input, offset, type))
-        return false;
-      has_type = true;
-    } else if (!validate_raw_enum_value(input, offset)) {
-      return false;
-    }
-    skip_json_space(input, offset);
-    if (offset < input.size() && input[offset] == ',') {
-      ++offset;
-      skip_json_space(input, offset);
-    } else {
-      break;
-    }
-  }
-  if (offset >= input.size() || input[offset++] != '}')
-    return false;
-  if (has_set)
-    return has_type && (type == "core" || type == "bonus" || type == "specialty" || type == "exclusive");
-  if (has_flags)
-    return (flags == RC_ACHIEVEMENT_CATEGORY_CORE || flags == RC_ACHIEVEMENT_CATEGORY_UNOFFICIAL) &&
-           (!has_type || type.empty() || type == "progression" || type == "missable" ||
-            type == "win_condition");
-  return true;
-}
-
-bool validate_raw_enum_value(const std::string& input, size_t& offset) {
-  skip_json_space(input, offset);
-  if (offset >= input.size())
-    return false;
-  if (input[offset] == '{')
-    return validate_raw_enum_object(input, offset);
-  if (input[offset] == '[') {
-    ++offset;
-    skip_json_space(input, offset);
-    while (offset < input.size() && input[offset] != ']') {
-      if (!validate_raw_enum_value(input, offset))
-        return false;
-      skip_json_space(input, offset);
-      if (offset < input.size() && input[offset] == ',') {
-        ++offset;
-        skip_json_space(input, offset);
-      } else {
-        break;
-      }
-    }
-    return offset < input.size() && input[offset++] == ']';
-  }
-  if (input[offset] == '"') {
-    std::string ignored;
-    return parse_json_string(input, offset, ignored);
-  }
-  const size_t start = offset;
-  while (offset < input.size() && input[offset] != ',' && input[offset] != '}' && input[offset] != ']' &&
-         !ascii_space(static_cast<unsigned char>(input[offset])))
-    ++offset;
-  return start != offset;
-}
-
-bool valid_raw_catalog_enums(const std::string& input) {
-  size_t offset = 0;
-  if (!validate_raw_enum_value(input, offset))
-    return false;
-  skip_json_space(input, offset);
-  return offset == input.size();
-}
-
 std::string make_patch(const std::string& old_value, const std::string& new_value) {
   if (old_value == new_value)
     return "";
@@ -978,7 +830,7 @@ Catalog fetch_catalog(const std::string& username, std::string& token, HttpTrans
   HttpResponse response = transport.post(url, content_type, post);
   rc_api_server_response_t server_response {response.body.data(), response.body.size(),
                                             static_cast<int>(response.status)};
-  if (!valid_raw_catalog_enums(response.body))
+  if (!dusk::ra::core::protocol::valid_raw_catalog_enums(response.body))
     fail("response");
   SecureFetchResponse parsed;
   parsed.initialized = true;
@@ -1194,20 +1046,11 @@ bool valid_catalog_form_body(const std::string& body) {
 }
 
 std::string sha256_hex(const std::string& value) {
-  std::array<unsigned char, CC_SHA256_DIGEST_LENGTH> digest {};
-  CC_SHA256(value.data(), static_cast<CC_LONG>(value.size()), digest.data());
-  static constexpr char kHex[] = "0123456789abcdef";
-  std::string output;
-  output.reserve(digest.size() * 2);
-  for (unsigned char byte : digest) {
-    output.push_back(kHex[byte >> 4]);
-    output.push_back(kHex[byte & 0x0F]);
-  }
-  return output;
+  return dusk::ra::core::sha256_hex(value.data(), value.size());
 }
 
 Catalog parse_catalog_response(const std::string& body, long http_status) {
-  if (!valid_raw_catalog_enums(body))
+  if (!dusk::ra::core::protocol::valid_raw_catalog_enums(body))
     fail("response");
   rc_api_server_response_t server_response {body.data(), body.size(), static_cast<int>(http_status)};
   SecureFetchResponse parsed;

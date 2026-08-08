@@ -107,6 +107,7 @@ class CatalogState {
   CatalogStateResult view(CatalogView* out) const noexcept;
   CatalogStateResult remove() noexcept;
   CatalogStateResult shutdown() noexcept;
+  static CatalogStateResult validate(const CatalogSnapshot& candidate) noexcept;
 
  private:
   CatalogStateResult load_impl();

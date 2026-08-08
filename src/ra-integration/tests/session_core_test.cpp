@@ -1,4 +1,5 @@
 #include "protocol/rcheevos_protocol.hpp"
+#include "registry_token.hpp"
 
 #include <cstdint>
 #include <atomic>
@@ -18,16 +19,6 @@
 #undef private
 
 #include "start_session_transport.hpp"
-
-namespace dusk::ra::core {
-
-struct StartSessionTransportTestAccess {
-  static void exhaust_registry() noexcept {
-    StartSessionTransport::exhaust_registry_for_test();
-  }
-};
-
-}  // namespace dusk::ra::core
 
 namespace {
 
@@ -575,19 +566,15 @@ void test_transport_validation_rejects_without_begin() {
   CHECK(fake.begin_calls == 0);
 }
 
-void test_transport_registry_exhaustion() {
-  SessionCore core;
-  FakeHttpService fake;
-  StartSessionTransport transport(core, nullptr, fake.service);
-  enter_fetching_catalog(core);
-  auto epoch = core.begin_start_session(kAccount, kGame);
-  CHECK(epoch.has_value());
-  dusk::ra::core::StartSessionTransportTestAccess::exhaust_registry();
-  CHECK(!transport.submit(std::move(*epoch)));
-  CHECK(fake.begin_calls == 0);
-  CHECK(core.pump());
-  CHECK(core.snapshot().state == SessionState::Blocked);
-  CHECK(!core.pump());
+void test_registry_token_exhaustion() {
+  std::uintptr_t next = 0;
+  CHECK(dusk::ra::core::take_registry_token(next) == 0);
+  CHECK(next == 0);
+  next = std::numeric_limits<std::uintptr_t>::max();
+  CHECK(dusk::ra::core::take_registry_token(next) == std::numeric_limits<std::uintptr_t>::max());
+  CHECK(next == 0);
+  CHECK(dusk::ra::core::take_registry_token(next) == 0);
+  CHECK(next == 0);
 }
 
 void test_worker_and_completion_rejection() {
@@ -705,8 +692,8 @@ int main() {
   test_transport_worker_completion();
   std::cout << "running transport validation\n";
   test_transport_validation_rejects_without_begin();
-  std::cout << "running transport registry exhaustion\n";
-  test_transport_registry_exhaustion();
+  std::cout << "running registry token exhaustion\n";
+  test_registry_token_exhaustion();
   std::cout << "running worker completion ownership\n";
   test_worker_and_completion_rejection();
   std::cout << "running rejected response and shutdown handling\n";

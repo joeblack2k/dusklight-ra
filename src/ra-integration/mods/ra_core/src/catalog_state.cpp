@@ -597,6 +597,19 @@ CatalogStateResult CatalogState::store(const CatalogSnapshot& candidate) noexcep
   }
 }
 
+CatalogStateResult CatalogState::validate(const CatalogSnapshot& candidate) noexcept {
+  try {
+    const Validation validation = validate_snapshot(candidate, false, nullptr);
+    if (validation == Validation::Invalid) return CatalogStateResult::InvalidArgument;
+    if (validation == Validation::TooLarge) return CatalogStateResult::TooLarge;
+    return CatalogStateResult::Ok;
+  } catch (const std::bad_alloc&) {
+    return CatalogStateResult::IoError;
+  } catch (...) {
+    return CatalogStateResult::IoError;
+  }
+}
+
 CatalogStateResult CatalogState::store_impl(const CatalogSnapshot& candidate) {
   if (!valid_storage()) return CatalogStateResult::Unavailable;
   std::size_t encoded_size = 0;

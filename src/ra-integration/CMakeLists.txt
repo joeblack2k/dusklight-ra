@@ -102,6 +102,40 @@ target_include_directories(ra_core_catalog_state PUBLIC mods/ra_core/src)
 target_include_directories(ra_core_catalog_state PRIVATE "${DUSK_DIR}/include")
 ra_core_restricted_target(ra_core_catalog_state)
 
+add_library(rcheevos_catalog_protocol STATIC
+    "${RCHEEVOS_ROOT}/src/rc_compat.c"
+    "${RCHEEVOS_ROOT}/src/rc_util.c"
+    "${RCHEEVOS_ROOT}/src/rhash/md5.c"
+    "${RCHEEVOS_ROOT}/src/rcheevos/format.c"
+    "${RCHEEVOS_ROOT}/src/rapi/rc_api_common.c"
+    "${RCHEEVOS_ROOT}/src/rapi/rc_api_runtime.c"
+)
+target_include_directories(rcheevos_catalog_protocol PRIVATE
+    "${RCHEEVOS_ROOT}/include"
+    "${RCHEEVOS_ROOT}/src"
+    "${RCHEEVOS_ROOT}/src/rapi"
+)
+ra_core_restricted_target(rcheevos_catalog_protocol)
+
+add_library(ra_core_catalog_protocol STATIC
+    mods/ra_core/src/sha256.cpp
+    mods/ra_core/src/mapping_definition_gate.cpp
+    mods/ra_core/src/protocol/raw_catalog_enums.cpp
+    mods/ra_core/src/protocol/catalog_protocol.cpp
+)
+target_include_directories(ra_core_catalog_protocol PUBLIC mods/ra_core/src)
+target_include_directories(ra_core_catalog_protocol PRIVATE
+    "${DUSK_DIR}/include"
+    "${RCHEEVOS_ROOT}/include"
+    "${RCHEEVOS_ROOT}/src"
+    "${RCHEEVOS_ROOT}/src/rapi"
+)
+target_link_libraries(ra_core_catalog_protocol PUBLIC
+    ra_core_catalog_state
+    rcheevos_catalog_protocol
+)
+ra_core_restricted_target(ra_core_catalog_protocol)
+
 add_library(ra_core_start_session STATIC
     mods/ra_core/src/protocol/rcheevos_protocol.cpp
     mods/ra_core/src/start_session_core.cpp
@@ -205,10 +239,27 @@ if(BUILD_TESTING)
     endif()
 
     add_test(NAME ra-core-catalog-state COMMAND ra_core_catalog_state_test)
+
+    add_executable(ra_core_catalog_protocol_test tests/catalog_protocol_test.cpp)
+    target_include_directories(ra_core_catalog_protocol_test PRIVATE
+        "${DUSK_DIR}/include"
+        "${CMAKE_CURRENT_SOURCE_DIR}/mods/ra_core/src"
+    )
+    target_link_libraries(ra_core_catalog_protocol_test PRIVATE ra_core_catalog_protocol)
+    ra_core_restricted_target(ra_core_catalog_protocol_test)
+    if(APPLE)
+        target_link_options(ra_core_catalog_protocol_test PRIVATE -Wl,-dead_strip)
+    elseif(UNIX)
+        target_link_options(ra_core_catalog_protocol_test PRIVATE -Wl,--gc-sections)
+    endif()
+    add_test(NAME ra-core-catalog-protocol COMMAND ra_core_catalog_protocol_test)
+    set_tests_properties(ra-core-catalog-protocol PROPERTIES WORKING_DIRECTORY "${DUSK_ROOT}")
+
     set_tests_properties(
         ra-core-session-kernel
         ra-core-runtime-shell
         ra-core-account-state
         ra-core-catalog-state
+        ra-core-catalog-protocol
         PROPERTIES TIMEOUT 30)
 endif()

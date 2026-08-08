@@ -23,14 +23,11 @@ class StartSessionTransport {
   void shutdown() noexcept;
 
  private:
-  friend struct StartSessionTransportTestAccess;
-
   struct DispatchState;
   struct DispatchRegistry;
 
   static void on_http_completion(ModContext* context, HttpRequestHandle handle,
                                  const HttpResponseView* response, void* user_data) noexcept;
-  static void exhaust_registry_for_test() noexcept;
   static DispatchRegistry& registry();
   void cancel_current() noexcept;
 

@@ -280,6 +280,42 @@ PersistentStorage-capability.
 
 Supersedes: none.
 
+### D-020 — M4F1 offline catalog protocol boundary
+
+Status: implemented.
+
+Context: M4E levert een begrensde `CatalogSnapshot`, maar de volgende stap moet de publieke
+`fetch_game_sets`-parser gebruiken zonder transport, cache, runtime-wiring of shipping-import te
+introduceren. De parser normaliseert onbekende set- en achievement-enums, terwijl responsevelden
+slechts geleend blijven tot destroy.
+
+Beslissing: M4F1 bouwt een zelfstandige adapter voor uitsluitend Game ID 3934 en een tokenaccount.
+Zij bouwt en valideert exact de vierdelige `r=achievementsets` form-data, voert geen HTTP uit en
+accepteert alleen niet-lege 2xx-bodies tot 1 MiB. Een gedeelde volledige JSON-preflight verwerpt
+onbekende settypes, categorieen, achievementtypes, ge-escapete objectlidnamen, NUL-escapes en
+te diepe input voordat de
+pinned publieke rcheevos-parser draait. De adapter deep-copiet alle geleende responsevelden naar
+M4E `CatalogSnapshot`; definitions zijn exact geunescaped en NUL-vrij. Een dependencyvrije
+C++17 SHA-256 implementeert definitiondigests voor tool en adapter. Een standalone mapping gate
+beperkt input tot 4096 mappings en rapporteert alleen core-achievements als matched/changed;
+duplicates, missende IDs en non-core IDs krijgen afzonderlijke statuses.
+
+Alternatieven: HTTP of `HttpService` direct uitvoeren, request/form-data zelf serialiseren,
+enum-normalisatie van rcheevos vertrouwen, CommonCrypto in de gedeelde runtime gebruiken,
+geleende parservelden bewaren, de gate in `ra-core.dusk` linken of een private testfriend voor
+registry-uitputting behouden.
+
+Gevolgen: M4F1 bevat protocolcontract- en parserbewijs, geen netwerkactie, credentials, cache,
+orchestrator, provider-ABI, runtime-wiring, devicewerk of shipping-linkage. De bestaande
+shipping package blijft byte-identiek; de token-exhaustiontest gebruikt een kleine inline monotone
+helper met een lokale teller in plaats van een private productie-testhook.
+
+Tests/migratie: synthetische request-, raw-enum-, NUL-, size-, deep-copy-, SHA-, mapping- en
+token-overflowtests; Default/Debug/Release host CTest, ASan+UBSan/TSan protocoltest, Android
+ARM64 package-only compile en package hash/export/import/duplicate-entry checks.
+
+Supersedes: none.
+
 ## Format voor nieuwe beslissingen
 
 ```text

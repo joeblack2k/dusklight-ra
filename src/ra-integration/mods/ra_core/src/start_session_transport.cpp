@@ -1,4 +1,5 @@
 #include "start_session_transport.hpp"
+#include "registry_token.hpp"
 
 #include <memory>
 #include <map>
@@ -115,8 +116,8 @@ struct StartSessionTransport::DispatchRegistry {
 
   std::uintptr_t add(const std::shared_ptr<DispatchState>& dispatch) {
     std::lock_guard<std::mutex> lock(mutex);
-    if (next_token == 0) return 0;
-    const std::uintptr_t token = next_token++;
+    const std::uintptr_t token = take_registry_token(next_token);
+    if (token == 0) return 0;
     active.emplace(token, dispatch);
     return token;
   }
@@ -147,11 +148,6 @@ void* callback_user_data(std::uintptr_t token) noexcept {
 StartSessionTransport::DispatchRegistry& StartSessionTransport::registry() {
   static auto* const registry = new DispatchRegistry;
   return *registry;
-}
-
-void StartSessionTransport::exhaust_registry_for_test() noexcept {
-  std::lock_guard<std::mutex> lock(registry().mutex);
-  registry().next_token = 0;
 }
 
 StartSessionTransport::StartSessionTransport(SessionCore& core, ModContext* context,
