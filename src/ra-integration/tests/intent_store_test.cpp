@@ -89,10 +89,30 @@ void test_reconciliation_lifecycle() {
   CHECK((*view.intents)[1].state == DurableIntentState::Queued);
   CHECK((*view.intents)[2].state == DurableIntentState::Confirmed);
   CHECK(fake.write_calls == writes + 1);
+  {
+    IntentStore reload(context, &fake.service, id);
+    IntentStoreView reloaded{};
+    CHECK(reload.load() == IntentStoreResult::Ok);
+    CHECK(reload.view(&reloaded) == IntentStoreResult::Ok &&
+          (*reloaded.intents)[0].state == DurableIntentState::BlockedDefinitionChanged &&
+          (*reloaded.intents)[1].state == DurableIntentState::Queued &&
+          (*reloaded.intents)[2].state == DurableIntentState::Confirmed);
+    reload.shutdown();
+  }
   const unsigned int invalid_writes = fake.write_calls;
   CHECK(store.reconcile({0}, {}) == IntentStoreResult::InvalidArgument);
   CHECK(store.reconcile({}, {{2, "wrong"}, {2, "wrong"}}) ==
         IntentStoreResult::InvalidArgument);
+  CHECK(store.reconcile({}, {{1, "wrong"}, {1, "wrong"}}) ==
+        IntentStoreResult::InvalidArgument);
+  std::vector<std::uint32_t> too_many_remote(
+      IntentStore::kMaxReconciliationInputs + 1, 1);
+  too_many_remote[1] = 2;
+  CHECK(store.reconcile(too_many_remote, {}) == IntentStoreResult::TooLarge);
+  std::vector<IntentMappingRevision> too_many_mappings(
+      IntentStore::kMaxReconciliationInputs + 1, {1, "1.0.0:abcdef123456:1"});
+  too_many_mappings[1].achievement_id = 2;
+  CHECK(store.reconcile({}, too_many_mappings) == IntentStoreResult::TooLarge);
   CHECK(fake.write_calls == invalid_writes);
   CHECK(store.reconcile({3}, {{2, "1.0.0:abcdef123456:1"}, {1, "wrong"}}) ==
         IntentStoreResult::Ok);
@@ -317,6 +337,20 @@ void test_invalid_intents_and_boundaries() {
   setup(fake, id);
   IntentStore store(context, &fake.service, id);
   CHECK(store.load() == IntentStoreResult::NotFound);
+  for (const DurableIntentState state :
+       {DurableIntentState::Confirmed, DurableIntentState::BlockedDefinitionChanged}) {
+    DurableIntent candidate = intent(99, 99);
+    candidate.state = state;
+    const unsigned int writes = fake.write_calls;
+    IntentStoreView before{};
+    CHECK(store.view(&before) == IntentStoreResult::Ok &&
+          before.intents->empty() && before.generation == 0);
+    CHECK(store.append_durable(candidate) == IntentStoreResult::InvalidArgument);
+    IntentStoreView after{};
+    CHECK(store.view(&after) == IntentStoreResult::Ok &&
+          after.intents->empty() && after.generation == 0 &&
+          fake.write_calls == writes);
+  }
   DurableIntent value = intent(1, 1);
   auto invalid = [&](DurableIntent candidate) {
     CHECK(store.append_durable(candidate) == IntentStoreResult::InvalidArgument);
@@ -517,7 +551,7 @@ void test_read_validation_and_buffer_cleanup() {
     put32(bytes, 96, 1);
     semantic_corrupt(bytes);
     bytes = valid;
-    bytes[194] = 3;
+    bytes[190] = 3;
     semantic_corrupt(bytes);
     bytes = valid;
     bytes[191] = 1;

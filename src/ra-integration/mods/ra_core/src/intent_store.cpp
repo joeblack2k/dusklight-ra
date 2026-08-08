@@ -516,7 +516,8 @@ IntentStoreResult IntentStore::reconcile(
     return IntentStoreResult::Unavailable;
   }
   try {
-    if (remote_unlocks.size() > kMaxIntents || mappings.size() > kMaxIntents) {
+    if (remote_unlocks.size() > kMaxReconciliationInputs ||
+        mappings.size() > kMaxReconciliationInputs) {
       return IntentStoreResult::TooLarge;
     }
     for (std::size_t i = 0; i < remote_unlocks.size(); ++i) {
@@ -535,6 +536,8 @@ IntentStoreResult IntentStore::reconcile(
     bool changed = false;
     for (DurableIntent& value : candidate) {
       if (value.state == DurableIntentState::Confirmed) continue;
+      // ponytail: bounded O(n*m) scan is sufficient under the 4096-input contract;
+      // use indexed sets only if reconciliation becomes a measured hotspot.
       const bool unlocked = std::find(remote_unlocks.begin(), remote_unlocks.end(),
                                       value.achievement_id) != remote_unlocks.end();
       DurableIntentState next = DurableIntentState::BlockedDefinitionChanged;

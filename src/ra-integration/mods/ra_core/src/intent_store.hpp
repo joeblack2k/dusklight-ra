@@ -58,6 +58,7 @@ struct IntentStoreView {
 class IntentStore {
  public:
   static constexpr std::size_t kMaxIntents = 256;
+  static constexpr std::size_t kMaxReconciliationInputs = 4096;
   static constexpr std::size_t kMaxMappingRevision = 128;
   static constexpr std::size_t kMaxEvidence = 8192;
 
