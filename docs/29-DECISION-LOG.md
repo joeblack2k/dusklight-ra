@@ -385,3 +385,34 @@ Supersedes:
 ```
 
 De agent voegt beslissingen toe wanneer een keuze architectuur, veiligheid, protocolsemantiek of updatecompatibiliteit beïnvloedt. Kleine implementatiedetails horen in commits, niet in dit log.
+
+### D-023 — M5A durable generic intent store
+
+Status: implemented.
+
+M5A voegt uitsluitend de standalone `IntentStore` static library toe. De store gebruikt
+`PersistentStorageService@1` onder
+`intents/<64 lowercase hex account digest>/<decimal game id>-<32 lowercase hex game hash>.v1`,
+bevat geen username/token en bewaart alleen state `Durable`. Identiteit, vaste little-endian
+schema v1, payload-SHA-256, UTF-8/evidence-, count- en opslaggrenzen worden fail-closed
+gevalideerd. RAM en generatie worden pas na een geslaagde atomic service-write gewijzigd.
+
+De store blijft buiten `ra-core.dusk`: er is geen provider, publieke award-ABI, HTTP,
+scheduler, retry, reconciliation, live catalogus of runtime/shipping wiring toegevoegd.
+De bestaande storage fake accepteert naast het cataloguspad een expliciet testpad.
+
+Tests/migratie: deterministische roundtrip/reload, write-before-commit, duplicate- en
+corruptiegrenzen, storage-resultaatmapping, 256-intentlimiet en thread/lifecyclechecks; frisse
+Default/Debug/Release CTest 8/8, gerichte ASan+UBSan/TSan en Android ARM64 standalone build.
+De Release shipping-binary blijft byte-identiek aan M4F3.
+
+De correctie maakt identity fixed-size/no-throw, bouwt kandidaat-RAM en bytes volledig vóór
+de write, valideert generation == count, weigert generation overflow, maakt ResourceBuffer
+cleanup exception-safe en onderscheidt achievement- en fingerprintconflicten. De ene test
+executable dekt daarnaast invalid UTF-8/revision/evidence, 256/257 count, corruptie,
+service/threadgrenzen en buffer wipe.
+
+De finale path-correctie neemt accountdigest, game-ID en gamehash op in de portable storagekey.
+Daardoor delen twee game-identiteiten van hetzelfde account geen logical file; de payload herhaalt
+de volledige identiteit als collision defense. De regressietest assert verschillende paden en
+schrijft/herlaadt voor beide identiteiten exact het eigen record.

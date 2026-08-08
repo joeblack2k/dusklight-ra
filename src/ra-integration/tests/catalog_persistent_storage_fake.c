@@ -20,8 +20,7 @@ static bool valid_call(
     CatalogPersistentStorageFake* fake, ModContext* context, const char* path) {
     const bool valid = fake != NULL && context == fake->owner && path != NULL;
     if (valid)
-        fake->path_matched =
-            strcmp(path, "catalog/game-3934.v1") == 0;
+        fake->path_matched = strcmp(path, fake->expected_path) == 0;
     return valid && fake->path_matched;
 }
 
@@ -101,10 +100,19 @@ bool catalog_persistent_storage_fake_init(
     fake->service.write = fake_write;
     fake->service.remove = fake_remove;
     fake->owner = owner;
+    strcpy(fake->expected_path, "catalog/game-3934.v1");
     fake->read_result = PERSISTENT_STORAGE_OK;
     fake->write_result = PERSISTENT_STORAGE_OK;
     fake->remove_result = PERSISTENT_STORAGE_OK;
     active_fake = fake;
+    return true;
+}
+
+bool catalog_persistent_storage_fake_set_expected_path(
+    CatalogPersistentStorageFake* fake, const char* path) {
+    if (fake == NULL || path == NULL || strlen(path) > PERSISTENT_STORAGE_PATH_MAX_SIZE)
+        return false;
+    strcpy(fake->expected_path, path);
     return true;
 }
 

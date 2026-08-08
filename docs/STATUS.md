@@ -3,7 +3,7 @@
 ## Samenvatting
 
 - Datum/tijd: 2026-08-08, Europe/Amsterdam
-- Huidige fase: Phase 5 / M4F3 complete - offline runtime/shipping-wiring is geaccepteerd; de provider-verticale-slice is de volgende fase
+- Huidige fase: Phase 5 / M5A complete - standalone durable intent store; provider/transport-slice blijft volgende fase
 - Baseline: igawa6 `v1.4.1-ds-2.6`, commit `0e181e7f201cdad2430b4c9a974984ee95d3078f`
 - Projecthistorie: M0B-bootstrapserie; actuele SHA via `git rev-parse HEAD`
 - Buildstatus: M1A baseline en M1B default/dev Android-debugbuilds geslaagd; M1B bouwde ook de Android ARM64 full-tree en `template_mod_package`; M1C sloot template-mod en daadwerkelijke gameplay op het device af
@@ -81,6 +81,15 @@
 - `docs/ra.md` is aanwezig, genegeerd, mode `0600`; de inhoud is niet gelezen.
 
 ## Openstaande gates
+
+- M5A levert alleen de standalone generic `ra_core_intent_store` library en hosttest.
+  Frisse Default/Debug/Release CTests waren elk 8/8 groen; de gerichte test was groen onder
+  ASan+UBSan en TSan, en Android ARM64 bouwde de standalone library met nul testtargets. De
+  Release shipping-binary bleef byte-identiek aan M4F3. Persistent intent durability is
+  per account/game/hash geisoleerd en codec- en transactietestbaar, maar nog niet aangesloten
+  op provider, publieke `submit_fact`,
+  HTTP, scheduler/retry, reconciliation, live catalogus, runtime/shipping, Android-device of
+  awardtransport.
 
 - M2B1 offline catalogustooling is geaccepteerd. De M2B live catalogussync en dynamische aantallen blijven open na de niet-herhaalde initiële pre-transportfout en de niet-herhaalde netwerkcapabele generieke fout; runtime `DiscService`, RA-core, Android-integratie en elke session-, ping-, award- of leaderboardactie blijven buiten scope.
 - M3B sluit de generic HTTP-transportbinding voor `HttpService@1`. WinHTTP build/runtimebewijs blijft platformafhankelijk open, tenzij lokaal al een compiler beschikbaar is; geen RA-catalogus-, session-, ping-, award- of leaderboardpad is toegevoegd of uitgevoerd.

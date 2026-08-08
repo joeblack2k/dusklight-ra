@@ -102,6 +102,14 @@ target_include_directories(ra_core_catalog_state PUBLIC mods/ra_core/src)
 target_include_directories(ra_core_catalog_state PRIVATE "${DUSK_DIR}/include")
 ra_core_restricted_target(ra_core_catalog_state)
 
+add_library(ra_core_intent_store STATIC
+    mods/ra_core/src/intent_store.cpp
+    mods/ra_core/src/sha256.cpp
+)
+target_include_directories(ra_core_intent_store PUBLIC mods/ra_core/src)
+target_include_directories(ra_core_intent_store PRIVATE "${DUSK_DIR}/include")
+ra_core_restricted_target(ra_core_intent_store)
+
 add_library(rcheevos_catalog_protocol STATIC
     "${RCHEEVOS_ROOT}/src/rc_compat.c"
     "${RCHEEVOS_ROOT}/src/rc_util.c"
@@ -272,6 +280,16 @@ if(BUILD_TESTING)
 
     add_test(NAME ra-core-catalog-state COMMAND ra_core_catalog_state_test)
 
+    add_executable(ra_core_intent_store_test
+        tests/intent_store_test.cpp
+        tests/catalog_persistent_storage_fake.c)
+    target_include_directories(ra_core_intent_store_test PRIVATE
+        "${DUSK_DIR}/include" "${CMAKE_CURRENT_SOURCE_DIR}/mods/ra_core/src"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests")
+    target_link_libraries(ra_core_intent_store_test PRIVATE ra_core_intent_store)
+    ra_core_restricted_target(ra_core_intent_store_test)
+    add_test(NAME ra-core-intent-store COMMAND ra_core_intent_store_test)
+
     add_executable(ra_core_catalog_protocol_test tests/catalog_protocol_test.cpp)
     target_include_directories(ra_core_catalog_protocol_test PRIVATE
         "${DUSK_DIR}/include"
@@ -332,5 +350,6 @@ if(BUILD_TESTING)
         ra-core-catalog-state
         ra-core-catalog-protocol
         ra-core-session-orchestrator
+        ra-core-intent-store
         PROPERTIES TIMEOUT 30)
 endif()

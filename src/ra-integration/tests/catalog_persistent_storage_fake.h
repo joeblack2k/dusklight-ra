@@ -26,6 +26,7 @@ typedef struct CatalogPersistentStorageFake {
     bool has_slot;
     bool free_wiped;
     bool path_matched;
+    char expected_path[PERSISTENT_STORAGE_PATH_MAX_SIZE + 1u];
 } CatalogPersistentStorageFake;
 
 bool catalog_persistent_storage_fake_init(
@@ -33,6 +34,8 @@ bool catalog_persistent_storage_fake_init(
 void catalog_persistent_storage_fake_destroy(CatalogPersistentStorageFake* fake);
 bool catalog_persistent_storage_fake_set_slot(
     CatalogPersistentStorageFake* fake, const void* data, size_t size);
+bool catalog_persistent_storage_fake_set_expected_path(
+    CatalogPersistentStorageFake* fake, const char* path);
 
 #ifdef __cplusplus
 }
