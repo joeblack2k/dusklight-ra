@@ -71,6 +71,13 @@ Nieuwe hostservices:
 - `PersistentStorageService@1`
 - `SecretStorageService@1`
 - `DiscService@1`
+- `HttpService@1` (required minor `>=1`)
+- `PersistentStorageService@1`
+- `SecretStorageService@1`
+
+`ra-core` imports exactly `HostService@2`, `DiscService@1`, `HttpService@1` minor 1,
+`PersistentStorageService@1`, and `SecretStorageService@1`. Provider mappings are append-only
+v1 C ABI data with struct size, nonzero achievement ID, and 32 raw SHA-256 bytes.
 
 Zij zijn game- en RA-onafhankelijk en krijgen contracttests met een kleine testmod.
 

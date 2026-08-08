@@ -36,6 +36,11 @@ struct SessionSnapshot {
 struct StartSessionEpoch {
   std::uint64_t generation = 0;
   protocol::OwnedRequest request;
+  StartSessionEpoch() = default;
+  StartSessionEpoch(StartSessionEpoch&&) noexcept = default;
+  StartSessionEpoch& operator=(StartSessionEpoch&&) noexcept = default;
+  StartSessionEpoch(const StartSessionEpoch&) = delete;
+  StartSessionEpoch& operator=(const StartSessionEpoch&) = delete;
 };
 
 class SessionCore {

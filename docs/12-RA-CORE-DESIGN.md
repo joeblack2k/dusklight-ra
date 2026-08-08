@@ -169,3 +169,12 @@ Volgorde:
 5. drop providerregistratie;
 6. vernietig rcheevos responseobjects;
 7. unregister UI en callbacks.
+
+## M4F3 shipping wiring
+
+The shipping `ra-core.dusk` owns account state, catalog state, catalog transport, and
+start-session transport in dependency-safe destruction order. Catalog POSTs use the existing
+form encoder, fixed User-Agent, 15 second timeout, and protocol response bound. HTTP callbacks
+only copy a bounded borrowed response into the generation-checked orchestrator inbox; creator
+thread update performs all session transitions. Only unavailable and timeout may use a fully
+matched persisted catalog. Registration constructs all state and transports before publication.

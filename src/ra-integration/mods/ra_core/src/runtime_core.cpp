@@ -9,6 +9,7 @@ extern "C" {
 #include <algorithm>
 #include <array>
 #include <cstring>
+#include <cstddef>
 #include <limits>
 #include <new>
 #include <system_error>
@@ -37,20 +38,20 @@ bool is_valid_disc_id(const char id[7]) {
 
 bool is_terminal_for_disc(SessionState state) {
   switch (state) {
-    case SessionState::UnsupportedDisc:
-    case SessionState::NeedsAuthentication:
-    case SessionState::Blocked: return true;
     case SessionState::Disabled:
+    case SessionState::ShuttingDown: return true;
     case SessionState::WaitingForDisc:
     case SessionState::HashingDisc:
+    case SessionState::UnsupportedDisc:
+    case SessionState::NeedsAuthentication:
     case SessionState::Authenticating:
     case SessionState::FetchingCatalog:
     case SessionState::StartingSession:
     case SessionState::Active:
     case SessionState::OfflineActive:
-    case SessionState::ShuttingDown: return false;
+    case SessionState::Blocked: return false;
   }
-  return false;
+  return true;
 }
 
 void lifecycle_callback(ModContext* context, ModContext* subject, const char*,
@@ -103,10 +104,15 @@ class DiscAdapter {
 
 }  // namespace
 
-RuntimeCore::RuntimeCore(const HostService* host, const DiscService* disc, ModContext* core_context)
+RuntimeCore::RuntimeCore(const HostService* host, const DiscService* disc, const HttpService* http,
+                         const PersistentStorageService* persistent,
+                         const SecretStorageService* secret, ModContext* core_context)
     : creator_thread_(std::this_thread::get_id()),
       host_(host),
       disc_(disc),
+      http_(http),
+      persistent_(persistent),
+      secret_(secret),
       core_context_(core_context) {}
 
 RuntimeCore::~RuntimeCore() {
@@ -131,7 +137,18 @@ bool RuntimeCore::valid_runtime_services() const noexcept {
          host_->mod_id && host_->mod_version && host_->watch_mod_lifecycle &&
          host_->unwatch_mod_lifecycle && disc_->header.struct_size >= sizeof(DiscService) &&
          disc_->header.major_version == DISC_SERVICE_MAJOR &&
-         disc_->header.minor_version >= DISC_SERVICE_MINOR && disc_->get_info && disc_->read_at;
+         disc_->header.minor_version >= DISC_SERVICE_MINOR && disc_->get_info && disc_->read_at &&
+         http_ && http_->header.struct_size >= sizeof(HttpService) &&
+         http_->header.major_version == HTTP_SERVICE_MAJOR &&
+         http_->header.minor_version >= HTTP_SERVICE_MINOR && http_->begin && http_->cancel &&
+         persistent_ && persistent_->header.struct_size >= sizeof(PersistentStorageService) &&
+         persistent_->header.major_version == PERSISTENT_STORAGE_SERVICE_MAJOR &&
+         persistent_->header.minor_version >= PERSISTENT_STORAGE_SERVICE_MINOR &&
+         persistent_->read && persistent_->free && persistent_->write && persistent_->remove &&
+         secret_ && secret_->header.struct_size >= sizeof(SecretStorageService) &&
+         secret_->header.major_version == SECRET_STORAGE_SERVICE_MAJOR &&
+         secret_->header.minor_version >= SECRET_STORAGE_SERVICE_MINOR &&
+         secret_->get && secret_->free && secret_->put && secret_->remove;
 }
 
 ModResult RuntimeCore::initialize() {
@@ -158,13 +175,18 @@ ModResult RuntimeCore::initialize() {
 bool RuntimeCore::valid_descriptor(const RaProviderDesc& descriptor) const noexcept {
   if (descriptor.struct_size < sizeof(RaProviderDesc) || descriptor.game_id == 0 ||
       !descriptor.allowed_hashes || descriptor.allowed_hash_count == 0 ||
-      descriptor.allowed_hash_count > 16)
+      descriptor.allowed_hash_count > 16 || !descriptor.mappings || descriptor.mapping_count == 0 ||
+      descriptor.mapping_count > 4096)
     return false;
   if (descriptor.console_id == 0) return false;
   if (descriptor.console_id != RC_CONSOLE_GAMECUBE) return false;
   for (std::size_t index = 0; index < descriptor.allowed_hash_count; ++index) {
     if (!is_lower_hex_hash(descriptor.allowed_hashes[index])) return false;
   }
+  for (std::size_t index = 0; index < descriptor.mapping_count; ++index)
+    if (descriptor.mappings[index].struct_size < sizeof(RaMappingDefinition) ||
+        descriptor.mappings[index].achievement_id == 0)
+      return false;
   return true;
 }
 
@@ -175,10 +197,6 @@ bool RuntimeCore::increment_provider_generation() {
 }
 
 bool RuntimeCore::invalidate_session() {
-  if (session_.snapshot().generation == std::numeric_limits<std::uint64_t>::max()) {
-    force_blocked();
-    return false;
-  }
   if (!session_.invalidate()) {
     force_blocked();
     return false;
@@ -204,27 +222,58 @@ void RuntimeCore::clear_presented_disc() {
   std::memset(game_hash_, 0, sizeof(game_hash_));
 }
 
-void RuntimeCore::clear_provider() {
+void RuntimeCore::invalidate_transports() noexcept {
+  if (catalog_transport_) catalog_transport_->invalidate();
+  if (start_transport_) start_transport_->invalidate();
+}
+
+bool RuntimeCore::clear_provider(bool shutdown_orchestrator) {
+  invalidate_transports();
+  bool result = true;
+  if (orchestrator_) {
+    result = shutdown_orchestrator ? orchestrator_->shutdown() : orchestrator_->invalidate();
+  } else {
+    result = shutdown_orchestrator ? session_.shutdown() : session_.invalidate();
+  }
+  start_transport_.reset();
+  catalog_transport_.reset();
+  orchestrator_.reset();
+  if (catalog_) catalog_->shutdown();
+  if (account_) account_->shutdown();
+  catalog_.reset();
+  account_.reset();
   provider_.reset();
   clear_presented_disc();
+  return result;
 }
 
 void RuntimeCore::force_blocked() {
+  invalidate_transports();
+  if (orchestrator_) orchestrator_->invalidate();
+  else session_.invalidate();
   cancel_worker();
   forced_blocked_ = true;
   clear_presented_disc();
 }
 
 void RuntimeCore::return_to_waiting() {
+  invalidate_transports();
   cancel_worker();
   clear_presented_disc();
-  if (!invalidate_session()) forced_blocked_ = true;
+  if (orchestrator_) {
+    if (!orchestrator_->invalidate()) forced_blocked_ = true;
+  } else if (!invalidate_session()) {
+    forced_blocked_ = true;
+  }
 }
 
 void RuntimeCore::block_hashing_disc() {
+  invalidate_transports();
   cancel_worker();
   clear_presented_disc();
-  if (!session_.block_hashing_disc()) force_blocked();
+  if (!session_.block_hashing_disc()) {
+    forced_blocked_ = true;
+  }
 }
 
 ModResult RuntimeCore::register_provider(
@@ -239,6 +288,10 @@ ModResult RuntimeCore::register_provider(
     return MOD_INVALID_ARGUMENT;
   }
   if (provider_) return MOD_CONFLICT;
+  if (session_.snapshot().generation == std::numeric_limits<std::uint64_t>::max()) {
+    force_blocked();
+    return MOD_ERROR;
+  }
   if (forced_blocked_ || next_handle_ == std::numeric_limits<std::uint64_t>::max() ||
       provider_generation_ == std::numeric_limits<std::uint64_t>::max()) {
     force_blocked();
@@ -250,6 +303,7 @@ ModResult RuntimeCore::register_provider(
   if (!mod_id || !mod_id[0] || !mod_version || !mod_version[0]) return MOD_INVALID_ARGUMENT;
 
   Provider provider;
+  std::vector<MappingDefinition> mappings;
   provider.owner = context;
   provider.handle = next_handle_;
   provider.game_id = descriptor->game_id;
@@ -257,13 +311,37 @@ ModResult RuntimeCore::register_provider(
     provider.allowed_hashes.reserve(descriptor->allowed_hash_count);
     for (std::size_t index = 0; index < descriptor->allowed_hash_count; ++index)
       provider.allowed_hashes.emplace_back(descriptor->allowed_hashes[index]);
+    mappings.reserve(descriptor->mapping_count);
+    for (std::size_t index = 0; index < descriptor->mapping_count; ++index) {
+      MappingDefinition mapping;
+      mapping.achievement_id = descriptor->mappings[index].achievement_id;
+      std::copy(std::begin(descriptor->mappings[index].expected_definition_sha256),
+                std::end(descriptor->mappings[index].expected_definition_sha256),
+                mapping.expected_digest.begin());
+      mappings.push_back(mapping);
+    }
   } catch (const std::bad_alloc&) {
     return MOD_ERROR;
   }
 
-  if (!invalidate_session()) return MOD_ERROR;
-  if (!increment_provider_generation()) {
-    force_blocked();
+  try {
+    auto account = std::make_unique<AccountState>(core_context_, secret_);
+    auto catalog = std::make_unique<CatalogState>(core_context_, persistent_);
+    auto orchestrator =
+        std::make_unique<SessionOrchestrator>(
+            session_, *account, *catalog, std::move(mappings));
+    auto catalog_transport =
+        std::make_unique<CatalogTransport>(*orchestrator, core_context_, *http_);
+    auto start_transport =
+        std::make_unique<StartSessionTransport>(session_, core_context_, *http_);
+    if (!catalog_transport->ready() || !start_transport->ready()) return MOD_ERROR;
+    if (!invalidate_session() || !increment_provider_generation()) return MOD_ERROR;
+    account_ = std::move(account);
+    catalog_ = std::move(catalog);
+    orchestrator_ = std::move(orchestrator);
+    catalog_transport_ = std::move(catalog_transport);
+    start_transport_ = std::move(start_transport);
+  } catch (...) {
     return MOD_ERROR;
   }
   // ponytail: one provider avoids an unneeded registry; multi-provider support needs no ABI change.
@@ -286,7 +364,7 @@ ModResult RuntimeCore::unregister_provider(ModContext* context, std::uint64_t ha
   }
   cancel_worker();
   clear_provider();
-  return invalidate_session() ? MOD_OK : MOD_ERROR;
+  return MOD_OK;
 }
 
 RaSessionState RuntimeCore::public_state(SessionState state) const noexcept {
@@ -413,7 +491,27 @@ void RuntimeCore::consume_completion(const DiscInfo& current_info) {
 
   std::memcpy(game_hash_, completion->hash, sizeof(game_hash_));
   if (matches_provider_hash(game_hash_)) {
-    if (!session_.require_authentication()) force_blocked();
+    if (!session_.require_authentication()) {
+      force_blocked();
+    } else if (orchestrator_ && provider_) {
+      auto outcome = orchestrator_->begin(
+          protocol::GameView{provider_->game_id, std::string_view(game_hash_)});
+      switch (outcome.result) {
+        case OrchestratorBeginResult::RequestReady:
+          if (!outcome.catalog || !catalog_transport_ ||
+              !catalog_transport_->submit(std::move(*outcome.catalog)))
+            force_blocked();
+          break;
+        case OrchestratorBeginResult::NeedsAuthentication:
+          break;
+        case OrchestratorBeginResult::AccountUnavailable:
+        case OrchestratorBeginResult::InvalidConfiguration:
+        case OrchestratorBeginResult::InvalidState:
+        case OrchestratorBeginResult::Blocked:
+          force_blocked();
+          break;
+      }
+    }
   } else if (!session_.reject_disc()) {
     force_blocked();
   }
@@ -426,8 +524,7 @@ ModResult RuntimeCore::update() {
 
   const SessionSnapshot snapshot = session_.snapshot();
   const bool has_active_disc = disc_generation_ != 0;
-  if (snapshot.state != SessionState::WaitingForDisc &&
-      snapshot.state != SessionState::HashingDisc && !is_terminal_for_disc(snapshot.state))
+  if (is_terminal_for_disc(snapshot.state))
     return MOD_OK;
   if (snapshot.state != SessionState::WaitingForDisc && !has_active_disc) return MOD_OK;
 
@@ -451,10 +548,19 @@ ModResult RuntimeCore::update() {
     return MOD_OK;
   }
   if (info.logical_size != logical_size_ || std::memcmp(info.game_id, disc_id_, sizeof(disc_id_)) != 0) {
-    block_hashing_disc();
+    return_to_waiting();
     return MOD_OK;
   }
   if (snapshot.state == SessionState::HashingDisc) consume_completion(info);
+  if (orchestrator_ && snapshot.state != SessionState::WaitingForDisc &&
+      session_.snapshot().state != SessionState::Blocked) {
+    auto outcome = orchestrator_->pump();
+    if (outcome.start_session) {
+      const bool submitted = start_transport_ && start_transport_->ready() &&
+                             start_transport_->submit(std::move(*outcome.start_session));
+      if (!submitted) force_blocked();
+    }
+  }
   return MOD_OK;
 }
 
@@ -470,7 +576,7 @@ void RuntimeCore::on_lifecycle(
   }
   cancel_worker();
   clear_provider();
-  invalidate_session();
+  // clear_provider invalidates transports, inbox, and SessionCore in that order.
 }
 
 ModResult RuntimeCore::shutdown() {
@@ -487,9 +593,9 @@ ModResult RuntimeCore::shutdown() {
   }
   if (worker_.joinable()) worker_.join();
   worker_completed_.store(false, std::memory_order_release);
-  clear_provider();
+  const bool shutdown_ok = clear_provider(true);
   initialized_ = false;
-  return session_.shutdown() ? MOD_OK : MOD_ERROR;
+  return shutdown_ok ? MOD_OK : MOD_ERROR;
 }
 
 }  // namespace dusk::ra::core

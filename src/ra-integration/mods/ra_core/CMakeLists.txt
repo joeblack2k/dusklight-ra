@@ -2,6 +2,7 @@ add_mod(ra-core
     SOURCES
         src/mod.cpp
         src/runtime_core.cpp
+        src/catalog_transport.cpp
     MOD_JSON mod.json
 )
 
@@ -14,7 +15,9 @@ target_include_directories(ra-core PRIVATE
     "${RCHEEVOS_ROOT}/src/rhash"
 )
 target_compile_options(ra-core PRIVATE -ffunction-sections -fdata-sections -fvisibility=hidden)
-target_link_libraries(ra-core PRIVATE ra_core_state ra_core_logical_disc)
+target_link_libraries(ra-core PRIVATE ra_core_state ra_core_logical_disc
+    ra_core_account_state ra_core_catalog_state ra_core_catalog_protocol
+    ra_core_start_session ra_core_session_orchestrator)
 
 if(APPLE)
     set(ra_core_exports "${CMAKE_CURRENT_BINARY_DIR}/ra-core.exports")

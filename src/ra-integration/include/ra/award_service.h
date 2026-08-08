@@ -4,7 +4,7 @@
 
 #define RA_AWARD_SERVICE_ID "dev.dusklight.ra.award"
 #define RA_AWARD_SERVICE_MAJOR 1u
-#define RA_AWARD_SERVICE_MINOR 0u
+#define RA_AWARD_SERVICE_MINOR 1u
 #define RA_AWARD_INVALID_HANDLE UINT64_C(0)
 
 typedef enum RaSessionState {
@@ -22,15 +22,24 @@ typedef enum RaSessionState {
     RA_SESSION_SHUTTING_DOWN = 11,
 } RaSessionState;
 
+typedef struct RaMappingDefinition {
+    uint32_t struct_size;
+    uint32_t achievement_id;
+    uint8_t expected_definition_sha256[32];
+} RaMappingDefinition;
+
 typedef struct RaProviderDesc {
     uint32_t struct_size;
     uint32_t game_id;
     uint32_t console_id;
     const char* const* allowed_hashes;
     size_t allowed_hash_count;
+    const RaMappingDefinition* mappings;
+    size_t mapping_count;
 } RaProviderDesc;
 
-#define RA_PROVIDER_DESC_INIT {sizeof(RaProviderDesc), 0u, 0u, NULL, 0u}
+#define RA_MAPPING_DEFINITION_INIT {sizeof(RaMappingDefinition), 0u, {0}}
+#define RA_PROVIDER_DESC_INIT {sizeof(RaProviderDesc), 0u, 0u, NULL, 0u, NULL, 0u}
 
 typedef struct RaProviderState {
     uint32_t struct_size;

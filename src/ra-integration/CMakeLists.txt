@@ -12,7 +12,7 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 set(DUSK_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../dusklight" CACHE PATH "Dusklight source root")
 get_filename_component(DUSK_DIR "${DUSK_DIR}" ABSOLUTE)
 get_filename_component(DUSK_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABSOLUTE)
-set(RCHEEVOS_ROOT "${DUSK_ROOT}/third_party/rcheevos")
+set(RCHEEVOS_ROOT "${DUSK_ROOT}/third_party/rcheevos" CACHE PATH "Pinned rcheevos source root")
 
 if(NOT EXISTS "${DUSK_DIR}/include/mods/svc/host.h" OR
    NOT EXISTS "${DUSK_DIR}/include/mods/svc/disc.h" OR
@@ -177,6 +177,18 @@ add_subdirectory(mods/ra_core)
 
 include(CTest)
 if(BUILD_TESTING)
+    add_library(ra_core_catalog_test_rcheevos STATIC
+        "${RCHEEVOS_ROOT}/src/rcheevos/alloc.c"
+        "${RCHEEVOS_ROOT}/src/rcheevos/condition.c"
+        "${RCHEEVOS_ROOT}/src/rcheevos/condset.c"
+        "${RCHEEVOS_ROOT}/src/rcheevos/memref.c"
+        "${RCHEEVOS_ROOT}/src/rcheevos/operand.c"
+        "${RCHEEVOS_ROOT}/src/rcheevos/runtime.c"
+        "${RCHEEVOS_ROOT}/src/rcheevos/trigger.c"
+        "${RCHEEVOS_ROOT}/src/rcheevos/value.c")
+    target_include_directories(ra_core_catalog_test_rcheevos PRIVATE
+        "${RCHEEVOS_ROOT}/include" "${RCHEEVOS_ROOT}/src")
+
     add_executable(ra_core_session_test tests/session_core_test.cpp)
     target_include_directories(ra_core_session_test PRIVATE "${DUSK_DIR}/include")
     target_link_libraries(ra_core_session_test PRIVATE ra_core_start_session)
@@ -191,6 +203,9 @@ if(BUILD_TESTING)
         tests/award_service_c_testmod.c
         mods/ra_core/src/mod.cpp
         mods/ra_core/src/runtime_core.cpp
+        mods/ra_core/src/catalog_transport.cpp
+        tests/account_secret_storage_fake.c
+        tests/catalog_persistent_storage_fake.c
     )
     target_include_directories(ra_core_runtime_test PRIVATE
         "${CMAKE_CURRENT_SOURCE_DIR}/include"
@@ -203,6 +218,11 @@ if(BUILD_TESTING)
         dusklight_game_headers
         ra_core_state
         ra_core_logical_disc
+        ra_core_account_state
+        ra_core_catalog_state
+        ra_core_catalog_protocol
+        ra_core_start_session
+        ra_core_session_orchestrator
     )
     ra_core_restricted_target(ra_core_runtime_test)
     if(APPLE)
@@ -289,6 +309,21 @@ if(BUILD_TESTING)
     add_test(NAME ra-core-session-orchestrator COMMAND ra_core_session_orchestrator_test)
     set_tests_properties(ra-core-session-orchestrator PROPERTIES
         WORKING_DIRECTORY "${DUSK_ROOT}")
+
+    add_executable(ra_core_catalog_transport_test
+        tests/catalog_transport_test.cpp
+        tests/account_secret_storage_fake.c
+        tests/catalog_persistent_storage_fake.c
+        mods/ra_core/src/catalog_transport.cpp)
+    target_include_directories(ra_core_catalog_transport_test PRIVATE
+        "${DUSK_DIR}/include"
+        "${CMAKE_CURRENT_SOURCE_DIR}/mods/ra_core/src"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests")
+    target_link_libraries(ra_core_catalog_transport_test PRIVATE
+        ra_core_session_orchestrator ra_core_catalog_test_rcheevos)
+    ra_core_restricted_target(ra_core_catalog_transport_test)
+    add_test(NAME ra-core-catalog-transport COMMAND ra_core_catalog_transport_test)
+    set_tests_properties(ra-core-catalog-transport PROPERTIES WORKING_DIRECTORY "${DUSK_ROOT}")
 
     set_tests_properties(
         ra-core-session-kernel

@@ -49,6 +49,11 @@ enum class OrchestratorPumpResult {
 struct CatalogEpoch {
   std::uint64_t generation = 0;
   protocol::CatalogRequest request;
+  CatalogEpoch() = default;
+  CatalogEpoch(CatalogEpoch&&) noexcept = default;
+  CatalogEpoch& operator=(CatalogEpoch&&) noexcept = default;
+  CatalogEpoch(const CatalogEpoch&) = delete;
+  CatalogEpoch& operator=(const CatalogEpoch&) = delete;
 };
 
 struct OrchestratorBeginOutcome {

@@ -357,6 +357,20 @@ Supersedes: none.
 
 ## Format voor nieuwe beslissingen
 
+### D-022 — M4F3 offline session runtime wiring
+
+Status: implemented.
+
+M4F3 wires the accepted offline account/catalog/protocol/orchestrator pieces into shipping
+`ra-core.dusk` with exact HostService@2, DiscService@1, HttpService@1 minor 1,
+PersistentStorageService@1, and SecretStorageService@1 imports. A dedicated generation-bound
+catalog transport is paired with the accepted start-session transport. Registration is
+transactional and creator-thread pump owns transitions. HTTP timeout is a distinct ABI result.
+
+Integrated Dusklight commit: `c2d45a57eb8e0cda03f0c0a9cce44df67622b42f`
+(tree `60444ae4810273b01f6cb324c3bd3d091148927b`); byte-identical build clone:
+`da2bc8a7e54d251d77162e1d4886c37af3a83fcd`.
+
 ```text
 ID:
 Titel:

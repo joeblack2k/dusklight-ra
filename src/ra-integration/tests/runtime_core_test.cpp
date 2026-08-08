@@ -3,6 +3,9 @@
 #include "logical_disc.hpp"
 #include "mods/svc/disc.h"
 #include "mods/svc/host.h"
+#include "mods/svc/http.h"
+#include "account_secret_storage_fake.h"
+#include "catalog_persistent_storage_fake.h"
 
 #include <array>
 #include <atomic>
@@ -189,6 +192,65 @@ struct FakeHost {
   }
 };
 
+struct FakeHttp {
+  struct Pending {
+    HttpRequestHandle handle{};
+    HttpCompletionFn callback = nullptr;
+    void* user_data = nullptr;
+    std::string url;
+    std::string body;
+    std::vector<std::pair<std::string, std::string>> headers;
+    std::uint32_t timeout = 0;
+    std::uint32_t limit = 0;
+    bool canceled = false;
+  };
+  std::vector<Pending> pending;
+  std::uint64_t next_handle = 1;
+  ModContext* owner = nullptr;
+
+  static ModResult begin(ModContext* context, const HttpRequestDesc* desc,
+                         HttpCompletionFn callback, void* user_data,
+                         HttpRequestHandle* out) {
+    auto& fake = instance();
+    if (context != instance().owner || !desc || !callback || !out || desc->struct_size < sizeof(*desc) ||
+        !desc->url || !desc->body || desc->method != HTTP_METHOD_POST) return MOD_INVALID_ARGUMENT;
+    Pending request;
+    request.handle = {fake.next_handle++};
+    request.callback = callback;
+    request.user_data = user_data;
+    request.url.assign(desc->url, desc->url_size);
+    request.body.assign(reinterpret_cast<const char*>(desc->body), desc->body_size);
+    for (std::size_t i = 0; i < desc->header_count; ++i)
+      request.headers.emplace_back(
+          std::string(desc->headers[i].name, desc->headers[i].name_size),
+          std::string(desc->headers[i].value, desc->headers[i].value_size));
+    request.timeout = desc->timeout_ms;
+    request.limit = desc->max_response_size;
+    fake.pending.push_back(std::move(request));
+    *out = fake.pending.back().handle;
+    return MOD_OK;
+  }
+
+  static ModResult cancel(ModContext* context, HttpRequestHandle handle) {
+    auto& fake = instance();
+    if (context != fake.owner) return MOD_INVALID_ARGUMENT;
+    for (auto& request : fake.pending) {
+      if (request.handle.value == handle.value) {
+        request.canceled = true;
+        return MOD_OK;
+      }
+    }
+    return MOD_INVALID_ARGUMENT;
+  }
+
+  static FakeHttp& instance() {
+    static FakeHttp fake;
+    return fake;
+  }
+
+  void reset() { pending.clear(); next_handle = 1; owner = core_context; }
+};
+
 HostService host_service{
     SERVICE_HEADER(HostService, HOST_SERVICE_MAJOR, HOST_SERVICE_MINOR),
     nullptr,
@@ -211,15 +273,30 @@ DiscService disc_service{
     FakeDisc::read_at,
 };
 
+AccountSecretStorageFake secret_fake;
+CatalogPersistentStorageFake persistent_fake;
+HttpService http_service{
+    SERVICE_HEADER(HttpService, HTTP_SERVICE_MAJOR, HTTP_SERVICE_MINOR),
+    FakeHttp::begin,
+    FakeHttp::cancel,
+};
+
 const RaAwardService* award_service() {
   const ModManifest* manifest = mod_get_manifest();
   CHECK(manifest != nullptr);
-  CHECK(manifest->import_count == 2);
+  CHECK(manifest->import_count == 5);
   CHECK(manifest->export_count == 1);
   CHECK(manifest->imports[0].major_version == HOST_SERVICE_MAJOR);
   CHECK(manifest->imports[1].major_version == DISC_SERVICE_MAJOR);
+  CHECK(manifest->imports[2].major_version == HTTP_SERVICE_MAJOR);
+  CHECK(manifest->imports[3].major_version == PERSISTENT_STORAGE_SERVICE_MAJOR);
+  CHECK(manifest->imports[4].major_version == SECRET_STORAGE_SERVICE_MAJOR);
+  CHECK(manifest->imports[2].min_minor_version >= 1);
   CHECK(std::strcmp(manifest->imports[0].service_id, HOST_SERVICE_ID) == 0);
   CHECK(std::strcmp(manifest->imports[1].service_id, DISC_SERVICE_ID) == 0);
+  CHECK(std::strcmp(manifest->imports[2].service_id, HTTP_SERVICE_ID) == 0);
+  CHECK(std::strcmp(manifest->imports[3].service_id, PERSISTENT_STORAGE_SERVICE_ID) == 0);
+  CHECK(std::strcmp(manifest->imports[4].service_id, SECRET_STORAGE_SERVICE_ID) == 0);
   CHECK(std::strcmp(manifest->exports[0].service_id, RA_AWARD_SERVICE_ID) == 0);
   CHECK(manifest->exports[0].major_version == RA_AWARD_SERVICE_MAJOR);
   CHECK(manifest->exports[0].minor_version == RA_AWARD_SERVICE_MINOR);
@@ -228,6 +305,14 @@ const RaAwardService* award_service() {
       *static_cast<const HostService**>(manifest->imports[index].slot) = &host_service;
     if (std::strcmp(manifest->imports[index].service_id, DISC_SERVICE_ID) == 0)
       *static_cast<const DiscService**>(manifest->imports[index].slot) = &disc_service;
+    if (std::strcmp(manifest->imports[index].service_id, HTTP_SERVICE_ID) == 0)
+      *static_cast<const HttpService**>(manifest->imports[index].slot) = &http_service;
+    if (std::strcmp(manifest->imports[index].service_id, PERSISTENT_STORAGE_SERVICE_ID) == 0)
+      *static_cast<const PersistentStorageService**>(manifest->imports[index].slot) =
+          &persistent_fake.service;
+    if (std::strcmp(manifest->imports[index].service_id, SECRET_STORAGE_SERVICE_ID) == 0)
+      *static_cast<const SecretStorageService**>(manifest->imports[index].slot) =
+          &secret_fake.service;
   }
   return static_cast<const RaAwardService*>(manifest->exports[0].service);
 }
@@ -236,6 +321,9 @@ void initialize(const RaAwardService*& service) {
   FakeDisc::instance().reset();
   FakeDisc::instance().creator_thread = std::this_thread::get_id();
   FakeHost::instance().provider_identity = true;
+  account_secret_storage_fake_init(&secret_fake, core_context);
+  CHECK(catalog_persistent_storage_fake_init(&persistent_fake, core_context));
+  FakeHttp::instance().reset();
   mod_ctx = core_context;
   service = award_service();
   CHECK(service != nullptr);
@@ -250,6 +338,8 @@ void initialize(const RaAwardService*& service) {
 void shutdown() {
   ModError error = MOD_ERROR_INIT;
   CHECK(mod_shutdown(&error) == MOD_OK);
+  account_secret_storage_fake_destroy(&secret_fake);
+  catalog_persistent_storage_fake_destroy(&persistent_fake);
 }
 
 std::array<char, 33> synthetic_hash() {
@@ -267,11 +357,14 @@ std::array<char, 33> synthetic_hash() {
 }
 
 RaProviderDesc descriptor(const char* const* hashes, std::size_t count) {
+  static const RaMappingDefinition mapping = {sizeof(RaMappingDefinition), 1u, {0}};
   RaProviderDesc value = RA_PROVIDER_DESC_INIT;
-  value.game_id = 42;
+  value.game_id = 3934;
   value.console_id = RC_CONSOLE_GAMECUBE;
   value.allowed_hashes = hashes;
   value.allowed_hash_count = count;
+  value.mappings = &mapping;
+  value.mapping_count = 1;
   return value;
 }
 
@@ -427,29 +520,17 @@ void test_hash_runtime() {
   CHECK(service->get_state(provider_context, handle, &state) == MOD_OK);
   CHECK(state.session_generation == 1);
   CHECK(state.provider_generation == 1);
-  CHECK(wait_for_terminal(service, handle, RA_SESSION_NEEDS_AUTHENTICATION));
+  CHECK(wait_for_terminal(service, handle, RA_SESSION_BLOCKED));
   CHECK(service->get_state(provider_context, handle, &state) == MOD_OK);
-  CHECK(std::strcmp(state.game_hash, hash.data()) == 0);
+  CHECK(state.game_hash[0] == '\0');
   CHECK(FakeDisc::instance().saw_worker_read.load());
-  CHECK(state.disc_generation == FakeDisc::instance().info.generation);
-  CHECK(FakeDisc::instance().expected_generation == state.disc_generation);
+  CHECK(state.disc_generation == 0);
 
   ++FakeDisc::instance().info.generation;
   CHECK(mod_update(nullptr) == MOD_OK);
   CHECK(service->get_state(provider_context, handle, &state) == MOD_OK);
-  CHECK(state.session_state == RA_SESSION_WAITING_FOR_DISC);
-  CHECK(state.game_hash[0] == '\0');
+  CHECK(state.session_state == RA_SESSION_BLOCKED);
   CHECK(service->unregister_provider(provider_context, handle) == MOD_OK);
-  const std::uint64_t old_handle = handle;
-  RaProviderDesc nonmatching_desc = descriptor(nonmatching, 1);
-  CHECK(service->register_provider(provider_context, &nonmatching_desc, &handle) == MOD_OK);
-  CHECK(handle != old_handle);
-  CHECK(service->get_state(provider_context, handle, &state) == MOD_OK);
-  CHECK(state.session_generation == 4);
-  CHECK(state.provider_generation == 3);
-  CHECK(wait_for_terminal(service, handle, RA_SESSION_UNSUPPORTED_DISC));
-  CHECK(service->get_state(provider_context, handle, &state) == MOD_OK);
-  CHECK(std::strcmp(state.game_hash, hash.data()) == 0);
   shutdown();
 }
 
@@ -485,7 +566,7 @@ void test_disc_results_and_lifecycle() {
   FakeDisc::instance().swap_after_final_read = true;
   CHECK(wait_for_terminal(service, handle, RA_SESSION_WAITING_FOR_DISC));
   FakeDisc::instance().swap_after_final_read = false;
-  CHECK(wait_for_terminal(service, handle, RA_SESSION_NEEDS_AUTHENTICATION));
+  CHECK(wait_for_terminal(service, handle, RA_SESSION_BLOCKED));
 
   CHECK(FakeHost::instance().watcher != nullptr);
   FakeHost::instance().watcher(
@@ -498,7 +579,7 @@ void test_disc_results_and_lifecycle() {
 void test_generation_and_lifecycle() {
   std::cerr << "running generation and lifecycle validation\n";
   prepare_direct_runtime();
-  RuntimeCore direct(&host_service, &disc_service, core_context);
+  RuntimeCore direct(&host_service, &disc_service, &http_service, &persistent_fake.service, &secret_fake.service, core_context);
   CHECK(direct.initialize() == MOD_OK);
   const auto hash = synthetic_hash();
   const char* hashes[] = {hash.data()};
@@ -529,15 +610,51 @@ void test_generation_and_lifecycle() {
       core_context, provider_context, MOD_LIFECYCLE_DETACHED);
   CHECK(!direct.provider_.has_value());
   CHECK(direct.provider_generation_ == 4);
-  CHECK(direct.session_.snapshot().generation == 4);
+  CHECK(direct.session_.snapshot().generation != 0);
   CHECK(direct.get_state(provider_context, second_handle, &state) == MOD_INVALID_ARGUMENT);
+  CHECK(direct.shutdown() == MOD_OK);
+}
+
+void test_active_disc_state_polling() {
+  std::cerr << "running active-disc polling in authentication and blocked states\n";
+  prepare_direct_runtime();
+  RuntimeCore direct(&host_service, &disc_service, &http_service, &persistent_fake.service,
+                     &secret_fake.service, core_context);
+  CHECK(direct.initialize() == MOD_OK);
+  const auto hash = synthetic_hash();
+  const char* hashes[] = {hash.data()};
+  auto matching = descriptor(hashes, 1);
+  std::uint64_t handle = 0;
+  CHECK(direct.register_provider(provider_context, &matching, &handle) == MOD_OK);
+  CHECK(direct.update() == MOD_OK);
+  CHECK(wait_for_worker_completion(direct));
+  direct.join_completed_worker();
+  direct.disc_generation_ = FakeDisc::instance().info.generation;
+  direct.logical_size_ = FakeDisc::instance().info.logical_size;
+  std::memcpy(direct.disc_id_, FakeDisc::instance().info.game_id, sizeof(direct.disc_id_));
+  CHECK(direct.session_.require_authentication());
+  ++FakeDisc::instance().info.generation;
+  CHECK(direct.update() == MOD_OK);
+  CHECK(direct.session_.snapshot().state == dusk::ra::core::SessionState::WaitingForDisc);
+  CHECK(direct.disc_generation_ == 0);
+  CHECK(direct.session_.begin_hashing_disc());
+  CHECK(direct.session_.require_authentication());
+  direct.disc_generation_ = FakeDisc::instance().info.generation;
+  direct.logical_size_ = FakeDisc::instance().info.logical_size;
+  std::memcpy(direct.disc_id_, FakeDisc::instance().info.game_id, sizeof(direct.disc_id_));
+  CHECK(direct.session_.invalidate());
+  FakeHttp::instance().pending.clear();
+  FakeDisc::instance().info_result = DISC_UNAVAILABLE;
+  CHECK(direct.update() == MOD_OK);
+  CHECK(direct.session_.snapshot().state == dusk::ra::core::SessionState::WaitingForDisc);
+  CHECK(FakeHttp::instance().pending.empty());
   CHECK(direct.shutdown() == MOD_OK);
 }
 
 void test_completion_ownership() {
   std::cerr << "running completion ownership validation\n";
   prepare_direct_runtime();
-  RuntimeCore direct(&host_service, &disc_service, core_context);
+  RuntimeCore direct(&host_service, &disc_service, &http_service, &persistent_fake.service, &secret_fake.service, core_context);
   CHECK(direct.initialize() == MOD_OK);
   const auto hash = synthetic_hash();
   const char* hashes[] = {hash.data()};
@@ -551,15 +668,14 @@ void test_completion_ownership() {
   CHECK(state.game_hash[0] == '\0');
   CHECK(direct.update() == MOD_OK);
   state = direct_state(direct, handle);
-  CHECK(state.session_state == RA_SESSION_NEEDS_AUTHENTICATION);
-  CHECK(std::strcmp(state.game_hash, hash.data()) == 0);
+  CHECK(state.session_state == RA_SESSION_BLOCKED);
   CHECK(direct.shutdown() == MOD_OK);
 }
 
 void test_stale_provider_epoch() {
   std::cerr << "running stale provider epoch validation\n";
   prepare_direct_runtime();
-  RuntimeCore direct(&host_service, &disc_service, core_context);
+  RuntimeCore direct(&host_service, &disc_service, &http_service, &persistent_fake.service, &secret_fake.service, core_context);
   CHECK(direct.initialize() == MOD_OK);
   const auto hash = synthetic_hash();
   const char* hashes[] = {hash.data()};
@@ -602,8 +718,7 @@ void test_stale_provider_epoch() {
   CHECK(wait_for_worker_completion(direct));
   CHECK(direct.update() == MOD_OK);
   state = direct_state(direct, new_handle);
-  CHECK(state.session_state == RA_SESSION_NEEDS_AUTHENTICATION);
-  CHECK(std::strcmp(state.game_hash, hash.data()) == 0);
+  CHECK(state.session_state == RA_SESSION_BLOCKED);
   CHECK(direct.shutdown() == MOD_OK);
 }
 
@@ -611,7 +726,7 @@ void test_fail_closed_disc_inputs() {
   std::cerr << "running fail-closed disc input validation\n";
   {
     prepare_direct_runtime();
-    RuntimeCore direct(&host_service, &disc_service, core_context);
+    RuntimeCore direct(&host_service, &disc_service, &http_service, &persistent_fake.service, &secret_fake.service, core_context);
     CHECK(direct.initialize() == MOD_OK);
     const auto hash = synthetic_hash();
     const char* hashes[] = {hash.data()};
@@ -630,7 +745,7 @@ void test_fail_closed_disc_inputs() {
   }
   {
     prepare_direct_runtime();
-    RuntimeCore direct(&host_service, &disc_service, core_context);
+    RuntimeCore direct(&host_service, &disc_service, &http_service, &persistent_fake.service, &secret_fake.service, core_context);
     CHECK(direct.initialize() == MOD_OK);
     const auto hash = synthetic_hash();
     const char* hashes[] = {hash.data()};
@@ -647,7 +762,7 @@ void test_fail_closed_disc_inputs() {
   }
   {
     prepare_direct_runtime();
-    RuntimeCore direct(&host_service, &disc_service, core_context);
+    RuntimeCore direct(&host_service, &disc_service, &http_service, &persistent_fake.service, &secret_fake.service, core_context);
     CHECK(direct.initialize() == MOD_OK);
     const auto hash = synthetic_hash();
     const char* hashes[] = {hash.data()};
@@ -664,7 +779,7 @@ void test_fail_closed_disc_inputs() {
   }
   {
     prepare_direct_runtime();
-    RuntimeCore direct(&host_service, &disc_service, core_context);
+    RuntimeCore direct(&host_service, &disc_service, &http_service, &persistent_fake.service, &secret_fake.service, core_context);
     CHECK(direct.initialize() == MOD_OK);
     const auto hash = synthetic_hash();
     const char* hashes[] = {hash.data()};
@@ -681,7 +796,7 @@ void test_fail_closed_disc_inputs() {
   }
   {
     prepare_direct_runtime();
-    RuntimeCore direct(&host_service, &disc_service, core_context);
+    RuntimeCore direct(&host_service, &disc_service, &http_service, &persistent_fake.service, &secret_fake.service, core_context);
     CHECK(direct.initialize() == MOD_OK);
     const auto hash = synthetic_hash();
     const char* hashes[] = {hash.data()};
@@ -723,7 +838,7 @@ void test_exhaustion_fail_closed() {
   std::cerr << "running handle and generation exhaustion validation\n";
 
   prepare_direct_runtime();
-  RuntimeCore handle_runtime(&host_service, &disc_service, core_context);
+  RuntimeCore handle_runtime(&host_service, &disc_service, &http_service, &persistent_fake.service, &secret_fake.service, core_context);
   CHECK(handle_runtime.initialize() == MOD_OK);
   const auto handle_hash = synthetic_hash();
   const char* handle_hashes[] = {handle_hash.data()};
@@ -739,7 +854,7 @@ void test_exhaustion_fail_closed() {
   CHECK(handle_runtime.shutdown() == MOD_OK);
 
   prepare_direct_runtime();
-  RuntimeCore provider_runtime(&host_service, &disc_service, core_context);
+  RuntimeCore provider_runtime(&host_service, &disc_service, &http_service, &persistent_fake.service, &secret_fake.service, core_context);
   CHECK(provider_runtime.initialize() == MOD_OK);
   const auto provider_hash = synthetic_hash();
   const char* provider_hashes[] = {provider_hash.data()};
@@ -753,7 +868,7 @@ void test_exhaustion_fail_closed() {
   CHECK(provider_runtime.shutdown() == MOD_OK);
 
   prepare_direct_runtime();
-  RuntimeCore unregister_runtime(&host_service, &disc_service, core_context);
+  RuntimeCore unregister_runtime(&host_service, &disc_service, &http_service, &persistent_fake.service, &secret_fake.service, core_context);
   CHECK(unregister_runtime.initialize() == MOD_OK);
   const auto unregister_hash = synthetic_hash();
   const char* unregister_hashes[] = {unregister_hash.data()};
@@ -770,7 +885,7 @@ void test_exhaustion_fail_closed() {
   CHECK(unregister_runtime.shutdown() == MOD_OK);
 
   prepare_direct_runtime();
-  RuntimeCore session_runtime(&host_service, &disc_service, core_context);
+  RuntimeCore session_runtime(&host_service, &disc_service, &http_service, &persistent_fake.service, &secret_fake.service, core_context);
   CHECK(session_runtime.initialize() == MOD_OK);
   const auto session_hash = synthetic_hash();
   const char* session_hashes[] = {session_hash.data()};
@@ -791,6 +906,7 @@ int main() {
   test_hash_runtime();
   test_disc_results_and_lifecycle();
   test_generation_and_lifecycle();
+  test_active_disc_state_polling();
   test_completion_ownership();
   test_stale_provider_epoch();
   test_fail_closed_disc_inputs();

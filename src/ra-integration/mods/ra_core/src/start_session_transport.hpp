@@ -19,6 +19,7 @@ class StartSessionTransport {
   StartSessionTransport& operator=(const StartSessionTransport&) = delete;
 
   bool submit(StartSessionEpoch epoch) noexcept;
+  bool ready() const noexcept { return static_cast<bool>(dispatch_); }
   void invalidate() noexcept;
   void shutdown() noexcept;
 

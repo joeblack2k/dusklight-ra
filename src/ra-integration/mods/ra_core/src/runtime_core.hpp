@@ -1,10 +1,18 @@
 #pragma once
 
 #include "ra/award_service.h"
+#include "account_state.hpp"
+#include "catalog_state.hpp"
+#include "catalog_transport.hpp"
+#include "session_orchestrator.hpp"
+#include "start_session_transport.hpp"
 #include "session_core.hpp"
 
 #include "mods/svc/disc.h"
 #include "mods/svc/host.h"
+#include "mods/svc/http.h"
+#include "mods/svc/persistent_storage.h"
+#include "mods/svc/secret_storage.h"
 
 #include <atomic>
 #include <cstdint>
@@ -18,7 +26,9 @@ namespace dusk::ra::core {
 
 class RuntimeCore {
  public:
-  RuntimeCore(const HostService* host, const DiscService* disc, ModContext* core_context);
+  RuntimeCore(const HostService* host, const DiscService* disc, const HttpService* http,
+              const PersistentStorageService* persistent, const SecretStorageService* secret,
+              ModContext* core_context);
   ~RuntimeCore();
 
   ModResult initialize();
@@ -62,7 +72,8 @@ class RuntimeCore {
   void cancel_worker();
   void join_completed_worker();
   void clear_presented_disc();
-  void clear_provider();
+  bool clear_provider(bool shutdown_orchestrator = false);
+  void invalidate_transports() noexcept;
   void force_blocked();
   void return_to_waiting();
   void block_hashing_disc();
@@ -76,6 +87,9 @@ class RuntimeCore {
   const std::thread::id creator_thread_;
   const HostService* const host_;
   const DiscService* const disc_;
+  const HttpService* const http_;
+  const PersistentStorageService* const persistent_;
+  const SecretStorageService* const secret_;
   ModContext* const core_context_;
   SessionCore session_;
   mutable std::mutex completion_mutex_;
@@ -90,6 +104,11 @@ class RuntimeCore {
   std::uint64_t next_handle_ = 1;
   std::uint64_t provider_generation_ = 0;
   std::optional<Provider> provider_;
+  std::unique_ptr<AccountState> account_;
+  std::unique_ptr<CatalogState> catalog_;
+  std::unique_ptr<SessionOrchestrator> orchestrator_;
+  std::unique_ptr<CatalogTransport> catalog_transport_;
+  std::unique_ptr<StartSessionTransport> start_transport_;
   std::uint64_t disc_generation_ = 0;
   std::uint64_t logical_size_ = 0;
   char disc_id_[7] = {};

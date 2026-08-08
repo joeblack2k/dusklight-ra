@@ -11,6 +11,9 @@
 DEFINE_MOD();
 IMPORT_SERVICE(HostService, svc_host);
 IMPORT_SERVICE(DiscService, svc_disc);
+IMPORT_SERVICE_VERSION(HttpService, svc_http, 1);
+IMPORT_SERVICE(PersistentStorageService, svc_persistent);
+IMPORT_SERVICE(SecretStorageService, svc_secret);
 
 namespace {
 
@@ -57,7 +60,8 @@ extern "C" {
 MOD_EXPORT ModResult mod_initialize(ModError*) {
   if (runtime) return MOD_CONFLICT;
   try {
-    runtime = std::make_unique<dusk::ra::core::RuntimeCore>(svc_host, svc_disc, mod_ctx);
+    runtime = std::make_unique<dusk::ra::core::RuntimeCore>(
+        svc_host, svc_disc, svc_http, svc_persistent, svc_secret, mod_ctx);
   } catch (const std::bad_alloc&) {
     return MOD_ERROR;
   }
