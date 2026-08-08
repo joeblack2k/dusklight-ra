@@ -438,3 +438,7 @@ responsegrenzen zijn fail-closed; er is geen awardtransport, leaderboard,
 ## D-026: Keep award transport isolated
 
 M5F adds `AwardTransport` as a standalone bridge over the documented `HttpService` ABI. It links only through the award protocol target and is intentionally excluded from `ra-core`, runtime orchestration, intent storage, retry/scheduler behavior, and UI. Accepted synchronous submission failures return `false` without a completion; accepted HTTP callbacks produce exactly one copied completion, while invalidation and destruction cancel and discard late callbacks.
+
+Status: accepted. Primary host, sanitizer, offline Android and binary-isolation
+checks passed; fresh Luna Max review returned `VERDICT: SHIP`. Device, network,
+runtime wiring and the user's normal-gameplay acceptance remain later gates.
