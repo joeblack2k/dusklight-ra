@@ -1,17 +1,20 @@
 # Status
 
-## M6A
+## M6A/M6B
 
 M6A adds a networkless, mapping-independent TP semantic provider core. It
 processes bounded ordered frame events, snapshots, state rules and attempt
 lifecycle, then emits deduplicated semantic facts with deterministic SHA-256
 fingerprints. It deliberately does not build or register `tp-gz2e01-ra.dusk`
 until authoritative Game 3934 IDs, definitions and reviewed mappings exist.
+M6B is fail-closed at that boundary: a concrete game observer cannot be selected
+from local Dusklight conditions without first knowing the official definition
+that it must prove.
 
 ## Samenvatting
 
 - Datum/tijd: 2026-08-08, Europe/Amsterdam
-- Huidige fase: Phase 6 / M6A networkless TP provider foundation accepted locally - official catalog-backed mappings are next
+- Huidige fase: Phase 6 / M6A accepted locally; M6B observer selection blocked on the official Game 3934 catalog
 - Baseline: igawa6 `v1.4.1-ds-2.6`, commit `0e181e7f201cdad2430b4c9a974984ee95d3078f`
 - Projecthistorie: M0B-bootstrapserie; actuele SHA via `git rev-parse HEAD`
 - Buildstatus: M6A Default en Release RA CTests 14/14 groen; providercore groen onder ASan+UBSan, TSan en Android ARM64 Release
@@ -122,9 +125,13 @@ until authoritative Game 3934 IDs, definitions and reviewed mappings exist.
   leaderboarddefinities, dynamische aantallen en definitionhashes ontbreken
   lokaal. Ze kunnen niet veilig worden gegist of uit oude aantallen worden
   afgeleid; synchronisatie vereist de officiele service en private credentials.
+  De bestaande hervatroute is `scripts/sync-catalog.sh`; die netwerkcapabele
+  wrapper is in M6B niet uitgevoerd.
 - `tp-gz2e01-ra.dusk`, de complete mappingset en positieve/negatieve
   facttraces bestaan nog niet. Providerimplementatie kan pas tegen de actuele
-  officiele definities worden beoordeeld.
+  officiele definities worden beoordeeld. De aanwezige lokale
+  `achievements.cpp`-condities zijn alleen semantische bronvoorbeelden en
+  bepalen niet welke officiele RA-facts of evidencecontracten nodig zijn.
 - De huidige APK en `ra-core.dusk` zijn niet via ADB geinstalleerd of gestart.
   De gebruiker test alle navigatie na het titelscherm zelf. Thor-login,
   catalogus/sessionstatus, normale gameplaydetectie, zichtbare
@@ -202,6 +209,8 @@ until authoritative Game 3934 IDs, definitions and reviewed mappings exist.
 - Report: `m6a-tp-provider-foundation.md`, mode `0600`, bevat de netwerkloze
   providercore-, host-, sanitizer-, Android- en fail-closed-gates; geen
   `tp-gz2e01-ra.dusk`-artifact is gemaakt.
+- Report: `m6b-provider-adapter-blocked.md`, mode `0600`, legt de
+  catalogusafhankelijke observergrens en de geverifieerde hervatroute vast.
 - Checksums: M3D current native `build/android-arm64/libmain.so` `1a9288523db6c3b55c4be6b4120801866ffc2c7979df11d7ad719548148a9988`; M3D current staged/APK ARM64-library `936de9e03849ed2f91e1ff1ee2a2a6b9737e91df6fa4804e48eb4d6444b2e477`.
 - Device captures: M1B en M1C private, mode `0600`; geredigeerde PID-log-, launch-, state-, telemetrie- en screenshotcapturen.
 
@@ -221,3 +230,8 @@ until authoritative Game 3934 IDs, definitions and reviewed mappings exist.
   Game 3934-catalogus zou registratie dus misleidend of onveilig zijn. De
   mapping-onafhankelijke providercore wordt nu afzonderlijk getest en pas na
   catalogussync aan gamehooks, mappings en `RaAwardService` gekoppeld.
+- M6B voegt geen speculatieve snapshotadapter toe. `GameService@1` is alleen
+  een ABI-marker en `HookService@1` kan wel concrete symbolen haken, maar de
+  keuze voor state, edge of attempt en het benodigde bewijs volgt uit de
+  officiele achievementdefinition. Zonder die input zou zelfs een technisch
+  correcte gamehook mogelijk het verkeerde feit bewijzen.
