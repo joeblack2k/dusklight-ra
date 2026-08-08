@@ -105,6 +105,9 @@ void test_reconciliation_lifecycle() {
         IntentStoreResult::InvalidArgument);
   CHECK(store.reconcile({}, {{1, "wrong"}, {1, "wrong"}}) ==
         IntentStoreResult::InvalidArgument);
+  const unsigned int duplicate_remote_writes = fake.write_calls;
+  CHECK(store.reconcile({3, 3}, {}) == IntentStoreResult::InvalidArgument);
+  CHECK(fake.write_calls == duplicate_remote_writes);
   std::vector<std::uint32_t> too_many_remote(
       IntentStore::kMaxReconciliationInputs + 1, 1);
   too_many_remote[1] = 2;
