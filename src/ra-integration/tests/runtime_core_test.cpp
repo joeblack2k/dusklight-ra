@@ -44,6 +44,7 @@ namespace {
 
 using dusk::ra::core::RuntimeCore;
 using dusk::ra::core::AccountRecord;
+using dusk::ra::core::AccountView;
 using dusk::ra::core::AccountStateResult;
 using dusk::ra::core::DurableIntent;
 using dusk::ra::core::IntentStoreResult;
@@ -431,6 +432,38 @@ void prepare_direct_runtime() {
   FakeDisc::instance().reset();
   FakeDisc::instance().creator_thread = std::this_thread::get_id();
   FakeHost::instance().provider_identity = true;
+}
+
+bool activate_via_runtime_update(RuntimeCore& runtime, std::vector<std::uint32_t> unlocks) {
+  AccountRecord account;
+  std::memcpy(account.username.data(), "user", 4);
+  std::memcpy(account.display_name.data(), "User", 4);
+  std::memcpy(account.token.data(), "synthetic-token", 15);
+  account.username_size = 4;
+  account.display_name_size = 4;
+  account.token_size = 15;
+  if (runtime.account_->store(std::move(account)) != AccountStateResult::Ok) return false;
+
+  runtime.session_.state_ = SessionState::FetchingCatalog;
+  runtime.game_hash_[32] = '\0';
+  AccountView account_view;
+  if (runtime.account_->view(&account_view) != AccountStateResult::Ok) return false;
+  const dusk::ra::core::protocol::AccountView start_account{
+      std::string_view(reinterpret_cast<const char*>(account_view.username),
+                       account_view.username_size),
+      std::string_view(reinterpret_cast<const char*>(account_view.token), account_view.token_size)};
+  const dusk::ra::core::protocol::GameView game{3934, runtime.game_hash_};
+  auto epoch = runtime.session_.begin_start_session(start_account, game);
+  if (!epoch) return false;
+  std::string response = "{\"Success\":true,\"Unlocks\":[";
+  for (std::size_t index = 0; index < unlocks.size(); ++index) {
+    if (index != 0) response += ',';
+    response += "{\"ID\":" + std::to_string(unlocks[index]) + ",\"When\":1}";
+  }
+  response += "],\"HardcoreUnlocks\":[]}";
+  runtime.session_.post_start_session_completion(epoch->generation, 200, response);
+  return runtime.update() == MOD_OK &&
+         runtime.session_.snapshot().state == SessionState::Active;
 }
 
 void test_abi_and_validation() {
@@ -1023,21 +1056,10 @@ void test_submit_fact_runtime() {
     };
   }
 
-  AccountRecord account;
-  std::memcpy(account.username.data(), "user", 4);
-  std::memcpy(account.display_name.data(), "User", 4);
-  std::memcpy(account.token.data(), "synthetic-token", 15);
-  account.username_size = 4;
-  account.display_name_size = 4;
-  account.token_size = 15;
-  CHECK(runtime.account_->store(std::move(account)) == AccountStateResult::Ok);
-  {
-    std::lock_guard<std::mutex> lock(runtime.session_.mutex_);
-    runtime.session_.state_ = SessionState::Active;
-    runtime.session_.generation_ = 3;
-    runtime.session_.remote_unlocks_.clear();
-  }
   std::memcpy(runtime.game_hash_, hashes[0], 33);
+  runtime.disc_generation_ = FakeDisc::instance().info.generation;
+  runtime.logical_size_ = FakeDisc::instance().info.logical_size;
+  std::memcpy(runtime.disc_id_, FakeDisc::instance().info.game_id, sizeof(runtime.disc_id_));
   const char* path =
       "intents/3f071341fe16d0aa6a6c4c646fe38f96b6deef2a776957060feb5bd06ab88bd0/"
       "3934-0d02d0c796d09d6df9109ffba0dca877.v1";
@@ -1072,7 +1094,7 @@ void test_submit_fact_runtime() {
     std::lock_guard<std::mutex> lock(runtime.orchestrator_->mutex_);
     runtime.orchestrator_->mapping_statuses_[0] = MappingDefinitionStatus::Matched;
   }
-  CHECK(runtime.reconcile_active_session(runtime.session_.snapshot()));
+  CHECK(activate_via_runtime_update(runtime, {}));
   const unsigned writes_before = persistent_fake.write_calls;
   CHECK(runtime.submit_fact(provider_context, handle, &fact) == MOD_OK);
   CHECK(persistent_fake.write_calls == writes_before + 1);
@@ -1124,7 +1146,7 @@ void test_submit_fact_runtime() {
   write_failure.fact_fingerprint[0] = 0x45;
   CHECK(runtime.submit_fact(provider_context, handle, &write_failure) == MOD_UNAVAILABLE);
   persistent_fake.write_result = PERSISTENT_STORAGE_OK;
-  CHECK(runtime.reconcile_active_session(runtime.session_.snapshot()));
+  CHECK(activate_via_runtime_update(runtime, {}));
   const unsigned before_gate_checks = persistent_fake.write_calls;
 
   const std::uint8_t* bad = reinterpret_cast<const std::uint8_t*>(UINTPTR_MAX);
