@@ -165,6 +165,14 @@ target_include_directories(ra_core_award_transport PRIVATE "${DUSK_DIR}/include"
 target_link_libraries(ra_core_award_transport PUBLIC ra_core_award_protocol)
 ra_core_restricted_target(ra_core_award_transport)
 
+add_library(ra_core_award_scheduler STATIC
+    mods/ra_core/src/award_scheduler.cpp)
+target_include_directories(ra_core_award_scheduler PUBLIC mods/ra_core/src)
+target_include_directories(ra_core_award_scheduler PRIVATE "${DUSK_DIR}/include")
+target_link_libraries(ra_core_award_scheduler PUBLIC ra_core_award_transport
+    ra_core_intent_store)
+ra_core_restricted_target(ra_core_award_scheduler)
+
 add_library(ra_core_start_session STATIC
     mods/ra_core/src/protocol/rcheevos_protocol.cpp
     mods/ra_core/src/start_session_core.cpp
@@ -356,6 +364,21 @@ if(BUILD_TESTING)
         target_link_options(ra_core_award_transport_test PRIVATE -Wl,--gc-sections)
     endif()
     add_test(NAME ra-core-award-transport COMMAND ra_core_award_transport_test)
+
+    add_executable(ra_core_award_scheduler_test
+        tests/award_scheduler_test.cpp
+        tests/catalog_persistent_storage_fake.c)
+    target_include_directories(ra_core_award_scheduler_test PRIVATE
+        "${DUSK_DIR}/include" "${CMAKE_CURRENT_SOURCE_DIR}/mods/ra_core/src"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests")
+    target_link_libraries(ra_core_award_scheduler_test PRIVATE ra_core_award_scheduler)
+    ra_core_restricted_target(ra_core_award_scheduler_test)
+    if(APPLE)
+        target_link_options(ra_core_award_scheduler_test PRIVATE -Wl,-dead_strip)
+    elseif(UNIX)
+        target_link_options(ra_core_award_scheduler_test PRIVATE -Wl,--gc-sections)
+    endif()
+    add_test(NAME ra-core-award-scheduler COMMAND ra_core_award_scheduler_test)
 
     add_executable(ra_core_session_orchestrator_test
         tests/session_orchestrator_test.cpp

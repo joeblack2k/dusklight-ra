@@ -442,3 +442,15 @@ M5F adds `AwardTransport` as a standalone bridge over the documented `HttpServic
 Status: accepted. Primary host, sanitizer, offline Android and binary-isolation
 checks passed; fresh Luna Max review returned `VERDICT: SHIP`. Device, network,
 runtime wiring and the user's normal-gameplay acceptance remain later gates.
+
+## D-027: Bounded M5G award scheduler
+
+M5G keeps scheduling standalone and creator-thread-owned. `IntentStore::confirm_durable`
+reuses the existing DUSKINT snapshot format and generation, changing exactly one
+matching `Queued` record only after a successful write. `AwardScheduler` scans the
+already reconciled durable vector in order, uses a bounded linear attempted list,
+allows one in-flight transport request, and consumes copied callbacks only from
+`pump()`. Success confirmation failure blocks the fresh generation; all other
+outcomes remain queued and are not retried in that generation. RuntimeCore,
+provider ABI, shipping, registry/retry/timer, live gameplay, network and device
+acceptance remain deferred.

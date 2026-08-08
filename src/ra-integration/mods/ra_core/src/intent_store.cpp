@@ -566,6 +566,32 @@ IntentStoreResult IntentStore::reconcile(
   }
 }
 
+IntentStoreResult IntentStore::confirm_durable(std::uint32_t achievement_id,
+                                               std::uint64_t sequence) noexcept {
+  if (achievement_id == 0 || sequence == 0) {
+    return IntentStoreResult::InvalidArgument;
+  }
+  if (!on_creator_thread() || !accepting_ || !loaded_) {
+    return IntentStoreResult::Unavailable;
+  }
+  try {
+    std::vector<DurableIntent> candidate = current_;
+    for (DurableIntent& value : candidate) {
+      if (value.achievement_id != achievement_id) continue;
+      if (value.sequence != sequence || value.state != DurableIntentState::Queued) {
+        return IntentStoreResult::InvalidArgument;
+      }
+      value.state = DurableIntentState::Confirmed;
+      return write_snapshot(candidate, generation_);
+    }
+    return IntentStoreResult::NotFound;
+  } catch (const std::bad_alloc&) {
+    return IntentStoreResult::Unavailable;
+  } catch (...) {
+    return IntentStoreResult::InvalidArgument;
+  }
+}
+
 IntentStoreResult IntentStore::view(IntentStoreView* output) const noexcept {
   if (output == nullptr) {
     return IntentStoreResult::InvalidArgument;

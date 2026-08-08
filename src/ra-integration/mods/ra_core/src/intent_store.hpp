@@ -71,6 +71,8 @@ class IntentStore {
   IntentStoreResult append_durable(const DurableIntent&) noexcept;
   IntentStoreResult reconcile(const std::vector<std::uint32_t>& remote_unlocks,
                               const std::vector<IntentMappingRevision>& mappings) noexcept;
+  IntentStoreResult confirm_durable(std::uint32_t achievement_id,
+                                    std::uint64_t sequence) noexcept;
   IntentStoreResult view(IntentStoreView*) const noexcept;
   IntentStoreResult contains_achievement(std::uint32_t, bool*) const noexcept;
   IntentStoreResult contains_fingerprint(const std::array<std::uint8_t, 32>&, bool*) const noexcept;
