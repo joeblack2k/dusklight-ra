@@ -111,6 +111,9 @@ jobs:
               --cmake-arg=-DANDROID_PLATFORM=android-26
             )
           fi
+          if [[ "$platform" == macos-arm64 ]]; then
+            args+=(--cmake-arg=-DRA_DUSK_NO_BUNDLE_LOADER=ON)
+          fi
           python scripts/build-mods.py "${args[@]}"
 
       - name: Upload platform packages

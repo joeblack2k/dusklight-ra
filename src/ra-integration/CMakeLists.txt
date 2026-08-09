@@ -5,6 +5,8 @@ option(RA_ENABLE_FAKE_TRANSPORT "Build the development-only RA fake transport" O
 if(RA_ENABLE_FAKE_TRANSPORT AND CMAKE_BUILD_TYPE STREQUAL "Release")
     message(FATAL_ERROR "RA_ENABLE_FAKE_TRANSPORT is forbidden in Release builds")
 endif()
+option(RA_DUSK_NO_BUNDLE_LOADER
+    "Use macOS dynamic symbol lookup instead of the Dusklight link stub" OFF)
 
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
