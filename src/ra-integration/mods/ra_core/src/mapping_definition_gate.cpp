@@ -1,5 +1,5 @@
 #include "mapping_definition_gate.hpp"
-#include "sha256.hpp"
+#include "definition_identity.hpp"
 
 #include <algorithm>
 #include <new>
@@ -25,7 +25,7 @@ MappingDefinitionGateResult gate_mapping_definitions(
     for (const CatalogSet& set : snapshot.sets) {
       if (set.type != CatalogSetType::Core) continue;
       for (const CatalogAchievement& achievement : set.achievements) {
-        if (sha256(achievement.definition.data(), achievement.definition.size()) !=
+        if (definition_identity(achievement.definition) !=
             achievement.definition_digest)
           return MappingDefinitionGateResult::InvalidSnapshot;
       }
@@ -61,8 +61,7 @@ MappingDefinitionGateResult gate_mapping_definitions(
         result.push_back(outside_core ? MappingDefinitionStatus::NonCore
                                       : MappingDefinitionStatus::Missing);
       } else {
-        const auto definition_digest =
-            sha256(core_achievement->definition.data(), core_achievement->definition.size());
+        const auto definition_digest = definition_identity(core_achievement->definition);
         result.push_back(definition_digest == mapping.expected_digest
                              ? MappingDefinitionStatus::Matched
                              : MappingDefinitionStatus::Changed);

@@ -1,5 +1,7 @@
 #include "catalog_transport.hpp"
+#include "transport_endpoint.hpp"
 #include "registry_token.hpp"
+#include "user_agent.hpp"
 
 #include <algorithm>
 #include <array>
@@ -15,7 +17,7 @@ namespace {
 constexpr std::string_view kContentTypeName = "Content-Type";
 constexpr std::string_view kContentTypeValue = "application/x-www-form-urlencoded";
 constexpr std::string_view kUserAgentName = "User-Agent";
-constexpr std::string_view kUserAgentValue = "Dusklight-RA-Core/0.1";
+constexpr std::string_view kUserAgentValue = kRaUserAgent;
 constexpr std::uint32_t kTimeoutMs = 15000;
 bool valid_url(std::string_view url) noexcept {
   return url.size() >= 8 && url.size() <= HTTP_URL_MAX_SIZE &&
@@ -55,6 +57,7 @@ struct CatalogTransport::DispatchState {
         case HTTP_RESULT_UNAVAILABLE: result = CatalogTransportResult::Unavailable; break;
         case HTTP_RESULT_TIMEOUT: result = CatalogTransportResult::Timeout; break;
         case HTTP_RESULT_CANCELED: result = CatalogTransportResult::Canceled; break;
+        case HTTP_RESULT_FAILED: result = CatalogTransportResult::Failed; break;
         default: break;
       }
       if (response->body_size && !response->body) {
@@ -116,7 +119,8 @@ bool CatalogTransport::submit(CatalogEpoch epoch) noexcept {
                  kContentTypeValue.data(), kContentTypeValue.size()},
       HttpHeader{sizeof(HttpHeader), kUserAgentName.data(), kUserAgentName.size(),
                  kUserAgentValue.data(), kUserAgentValue.size()}};
-  const auto& url = epoch.request.url; const auto& body = epoch.request.post_data;
+  const auto& body = epoch.request.post_data;
+  const auto url = protocol::transport_endpoint();
   const HttpRequestDesc request{sizeof(HttpRequestDesc), HTTP_METHOD_POST, url.data(), url.size(),
       headers.data(), headers.size(), reinterpret_cast<const std::uint8_t*>(body.data()), body.size(),
       kTimeoutMs, static_cast<std::uint32_t>(protocol::kMaxCatalogResponseBytes)};

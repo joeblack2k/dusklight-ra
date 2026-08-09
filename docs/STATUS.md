@@ -1,26 +1,81 @@
 # Status
 
-## M7B
+## 0.26.0 release candidate
 
-M7B adds a separate RA session-status line to the existing `ra-core.dusk` Mods
-panel. It maps every declared session state, fails unknown values closed to
-`Blocked`, keeps login text independent and stores UI handles only after both
-text elements are built successfully.
+De actuele 0.26.0 provider en Android ARM64 packages zijn lokaal gebouwd en
+gecontroleerd. Bron- en buildbewijs is groen; de Debug-package is met `install
+-r` op Thor bijgewerkt en bundled gesmoked.
 
 ## Samenvatting
 
-- Datum/tijd: 2026-08-08, Europe/Amsterdam
-- Huidige fase: M7B accepted locally; catalog-backed TP observer selection remains blocked on the official Game 3934 catalog
+- Cross-platform RA-addon: de bron ondersteunt zowel de legacy Dusklight-SDK als de moderne
+  `sdk/`-metadata-SDK. Disc-, HTTP-, persistent-, secret-, UI- en logservices zijn optioneel;
+  ontbrekende opslag valt terug op addon-lokale plain files (eerste versie, zonder encryption).
+  Legacy `18/18` CTests, moderne packages tegen PR #2289 en `upstream/main` zonder secret-storage-
+  PR zijn lokaal gebouwd; beide moderne packages bevatten `mod.json` plus
+  `lib/macos-arm64/mod.so`.
+
+- Datum/tijd: 2026-08-09, Europe/Amsterdam
+- Huidige fase: ARM64 0.26.0 release candidate; de dev-app is met `install -r`
+  bijgewerkt van 0.1.2/code `1040126012` naar 0.1.3/code `1040126013`, met
+  behoud van data
 - Baseline: igawa6 `v1.4.1-ds-2.6`, commit `0e181e7f201cdad2430b4c9a974984ee95d3078f`
 - Projecthistorie: M0B-bootstrapserie; actuele SHA via `git rev-parse HEAD`
-- Buildstatus: M7B Default, Debug en Release RA CTests 17/17 groen; runtime groen onder ASan+UBSan, TSan, warnings-as-errors en Android ARM64 Release
-- Device status: M7B gebruikte geen ADB en installeerde of startte niets; de gebruiker voert gameplayacceptatie na het titelscherm uit
-- RA catalogussyncstatus: tooling is aanwezig, maar er is geen actuele lokale Game 3934 catalogus; netwerk en credentials zijn niet gebruikt
-- Mappingcoverage: 0 actueel verifieerbare officiele mappings; providercore bestaat, maar `tp-gz2e01-ra.dusk` bestaat niet
-- Release readiness: M5K debug development package bestaat, maar de M7B-kandidaat is nog niet als volledige APK geassembleerd of geinstalleerd; catalog-backed provider, signing en externe acceptatie staan open
+- Buildstatus: volledige RA CTest-suite 18/18 groen; alle 311 declared
+  validation trace paths zijn exact-set uitgevoerd met positieve en negatieve
+  semantic tests; provider package 0.26.0 en Android ARM64 zijn groen
+- Mappingcoverage: `server=149 implemented=0 live-ready=149 blocked=0
+  unmapped=0`; echte catalogusmapping 398928 is via offline RuntimeCore fact
+  acceptance duurzaam geaccepteerd
+- Android packaging: Debug en Release bundelen exact `ra-core.dusk` plus
+  `tp-gz2e01-ra.dusk` als byte-identieke assets; DuskActivity extraheert
+  transactioneel naar app-private opslag voor `SDL_main`; zonder `--mods`
+- Debug artifact: `artifacts/apk/dusklight-ra-dev-v1.4.1-ds-2.6-ra.0.1.3-arm64-debug.apk`,
+  package `dev.dusklight.ra.dev`, code `1040126013`; SHA staat in het private
+  build-manifestrapport
+- Signed local candidate: `artifacts/apk/Dusklight-RA-1.4.1-ds-2.6-ra.0.26.0-rc1-arm64.apk`,
+  package `dev.dusklight.ra`, code `1040126261`, alleen ARM64, lokale
+  kandidaat-RSA-sleutel, v2/v3 geverifieerd; niet production-signed
+- Device/live status: user stond killen expliciet toe. Bundled launch met het
+  exacte ISO-argument, Vulkan en `--develop`, zonder `--mods`; geen
+  gameplay-input, screenshot of navigatie. Foreground `DuskActivity` PID
+  `30373`; GZ2E01, Vulkan Qualcomm, provider `0.26.0`, exact
+  `2/2 mod(s) active`, geen crash/ANR. Gameplay/login/toast/counter en
+  serverbevestigde Casual-unlock blijven user-owned gates
 
 ## Afgerond
 
+- De actuele Game 3934-catalogus is via de officiele Web API gesynchroniseerd:
+  149 core-achievements. De publieke `MemAddr`-MD5 wordt via een geteste
+  MD5-naar-SHA-256-identiteitsbrug aan dezelfde definitie gekoppeld als de
+  private emulatorcatalogus. Deze route levert geen leaderboards; M8 claimt
+  daarom nul leaderboardmappings.
+- `tp-gz2e01-ra.dusk` is een afzonderlijke loadable mod voor 149
+  serverdefinities: 0 zijn `implemented` en 149 zijn
+  `RA_MAPPING_LIVE_READY`; 0 zijn `blocked` en 0 zijn `unmapped`. Provider
+  versie 0.26.0 levert deze actuele coverage. `mappings.json` is de enige
+  bron voor ID, definitierevisie en live-status; een driftcheck bewaakt het
+  gegenereerde C++-register.
+- Android ARM64 packages `ra-core.dusk` en `tp-gz2e01-ra.dusk` bevatten elk
+  exact een native library en de drie lifecycle-exports. De development-APK
+  gebruikt uitsluitend `arm64-v8a`, application ID `dev.dusklight.ra.dev` en
+  versie `1.4.1-ds-2.6-ra.0.1.3` / `1040126013` in Debug; de Release candidate
+  is `1.4.1-ds-2.6-ra.0.26.0-rc1` / `1040126261`.
+- Historische 0.1.2/provider 0.25.0 external-modsmoke: de bestaande
+  development-app is zonder uninstall bijgewerkt. De goedgekeurde GZ2E01-disc
+  bleef staan; beide RA-mods zijn in een afzonderlijke schone launchmap
+  geplaatst en kwamen device-side byte-identiek overeen. Fysieke logs
+  bevestigden toen GZ2E01, Vulkan en `2/2 mod(s) active`; dit is geen bewijs
+  voor de huidige bundled 0.26.0 packages. Er is geen game-input gestuurd.
+- Actuele bundled smoke: na de eerste `3/3`-run is uitsluitend stale
+  `files/mods/template_mod.dusk` verwijderd; `files/mods` bevat nu nul
+  `.dusk`-bestanden. App-private hashes waren exact `ra-core`
+  `cfe596275f2a472f5fc522df8a579ca919141f320e65d48c8b28d862c777392f` en `tp`
+  `13bc4ea33cab0d22a66c0ef96ed687ef93a2613cec87ad6a3e0c59e8854f2614`.
+  Het vendor-package was voor en na afwezig en onaangeraakt. Er was geen
+  expliciete runtime-logmarker voor 149; de exacte device provider-packagehash
+  is gelijk aan het lokaal geteste/gegenereerde 149/149-package. Dit claimt
+  geen live unlock.
 - M7B voegt in het bestaande `ra-core.dusk` Mods-paneel naast de loginstatus
   een afzonderlijke sessiestatus toe. Alle twaalf `SessionState`-waarden hebben
   een directe tekstmapping; onbekende waarden tonen fail-closed `Blocked`.
@@ -48,6 +103,15 @@ text elements are built successfully.
   nog exact vijf lifecycle-symbolen; verse Luna Max-review gaf
   `VERDICT: PASS`. Er is geen netwerk, credential-, media-, ADB-, install-,
   launch-, live-endpoint- of gameplayactie uitgevoerd.
+- M7C verbindt de bestaande ping scheduler met shipping `RuntimeCore` zonder
+  extra ABI-import: actieve sessies sturen na 30 seconden en daarna iedere
+  120 seconden een Casual-ping. De runtime registreert veilig alleen ping-,
+  fact- en awarduitkomsten; credentials en request bodies worden niet gelogd.
+  De gerichte hosttests zijn 4/4 groen (session, runtime, award scheduler en
+  ping scheduler), Android ARM64 Release bouwde opnieuw en de package met
+  SHA-256 `b4259c9bf3daf445a8dbec8029c8f985b3b061924a80019e5cf96ef0563425c4`
+  staat op de Thor. Live RA-pingacceptatie blijft nog te bevestigen nadat de
+  gebruiker vanaf het titelscherm zelf de game start.
 - M6A voegt uitsluitend een C++17 `tp_provider_core` static library en gerichte
   hosttest toe. De kern bezit maximaal 64 events, vereist monotone sequence en
   actuele session generation, verwerkt de volledige eventqueue voor één
@@ -132,7 +196,7 @@ text elements are built successfully.
 - Een extra, niet benodigde `scripts/bootstrap.sh --offline`-aanroep overschreed eerder de no-ADB-grens via de bestaande `report_adb_target`: `adb get-state` en drie read-only `adb shell getprop`-aanroepen. Er zijn geen install, launch, writes of device-mutaties uitgevoerd en daarna is geen ADB-commando meer gebruikt.
 - M4F3 integreert account-, catalogus-, protocol- en orchestratorcomponenten in shipping `ra-core.dusk`, met exact vijf service-imports, `HttpService@1.1`-timeoutsemantiek, transactionele providerregistratie en generatiegebonden catalogus- en startsessiontransporten. Frisse Default/Debug/Release CTests waren 7/7 groen; de catalogustransporttest slaagde na de finale testcorrectie normaal, onder ASan+UBSan en onder TSan. Android ARM64 Release bouwde met `BUILD_TESTING=OFF` en bevatte nul tests. Host en Android exporteren exact vijf lifecycle-symbolen, hebben byte-identieke dubbele packageleden en verschillen van M4F2. De tree-, staged- en artifactsecretscans, diffcheck en frisse Luna Max-review waren groen. Geïntegreerde Dusklight-commit: `c2d45a57eb8e0cda03f0c0a9cce44df67622b42f`; rootcommit via `git rev-parse HEAD`; privaat bewijsrapport `artifacts/reports/m4f3-runtime-wiring.md`, mode `0600`.
 - M5H linkt de geaccepteerde awardprotocol-, transport- en schedulerlagen in shipping `ra-core`. Alleen een Fresh online Active sessie krijgt na exacte load en reconciliation één creator-thread scheduler; OfflineActive verstuurt niets. Timeout/ambiguity retryt niet in dezelfde generatie, verse sessies mogen na reconciliation herstellen, en een permanente awardfout stopt alleen awardverzending zonder gameplay te blokkeren. Default, Debug en Release waren elk 11/11 groen; gerichte ASan+UBSan en TSan elk 3/3; Android ARM64 build/package, vijf exports, geen leaderboard-submitimplementatie en verse Luna Max-review waren groen. Dit is lokaal fake-HTTP/buildbewijs, geen live server-, device- of gameplaybewijs.
-- Een eerdere read-only Sol-reviewer, de M3E read-only lead en de M4F3 Luna Max-reviewer hebben ieder per vergissing één `model-harness detect` uitgevoerd. Zij raadpleegden uitsluitend de lokale modelcatalogus op `192.168.2.32`, muteerden geen workspace of device en zijn geen acceptatiebewijs. Na de M4F3-review zijn geen verdere model-harness-aanroepen uitgevoerd.
+- Een eerdere read-only Sol-reviewer, de M3E read-only lead en de M4F3 Luna Max-reviewer hebben ieder per vergissing één `model-harness detect` uitgevoerd. Zij raadpleegden uitsluitend de lokale modelcatalogus, muteerden geen workspace of device en zijn geen acceptatiebewijs. Na de M4F3-review zijn geen verdere model-harness-aanroepen uitgevoerd.
 
 ## Bevestigde pins en omgeving
 
@@ -143,27 +207,19 @@ text elements are built successfully.
 - Android SDK/CMake package 3.22.1 levert de geselecteerde Ninja; de source gebruikt de host-CMake 4.4.1, omdat de source minimaal CMake 3.25 vereist.
 - M1A gebruikte Gradle wrapper 8.13 en Android SDK Build Tools 35.0.0. Gradle heeft dit vereiste Build Tools-package tijdens de officiele build opgelost.
 - Rust/Cargo 1.97.1 komt uit de al aanwezige rustup-stable toolchain met target `aarch64-linux-android`; de Homebrew Rust-toolchain miste zijn lokale target-librarydirectory.
-- `docs/ra.md` is aanwezig, genegeerd, mode `0600`; de inhoud is niet gelezen.
+- `docs/ra.md` is aanwezig, genegeerd en mode `0600`; catalogustooling heeft
+  het veilig geparseerd en geen waarden gelogd.
 
 ## Actuele openstaande gates
 
-- De actuele officiele Game 3934 catalogus, achievement- en
-  leaderboarddefinities, dynamische aantallen en definitionhashes ontbreken
-  lokaal. Ze kunnen niet veilig worden gegist of uit oude aantallen worden
-  afgeleid; synchronisatie vereist de officiele service en private credentials.
-  De bestaande hervatroute is `scripts/sync-catalog.sh`; die netwerkcapabele
-  wrapper is in M6B niet uitgevoerd.
-- `tp-gz2e01-ra.dusk`, de complete mappingset en positieve/negatieve
-  facttraces bestaan nog niet. Providerimplementatie kan pas tegen de actuele
-  officiele definities worden beoordeeld. De aanwezige lokale
-  `achievements.cpp`-condities zijn alleen semantische bronvoorbeelden en
-  bepalen niet welke officiele RA-facts of evidencecontracten nodig zijn.
-- De huidige APK en `ra-core.dusk` zijn niet via ADB geinstalleerd of gestart.
-  De gebruiker test alle navigatie na het titelscherm zelf. Thor-login,
-  catalogus/sessionstatus, normale gameplaydetectie, zichtbare
-  serverbevestiging en account-side Casual unlock blijven externe gates.
-- Er is een Android Debug/v2-ondertekende development APK, geen eigen
-  release-key ondertekende releasecandidate.
+- Fysieke bundled smoke bevestigt GZ2E01, Vulkan Qualcomm, twee actieve mods
+  en provider 0.26.0. De `149/149`-relatie is package-hash evidence gelijk
+  aan het lokaal geteste/gegenereerde package, geen runtime-logmarker en geen
+  live-unlockbewijs.
+- Login, gameplay na de titel, lokale toast/counter en serverbevestigde
+  Casual-unlock zijn user-owned open gates.
+- De lokale Release candidate is met de kandidaat-RSA-sleutel via v2/v3
+  ondertekend en geverifieerd, maar is niet production-signed.
 
 ## Historische milestonegrenzen
 
@@ -204,7 +260,9 @@ text elements are built successfully.
 
 ## Securitystatus
 
-- `ra.md` ignored: `docs/ra.md` is aanwezig, genegeerd, mode `0600`; de inhoud is niet gelezen.
+- `ra.md` ignored: `docs/ra.md` is aanwezig, genegeerd en mode `0600`. Alleen
+  de catalogustool heeft het lokaal geparseerd; geen credentialwaarde is
+  gelogd, gegenereerd, naar Android gekopieerd of in een artifact opgenomen.
 - ISO ignored: regels dekken ISO, CISO en RVZ op iedere diepte.
 - Secret scan: M0A scanner en synthetische regressietest aanwezig; M1B en M1C `--staged --tree --artifacts` zijn geslaagd. Artifact mode scant ordinary local evidence onder de twee private evidence roots inhoudelijk, maar blijft media, signingmateriaal, credential/nested-private namen, symlinks, onleesbare bestanden, ongeldige archives, archive-memberovertredingen en secretcontent weigeren. Staged/tracked private paden blijven geblokkeerd.
 - Token storage: `SecretStorageService@1` en `AccountState` zijn aangesloten op
@@ -215,11 +273,21 @@ text elements are built successfully.
 
 ## Artifactindex
 
-- APK: `dusklight-v1.4.1-ds-2.6-baseline-arm64-debug.apk`, SHA-256 `dc1743590997d49d71c5a542a8dcb682dd4c2f199327208e4e7feba6e830aba7`, genegeerd onder `artifacts/apk/`.
-- APK: `dusklight-ra-dev-v1.4.1-ds-2.6-ra.0.1.0-arm64-debug.apk`, SHA-256 `f0f8dcd0b509cde22a119a4785ec940ff27381797cf08cf5c46ef406afe90280`, genegeerd onder `artifacts/apk/`.
-- APK: `dusklight-ra-dev-v1.4.1-ds-2.6-ra.0.1.1-arm64-debug.apk`, SHA-256 `6b0e3a80729c737af669ce633726b3617adac77ac24505dea0507137dffd8644`, actuele M5K development host, genegeerd onder `artifacts/apk/`.
+- APK: `dusklight-v1.4.1-ds-2.6-baseline-arm64-debug.apk`, SHA-256 `dc1743590997d49d71c5a542a8dcb682dd4c2f199327208e4e7feba6e830aba7`, historische baseline, genegeerd onder `artifacts/apk/`.
+- APK: `dusklight-ra-dev-v1.4.1-ds-2.6-ra.0.1.0-arm64-debug.apk`, SHA-256 `f0f8dcd0b509cde22a119a4785ec940ff27381797cf08cf5c46ef406afe90280`, historisch, genegeerd onder `artifacts/apk/`.
+- APK: `dusklight-ra-dev-v1.4.1-ds-2.6-ra.0.1.1-arm64-debug.apk`, SHA-256 `6b0e3a80729c737af669ce633726b3617adac77ac24505dea0507137dffd8644`, historische M5K development host, genegeerd onder `artifacts/apk/`.
+- APK: `dusklight-ra-dev-v1.4.1-ds-2.6-ra.0.1.2-arm64-debug.apk`, SHA-256 `26cb8258afeb53d8762912c63fe8b8776a9497b1695148d4b3bdcd920ec50554`, historische development host die nog op Thor draait, genegeerd onder `artifacts/apk/`.
+- APK: `dusklight-ra-dev-v1.4.1-ds-2.6-ra.0.1.3-arm64-debug.apk`, SHA-256 `fc9439f89ee9a075cdf47a9bae34db0880a603f30984bcadd9b6ec277fb6cec3`, huidige bundled Debug, niet geinstalleerd, genegeerd onder `artifacts/apk/`.
+- APK: `Dusklight-RA-1.4.1-ds-2.6-ra.0.26.0-rc1-arm64.apk`, SHA-256 `738655ea2e5a132415ba750b0f15d5b0bfbd088a0f2847a932c85c41c9e02113`, huidige lokale candidate-signed ARM64 RC, niet production-signed of geinstalleerd, genegeerd onder `artifacts/apk/`.
 - Mods: `template_mod.dusk`, SHA-256 `8ee41859ade23e875f356084107c52a24f1f289e0a39fb788d756699519cd5bd`, genegeerd onder `artifacts/mods/`.
-- Mods: `ra-core.dusk`, SHA-256 `a82a55aa5d55fc95d0c26dc8b45b45b53471ed7f6f37b9bc9a7cf9df65e1586e`, actuele unieke Android ARM64 M5J-package, genegeerd onder `artifacts/mods/`.
+- Mods: `ra-core.dusk`, SHA-256 `cfe596275f2a472f5fc522df8a579ca919141f320e65d48c8b28d862c777392f`, huidige Android ARM64 RA-core-package, genegeerd onder `artifacts/mods/`.
+- Mods: `tp-gz2e01-ra.dusk`, SHA-256 `13bc4ea33cab0d22a66c0ef96ed687ef93a2613cec87ad6a3e0c59e8854f2614`, huidige provider 0.26.0 met 149 live-ready mappings, niet fysiek gesmoked, genegeerd onder `artifacts/mods/`.
+- Mods: `tp-gz2e01-ra-v0.3.0-35-mappings.dusk`, SHA-256 `7f98035bbd80f731902d8b3fc3b596839c4073235c248a43132e7fb0190d46c4`, eerdere niet-gedeployde 35-mappingkandidaat met packageversie `0.3.0`.
+- Mods: `tp-gz2e01-ra-v0.4.0-45-mappings.dusk`, SHA-256 `57c75947c61d7b08136ce8fbe2e89821e73f8479ce3d3fb000285f0607747a03`, eerdere niet-gedeployde 45-mappingkandidaat met packageversie `0.4.0`, mode `0600`.
+- Mods: `tp-gz2e01-ra-v0.5.0-57-mappings.dusk`, SHA-256 `41ee0c6cc8f581c2be35ab131700bcec9da96808f590bd5d0039276a68ce5879`, eerdere niet-gedeployde ARM64-kandidaat met packageversie `0.5.0`, mode `0600`.
+- Mods: `tp-gz2e01-ra-v0.7.0-59-mappings.dusk`, SHA-256 `8861d0d7d3be62006a29f7d1edd620ccc5ae685d2ed70700bd99bdc260ad7c73`, eerdere niet-gedeployde ARM64-kandidaat met packageversie `0.7.0`, mode `0600`.
+- Mods: `tp-gz2e01-ra-v0.9.0-81-mappings.dusk`, SHA-256 `c2e8e452955315e8e4616ec0448e57cb1fe73fba9917c3f93ba021a994b82fe1`, eerdere niet-gedeployde ARM64-kandidaat met packageversie `0.9.0`, mode `0600`.
+- Mods: `tp-gz2e01-ra-v0.10.0-86-mappings.dusk`, SHA-256 `12f4827ddb7c3d57694dd92fee1b3a21c8896934f4ef974f0254b0c7a09b1875`, eerdere niet-gedeployde ARM64-kandidaat met packageversie `0.10.0`, mode `0600`.
 - Reports: `m1a-baseline-build.md`, `m1b-dev-package-device.md` en `m1c-approved-disc-device.md`, genegeerd onder `artifacts/reports/`.
 - Reports: `m3c-persistent-storage-service.md`, genegeerd onder `artifacts/reports/`, mode `0600`, SHA-256 `358f81d80f3e10c1fd056d0f3ed6ef6bdb1e7b575686778ce5c4d11cd0449b89`.
 - Reports: `m3d-secret-storage-service.md`, genegeerd onder `artifacts/reports/`, mode `0600`, SHA-256 `9db5ba65bd151fe45dc05a55029a43c4a9efacc29b8c41a9984a19620f62b6f2`.
@@ -231,7 +299,7 @@ text elements are built successfully.
 - Report: `m5h-runtime-awards.md`, genegeerd onder `artifacts/reports/`, mode `0600`, SHA-256 `9224f99a0baac04e592570261d79cd4d9918bd0583d1eb8ea64ca081529d1c51`; verse Luna Max-review `019fe16f-e1e9-7ac3-9423-71edb7febc5e` gaf `VERDICT: SHIP`.
 - Report: `m5i-login-protocol-transport.md`, mode `0600`; verse Luna Max-review `019fe1a9-e670-7af2-829b-98b3737802c2` gaf `VERDICT: SHIP`.
 - Report: `m5j-login-ui-runtime.md`, mode `0600`, SHA-256 `5d0d6555daecb588289005dd9373b4a3052ebe9ed844c144163ed56f161d8c8b`; verse Luna Max-review `019fe1df-a535-7330-b490-1dae77060b1f` gaf `VERDICT: SHIP`.
-- Report: `m5k-offline-development-package.md`, mode `0600`, SHA-256 `beba8615bd21f525725a9c9bfb84bcd7cd9f4adddd7165d23ffd786df9ef569b`, bevat de actuele lokale APK/modchecks en externe blockers.
+- Report: `m5k-offline-development-package.md`, mode `0600`, SHA-256 `beba8615bd21f525725a9c9bfb84bcd7cd9f4adddd7165d23ffd786df9ef569b`, bevat de historische M5K APK/modchecks en externe blockers.
 - Report: `m6a-tp-provider-foundation.md`, mode `0600`, bevat de netwerkloze
   providercore-, host-, sanitizer-, Android- en fail-closed-gates; geen
   `tp-gz2e01-ra.dusk`-artifact is gemaakt.
@@ -250,8 +318,16 @@ text elements are built successfully.
 
 ## Materiele keuze
 
+- De Thor-testbuild gebruikt voor release 1 direct de enige ondersteunde
+  identiteit: USA `GZ2E01`, Game ID 3934 en de bestaande goedgekeurde
+  providerhash als protocolidentiteit. De Android-runtime leest of hasht de
+  disc niet; de hashworker blijft uitsluitend bereikbaar in de hosttestbuild
+  via `RA_CORE_HASH_TEST_MODE`. Op de echte Thor is zonder ISO-controle
+  zichtbaar bevestigd: `Signed in` en groen
+  `RA-sessie: USA GZ2E01 - Klaar om te spelen`.
+
 - De RA-implementatie blijft `ra-core.dusk`; TP-observers en mappings blijven
-  de afzonderlijke geplande `tp-gz2e01-ra.dusk`. De Dusklight-fork bevat alleen
+  de afzonderlijke `tp-gz2e01-ra.dusk`. De Dusklight-fork bevat alleen
   generieke hostvoorzieningen die een mod niet zelf via een ontbrekende ABI kan
   verkrijgen: HTTP, persistente opslag, Android-backed geheime opslag,
   logische-disc-toegang, veilige secret-UI en deterministische mod-packaging.
@@ -266,11 +342,11 @@ text elements are built successfully.
 - M5B voegt ABI-minor 2 toe met append-only `RaFactSubmission` en ABI-veilige parallelle provider-metadata: `RaMappingDefinition` blijft exact v1/40 bytes. Een creator-thread kan in uitsluitend een verse online `Active`-sessie een gevalideerd providerfeit lokaal naar de bestaande `IntentStore` kopieren en duurzaam schrijven voordat `MOD_OK`; er is geen awardtransport.
 - M5G is geaccepteerd als standalone `AwardScheduler` bovenop de bestaande awardtransportlaag. De scheduler gebruikt alleen vaste game-ID/hash en Casual (`h=0`), houdt maximaal een poging en een in-flight request per verse sessiegeneratie bij, slaat toekomstige intents zonder starvation over en bevestigt uitsluitend `Awarded`/`AlreadyAwarded` duurzaam. Default, Debug, Release, sanitizers, offline Android en shipping-isolatie zijn groen. RuntimeCore/provider/shipping wiring, netwerk/devicebewijs en de ingame-test door de gebruiker blijven latere gates.
 - M5H houdt awardfouten los van gameplay: een permanent protocolresultaat, ongeldige schedulerstate of mislukte durable confirmation vernietigt alleen de scheduler voor de huidige sessiegeneratie. De intent blijft Queued en kan pas na reconciliation in een verse online sessie opnieuw worden geprobeerd. Er is geen timer, backoff, UI, ABI- of schema-uitbreiding toegevoegd.
-- M6A bouwt bewust geen lege of synthetische TP-mod. `RaAwardService@1`
-  vereist echte mapping-ID's en definition-hashes; zonder de actuele officiele
-  Game 3934-catalogus zou registratie dus misleidend of onveilig zijn. De
-  mapping-onafhankelijke providercore wordt nu afzonderlijk getest en pas na
-  catalogussync aan gamehooks, mappings en `RaAwardService` gekoppeld.
+- M6A bouwde bewust geen lege of synthetische TP-mod. `RaAwardService@1`
+  vereiste echte mapping-ID's en definition-hashes; zonder de toen nog
+  ontbrekende actuele officiele Game 3934-catalogus zou registratie misleidend
+  of onveilig zijn. De mapping-onafhankelijke providercore werd in die
+  milestone afzonderlijk getest.
 - M6B voegt geen speculatieve snapshotadapter toe. `GameService@1` is alleen
   een ABI-marker en `HookService@1` kan wel concrete symbolen haken, maar de
   keuze voor state, edge of attempt en het benodigde bewijs volgt uit de

@@ -4,18 +4,20 @@
 #include "mods/service.hpp"
 #include "mods/svc/disc.h"
 #include "mods/svc/host.h"
+#include "mods/svc/log.h"
 #include "mods/svc/ui.h"
 
 #include <memory>
 #include <new>
 
 DEFINE_MOD();
-IMPORT_SERVICE(HostService, svc_host);
-IMPORT_SERVICE(DiscService, svc_disc);
-IMPORT_SERVICE_VERSION(HttpService, svc_http, 1);
-IMPORT_SERVICE(PersistentStorageService, svc_persistent);
-IMPORT_SERVICE(SecretStorageService, svc_secret);
-IMPORT_SERVICE_VERSION(UiService, svc_ui, 1);
+IMPORT_SERVICE_VERSION(HostService, svc_host, 0);
+IMPORT_OPTIONAL_SERVICE_VERSION(DiscService, svc_disc, 0);
+IMPORT_OPTIONAL_SERVICE_VERSION(HttpService, svc_http, 0);
+IMPORT_OPTIONAL_SERVICE_VERSION(PersistentStorageService, svc_persistent, 0);
+IMPORT_OPTIONAL_SERVICE_VERSION(SecretStorageService, svc_secret, 0);
+IMPORT_OPTIONAL_SERVICE_VERSION(UiService, svc_ui, 0);
+IMPORT_OPTIONAL_SERVICE_VERSION(LogService, svc_log, 0);
 
 namespace {
 
@@ -60,21 +62,38 @@ RaAwardService award_service{
 
 }  // namespace
 
+#if defined(__has_include) && __has_include(<mods/meta.hpp>)
+EXPORT_DEFERRED_SERVICE(award_service, RA_AWARD_SERVICE_ID, RA_AWARD_SERVICE_MAJOR,
+    RA_AWARD_SERVICE_MINOR);
+#else
 EXPORT_SERVICE(award_service);
+#endif
 
 extern "C" {
 
 MOD_EXPORT ModResult mod_initialize(ModError*) {
   if (runtime) return MOD_CONFLICT;
-  if (!svc_ui) return MOD_UNAVAILABLE;
   try {
     runtime = std::make_unique<dusk::ra::core::RuntimeCore>(
-        svc_host, svc_disc, svc_http, svc_persistent, svc_secret, mod_ctx, svc_ui);
+        svc_host, svc_disc, svc_http, svc_persistent, svc_secret, mod_ctx, svc_ui,
+        svc_log);
   } catch (const std::bad_alloc&) {
     return MOD_ERROR;
   }
   const ModResult result = runtime->initialize();
-  if (result != MOD_OK) runtime.reset();
+  if (result != MOD_OK) {
+    runtime.reset();
+    return result;
+  }
+#if defined(__has_include) && __has_include(<mods/meta.hpp>)
+  if (!svc_host || !SERVICE_HAS(svc_host, HostService, publish_service) ||
+      !svc_host->publish_service(mod_ctx, RA_AWARD_SERVICE_ID, RA_AWARD_SERVICE_MAJOR,
+          &award_service)) {
+    runtime->shutdown();
+    runtime.reset();
+    return MOD_UNAVAILABLE;
+  }
+#endif
   return result;
 }
 

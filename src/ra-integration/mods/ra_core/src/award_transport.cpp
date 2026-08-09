@@ -1,5 +1,7 @@
 #include "award_transport.hpp"
 #include "registry_token.hpp"
+#include "user_agent.hpp"
+#include "transport_endpoint.hpp"
 
 #include <map>
 #include <mutex>
@@ -13,7 +15,7 @@ constexpr std::string_view kPrefix = "https://";
 constexpr std::string_view kType = "Content-Type";
 constexpr std::string_view kTypeValue = "application/x-www-form-urlencoded";
 constexpr std::string_view kAgent = "User-Agent";
-constexpr std::string_view kAgentValue = "Dusklight-RA-Core/0.1";
+constexpr std::string_view kAgentValue = kRaUserAgent;
 
 bool valid_url(std::string_view url) noexcept {
   if (url.size() < kPrefix.size() || url.size() > HTTP_URL_MAX_SIZE ||
@@ -123,7 +125,7 @@ bool AwardTransport::submit(AwardTransportEpoch epoch) noexcept {
   const HttpHeader headers[] = {
       {sizeof(HttpHeader), kType.data(), kType.size(), kTypeValue.data(), kTypeValue.size()},
       {sizeof(HttpHeader), kAgent.data(), kAgent.size(), kAgentValue.data(), kAgentValue.size()}};
-  const auto url = epoch.request.url(); const auto body = epoch.request.post_data();
+  const auto url = protocol::transport_endpoint(); const auto body = epoch.request.post_data();
   const HttpRequestDesc desc{sizeof(HttpRequestDesc), HTTP_METHOD_POST, url.data(), url.size(),
       headers, 2, reinterpret_cast<const std::uint8_t*>(body.data()), body.size(), kTimeoutMs,
       static_cast<std::uint32_t>(protocol::kMaxAwardResponseBytes)};

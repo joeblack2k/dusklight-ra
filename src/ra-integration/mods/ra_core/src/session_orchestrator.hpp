@@ -12,6 +12,7 @@
 #include <string>
 #include <string_view>
 #include <thread>
+#include <utility>
 #include <vector>
 
 namespace dusk::ra::core {
@@ -21,6 +22,7 @@ enum class CatalogTransportResult {
   Unavailable,
   Timeout,
   Canceled,
+  Failed,
 };
 
 enum class CatalogSource {
@@ -50,6 +52,8 @@ struct CatalogEpoch {
   std::uint64_t generation = 0;
   protocol::CatalogRequest request;
   CatalogEpoch() = default;
+  CatalogEpoch(std::uint64_t generation_value, protocol::CatalogRequest request_value)
+      : generation(generation_value), request(std::move(request_value)) {}
   CatalogEpoch(CatalogEpoch&&) noexcept = default;
   CatalogEpoch& operator=(CatalogEpoch&&) noexcept = default;
   CatalogEpoch(const CatalogEpoch&) = delete;
@@ -71,6 +75,14 @@ struct SessionOrchestratorSnapshot {
   std::vector<MappingDefinitionStatus> mapping_statuses;
 };
 
+struct CatalogCompletionInfo {
+  CatalogTransportResult result = CatalogTransportResult::Canceled;
+  int http_status = 0;
+  std::size_t body_size = 0;
+  protocol::CatalogProtocolResult parse_result = protocol::CatalogProtocolResult::InvalidResponse;
+  bool present = false;
+};
+
 class SessionOrchestrator {
  public:
   SessionOrchestrator(SessionCore& session, AccountState& account, CatalogState& catalog,
@@ -83,6 +95,7 @@ class SessionOrchestrator {
   bool invalidate() noexcept;
   bool shutdown() noexcept;
   SessionOrchestratorSnapshot snapshot() const;
+  CatalogCompletionInfo last_catalog_completion() const noexcept;
 
  private:
   struct Completion {
@@ -112,6 +125,7 @@ class SessionOrchestrator {
   std::vector<MappingDefinitionStatus> fallback_statuses_;
   std::vector<MappingDefinitionStatus> mapping_statuses_;
   CatalogSource catalog_source_ = CatalogSource::None;
+  CatalogCompletionInfo last_catalog_completion_;
   bool fallback_eligible_ = false;
   bool accepting_ = true;
 };

@@ -1,5 +1,7 @@
 #include "ping_transport.hpp"
+#include "transport_endpoint.hpp"
 #include "registry_token.hpp"
+#include "user_agent.hpp"
 #include <map>
 #include <mutex>
 #include <optional>
@@ -12,7 +14,7 @@ constexpr std::string_view kPrefix = "https://";
 constexpr std::string_view kType = "Content-Type";
 constexpr std::string_view kTypeValue = "application/x-www-form-urlencoded";
 constexpr std::string_view kAgent = "User-Agent";
-constexpr std::string_view kAgentValue = "Dusklight-RA-Core/0.1";
+constexpr std::string_view kAgentValue = kRaUserAgent;
 
 bool valid_url(std::string_view url) noexcept {
   if (url.size() < kPrefix.size() || url.size() > HTTP_URL_MAX_SIZE ||
@@ -172,7 +174,7 @@ bool PingTransport::submit(PingTransportEpoch epoch) noexcept {
     return false;
   }
 
-  const auto url = epoch.request.url();
+  const auto url = protocol::transport_endpoint();
   const auto body = epoch.request.post_data();
   const HttpHeader headers[] = {
       {sizeof(HttpHeader), kType.data(), kType.size(), kTypeValue.data(),

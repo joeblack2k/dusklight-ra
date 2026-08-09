@@ -1,0 +1,21 @@
+loaded=1 active=1 bridge_scene=1
+active=1 bridge_scene=1 bridge_rider=1 bridge_rider_action=13 bridge_leader_action=15 bridge_on_horse=1
+active=1 bridge_scene=1 bridge_rider=1 bridge_rider_action=42 bridge_leader_lap=1 bridge_on_horse=1 boar_force_get_off=1
+active=1 bridge_scene=1 bridge_rider=1 bridge_rider_action=13 bridge_leader_action=15 bridge_on_horse=1
+active=1 bridge_scene=1 bridge_rider=1 bridge_rider_action=42 bridge_leader_lap=2 bridge_on_horse=1
+active=1 bridge_scene=0
+active=1 bridge_scene=1 bridge_rider=1 bridge_rider_action=13 bridge_leader_action=15 bridge_on_horse=1
+active=1 bridge_scene=1 bridge_rider=1 bridge_rider_action=42 bridge_leader_lap=2 bridge_on_horse=1 boar_force_get_off=1
+active=1 bridge_scene=1 bridge_rider=1 bridge_rider_action=13 bridge_leader_action=15 bridge_on_horse=1
+active=1 bridge_scene=1 bridge_rider=1 bridge_rider_action=42 bridge_leader_lap=2 bridge_on_horse=1
+active=1 bridge_scene=0
+active=1 bridge_scene=1 bridge_rider=1 bridge_rider_action=13 bridge_leader_action=15 bridge_on_horse=1
+active=1 bridge_scene=1 bridge_rider=0 bridge_rider_action=13 bridge_on_horse=1
+active=1 bridge_scene=1 bridge_rider=1 bridge_rider_action=42 bridge_leader_lap=2 bridge_on_horse=1
+active=1 bridge_scene=0
+active=1 bridge_scene=1 bridge_rider=1 bridge_rider_action=13 bridge_leader_action=15 bridge_on_horse=1
+active=1 bridge_scene=1 bridge_rider=1 bridge_rider_action=13 bridge_on_horse=0
+active=1 bridge_scene=1 bridge_rider=1 bridge_rider_action=42 bridge_leader_lap=2 bridge_on_horse=1
+active=1 bridge_scene=0
+active=1 bridge_scene=1 bridge_rider=1 bridge_rider_action=13 bridge_leader_action=15 bridge_on_horse=1
+active=1 bridge_scene=1 bridge_rider=1 bridge_rider_action=42 bridge_leader_lap=1 bridge_on_horse=1

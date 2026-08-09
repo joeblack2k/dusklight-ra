@@ -1,6 +1,7 @@
 #include "ra/award_service.h"
 
 #include "logical_disc.hpp"
+#include "file_storage.hpp"
 #include "mods/svc/disc.h"
 #include "mods/svc/host.h"
 #include "mods/svc/http.h"
@@ -14,6 +15,7 @@
 #include <condition_variable>
 #include <cstdint>
 #include <cstring>
+#include <filesystem>
 #include <iostream>
 #include <limits>
 #include <mutex>
@@ -29,6 +31,16 @@ extern "C" {
 #define private public
 #include "runtime_core.hpp"
 #undef private
+
+struct MappingSpec {
+  std::uint32_t achievement_id;
+  const char* revision;
+  const char* detector_id;
+  const char* evidence;
+  int state_bit;
+  bool live_ready;
+};
+#include "../mods/tp_gz2e01_ra/src/mapping_registry.inc"
 
 extern "C" {
 int award_service_c_testmod_call(const RaAwardService*, ModContext*, const RaProviderDesc*,
@@ -54,6 +66,7 @@ using dusk::ra::core::IntentStore;
 using dusk::ra::core::DurableIntentState;
 using dusk::ra::core::MappingDefinitionStatus;
 using dusk::ra::core::SessionState;
+using dusk::ra::core::FileStorage;
 
 int failures = 0;
 
@@ -306,6 +319,12 @@ HttpService http_service{
     FakeHttp::cancel,
 };
 
+std::string file_storage_test_dir;
+
+const char* file_storage_mod_dir(ModContext*) {
+  return file_storage_test_dir.c_str();
+}
+
 struct FakeUi {
   UiService service{};
   UiModsPanelDesc panel{};
@@ -342,6 +361,10 @@ struct FakeUi {
     fake.handles.push_back(out ? fake.next_handle - 1 : 0);
     return fake.fail_text_call == fake.add_text_calls ? MOD_ERROR : fake.text_result;
   }
+  static ModResult add_rml(ModContext* context, UiElementHandle pane, const char* value,
+                           UiElementHandle* out) {
+    return add_text(context, pane, value, out);
+  }
   static ModResult add_control(ModContext*, UiElementHandle, const UiControlDesc* value,
                                UiElementHandle* out) {
     auto& fake = instance();
@@ -355,6 +378,9 @@ struct FakeUi {
     ++fake.set_text_calls;
     fake.status = value ? value : "";
     return fake.set_text_result;
+  }
+  static ModResult set_rml(ModContext* context, UiElementHandle element, const char* value) {
+    return set_text(context, element, value);
   }
   void reset() {
     panel = UI_MODS_PANEL_DESC_INIT;
@@ -370,8 +396,8 @@ struct FakeUi {
     add_text_calls = 0;
     fail_text_call = 0;
     service = {SERVICE_HEADER(UiService, UI_SERVICE_MAJOR, UI_SERVICE_MINOR),
-               register_panel, nullptr, add_text, nullptr, nullptr, add_control, set_text,
-               nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+               register_panel, nullptr, add_text, add_rml, nullptr, add_control, set_text,
+               set_rml, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
                nullptr, nullptr, nullptr};
   }
   ModResult build(ModContext* context, UiElementHandle pane) {
@@ -388,22 +414,29 @@ UiService& ui_service = FakeUi::instance().service;
 const RaAwardService* award_service() {
   const ModManifest* manifest = mod_get_manifest();
   CHECK(manifest != nullptr);
-  CHECK(manifest->import_count == 6);
+  CHECK(manifest->import_count == 7);
   CHECK(manifest->export_count == 1);
   CHECK(manifest->imports[0].major_version == HOST_SERVICE_MAJOR);
   CHECK(manifest->imports[1].major_version == DISC_SERVICE_MAJOR);
   CHECK(manifest->imports[2].major_version == HTTP_SERVICE_MAJOR);
   CHECK(manifest->imports[3].major_version == PERSISTENT_STORAGE_SERVICE_MAJOR);
   CHECK(manifest->imports[4].major_version == SECRET_STORAGE_SERVICE_MAJOR);
-  CHECK(manifest->imports[2].min_minor_version >= 1);
+  CHECK(manifest->imports[2].min_minor_version == 0);
   CHECK(manifest->imports[5].major_version == UI_SERVICE_MAJOR);
-  CHECK(manifest->imports[5].min_minor_version >= 1);
+  CHECK(manifest->imports[5].min_minor_version == 0);
+  CHECK((manifest->imports[1].flags & SERVICE_IMPORT_OPTIONAL) != 0);
+  CHECK((manifest->imports[2].flags & SERVICE_IMPORT_OPTIONAL) != 0);
+  CHECK((manifest->imports[3].flags & SERVICE_IMPORT_OPTIONAL) != 0);
+  CHECK((manifest->imports[4].flags & SERVICE_IMPORT_OPTIONAL) != 0);
+  CHECK((manifest->imports[5].flags & SERVICE_IMPORT_OPTIONAL) != 0);
+  CHECK((manifest->imports[6].flags & SERVICE_IMPORT_OPTIONAL) != 0);
   CHECK(std::strcmp(manifest->imports[0].service_id, HOST_SERVICE_ID) == 0);
   CHECK(std::strcmp(manifest->imports[1].service_id, DISC_SERVICE_ID) == 0);
   CHECK(std::strcmp(manifest->imports[2].service_id, HTTP_SERVICE_ID) == 0);
   CHECK(std::strcmp(manifest->imports[3].service_id, PERSISTENT_STORAGE_SERVICE_ID) == 0);
   CHECK(std::strcmp(manifest->imports[4].service_id, SECRET_STORAGE_SERVICE_ID) == 0);
   CHECK(std::strcmp(manifest->imports[5].service_id, UI_SERVICE_ID) == 0);
+  CHECK(std::strcmp(manifest->imports[6].service_id, LOG_SERVICE_ID) == 0);
   CHECK(std::strcmp(manifest->exports[0].service_id, RA_AWARD_SERVICE_ID) == 0);
   CHECK(manifest->exports[0].major_version == RA_AWARD_SERVICE_MAJOR);
   CHECK(manifest->exports[0].minor_version == RA_AWARD_SERVICE_MINOR);
@@ -614,6 +647,9 @@ void test_abi_and_validation() {
   RaProviderDesc zero_game = valid;
   zero_game.game_id = 0;
   CHECK(service->register_provider(provider_context, &zero_game, &handle) == MOD_INVALID_ARGUMENT);
+  RaProviderDesc wrong_game = valid;
+  wrong_game.game_id = 3935;
+  CHECK(service->register_provider(provider_context, &wrong_game, &handle) == MOD_INVALID_ARGUMENT);
   RaProviderDesc zero_console = valid;
   zero_console.console_id = 0;
   CHECK(service->register_provider(provider_context, &zero_console, &handle) == MOD_INVALID_ARGUMENT);
@@ -622,13 +658,17 @@ void test_abi_and_validation() {
   CHECK(service->register_provider(provider_context, &wrong_console, &handle) == MOD_UNSUPPORTED);
   RaProviderDesc empty_hashes = valid;
   empty_hashes.allowed_hash_count = 0;
-  CHECK(service->register_provider(provider_context, &empty_hashes, &handle) == MOD_INVALID_ARGUMENT);
+  empty_hashes.allowed_hashes = nullptr;
+  CHECK(service->register_provider(provider_context, &empty_hashes, &handle) == MOD_OK);
+  CHECK(service->unregister_provider(provider_context, handle) == MOD_OK);
   RaProviderDesc too_many = valid;
   too_many.allowed_hash_count = 17;
   CHECK(service->register_provider(provider_context, &too_many, &handle) == MOD_INVALID_ARGUMENT);
   RaProviderDesc null_hashes = valid;
   null_hashes.allowed_hashes = nullptr;
-  CHECK(service->register_provider(provider_context, &null_hashes, &handle) == MOD_INVALID_ARGUMENT);
+  null_hashes.allowed_hash_count = 0;
+  CHECK(service->register_provider(provider_context, &null_hashes, &handle) == MOD_OK);
+  CHECK(service->unregister_provider(provider_context, handle) == MOD_OK);
   const char* null_hash[] = {nullptr};
   RaProviderDesc null_hash_desc = descriptor(null_hash, 1);
   CHECK(service->register_provider(provider_context, &null_hash_desc, &handle) == MOD_INVALID_ARGUMENT);
@@ -1114,13 +1154,20 @@ void test_submit_fact_runtime() {
                       &persistent_fake.service, &secret_fake.service, core_context);
   CHECK(runtime.initialize() == MOD_OK);
 
+  const MappingSpec* real_mapping = nullptr;
+  for (const auto& mapping : kMappingSpecs)
+    if (mapping.achievement_id == 398928u)
+      real_mapping = &mapping;
+  CHECK(real_mapping != nullptr);
+
   const char* hashes[] = {"0d02d0c796d09d6df9109ffba0dca877"};
   RaMappingDefinition mappings[] = {
-      {sizeof(RaMappingDefinition), 501u, {0}},
+      {sizeof(RaMappingDefinition), 398928u, {0}},
       {sizeof(RaMappingDefinition), 502u, {0}},
       {sizeof(RaMappingDefinition), 503u, {0}},
   };
-  const char* revisions[] = {"m5b-copied", "m5b-second", "m5b-third"};
+  const char* revisions[] = {
+      real_mapping->revision, "m5b-second", "m5b-third"};
   const std::uint32_t flags[] = {
       RA_MAPPING_LIVE_READY, RA_MAPPING_LIVE_READY, RA_MAPPING_LIVE_READY};
   RaProviderDesc desc = RA_PROVIDER_DESC_INIT;
@@ -1156,7 +1203,7 @@ void test_submit_fact_runtime() {
   CHECK(runtime.unregister_provider(provider_context, handle) == MOD_OK);
   CHECK(runtime.register_provider(provider_context, &desc, &handle) == MOD_OK);
   CHECK(runtime.provider_->submission_mappings.size() == 3);
-  CHECK(runtime.provider_->submission_mappings[0].achievement_id == 501u);
+  CHECK(runtime.provider_->submission_mappings[0].achievement_id == 398928u);
   CHECK(runtime.provider_->submission_mappings[1].achievement_id == 502u);
   CHECK(runtime.orchestrator_ != nullptr);
   {
@@ -1179,7 +1226,7 @@ void test_submit_fact_runtime() {
 
   std::array<std::uint8_t, 4> evidence{{'f', 'a', 'c', 't'}};
   RaFactSubmission fact = RA_FACT_SUBMISSION_INIT;
-  fact.achievement_id = 501;
+  fact.achievement_id = 398928u;
   fact.fact_fingerprint[0] = 0x42;
   fact.occurred_at_unix_ms = 1700000000000ull;
   fact.monotonic_sequence = 7;
@@ -1216,8 +1263,8 @@ void test_submit_fact_runtime() {
   CHECK(runtime.intent_store_->view(&view) == IntentStoreResult::Ok);
   CHECK(view.intents->size() == 1);
   const DurableIntent& stored = view.intents->front();
-  CHECK(stored.achievement_id == 501);
-  CHECK(stored.mapping_revision == "m5b-copied");
+  CHECK(stored.achievement_id == 398928u);
+  CHECK(stored.mapping_revision == real_mapping->revision);
   CHECK(stored.fact_time_unix_ms == fact.occurred_at_unix_ms);
   CHECK(stored.sequence == fact.monotonic_sequence);
   CHECK(stored.fact_fingerprint[0] == 0x42);
@@ -1285,7 +1332,7 @@ void test_submit_fact_runtime() {
   {
     std::lock_guard<std::mutex> lock(runtime.session_.mutex_);
     runtime.session_.state_ = SessionState::Active;
-    runtime.session_.remote_unlocks_ = {501};
+    runtime.session_.remote_unlocks_ = {398928u};
   }
   CHECK(runtime.submit_fact(provider_context, handle, &invalid) == MOD_CONFLICT);
   CHECK(persistent_fake.write_calls == before_gate_checks);
@@ -1491,6 +1538,12 @@ void test_runtime_award_scheduler() {
   catalog_persistent_storage_fake_destroy(&persistent_fake);
 }
 
+void test_all_tp_mappings_live_ready() {
+  std::cerr << "running TP mapping live-ready flags\n";
+  for (const auto& mapping : kMappingSpecs)
+    CHECK(mapping.live_ready);
+}
+
 void test_runtime_update_lifecycle_reconciliation() {
   std::cerr << "running end-to-end runtime update reconciliation\n";
   prepare_direct_runtime();
@@ -1655,16 +1708,32 @@ void test_runtime_login_ui() {
     CHECK(FakeHost::instance().watcher == nullptr);
   };
 
+  auto expect_ui_init_success = [&](UiService service) {
+    FakeHost::instance().watcher = nullptr;
+    FakeHost::instance().watcher_data = nullptr;
+    RuntimeCore compatible(&host_service, &disc_service, &http_service,
+                           &persistent_fake.service, &secret_fake.service, core_context, &service);
+    CHECK(compatible.initialize() == MOD_OK);
+    CHECK(FakeHost::instance().watcher != nullptr);
+    CHECK(compatible.shutdown() == MOD_OK);
+    CHECK(FakeHost::instance().watcher == nullptr);
+  };
+
   UiService invalid_ui = fake.service;
   invalid_ui.header.struct_size =
-      offsetof(UiService, elem_set_text) + sizeof(UiService::elem_set_text) - 1;
-  expect_ui_init_failure(invalid_ui);
+      offsetof(UiService, elem_set_rml) + sizeof(UiService::elem_set_rml) - 1;
+  expect_ui_init_success(invalid_ui);
   invalid_ui = fake.service;
   ++invalid_ui.header.major_version;
   expect_ui_init_failure(invalid_ui);
   invalid_ui = fake.service;
   invalid_ui.header.minor_version = UI_SERVICE_MINOR - 1;
-  expect_ui_init_failure(invalid_ui);
+  FakeHost::instance().watcher = nullptr;
+  FakeHost::instance().watcher_data = nullptr;
+  RuntimeCore old_ui(&host_service, &disc_service, &http_service,
+                     &persistent_fake.service, &secret_fake.service, core_context, &invalid_ui);
+  CHECK(old_ui.initialize() == MOD_OK);
+  CHECK(old_ui.shutdown() == MOD_OK);
   invalid_ui = fake.service;
   invalid_ui.pane_add_control = nullptr;
   expect_ui_init_failure(invalid_ui);
@@ -1726,7 +1795,6 @@ void test_runtime_login_ui() {
       {SessionState::StartingSession, "RA session: Starting session"},
       {SessionState::Active, "RA session: Active"},
       {SessionState::OfflineActive, "RA session: Offline active"},
-      {SessionState::Blocked, "RA session: Blocked"},
       {SessionState::ShuttingDown, "RA session: Shutting down"},
   };
   CHECK(fake.update(other_context) == MOD_UNAVAILABLE);
@@ -1737,6 +1805,30 @@ void test_runtime_login_ui() {
     CHECK(fake.status == status_case.text);
     CHECK(std::strcmp(runtime.session_status_text_, status_case.text) == 0);
     CHECK(std::strcmp(runtime.login_status_text_, "Not signed in") == 0);
+  }
+  const RuntimeCore::BlockStage block_stages[] = {
+      RuntimeCore::BlockStage::ProviderConfiguration,
+      RuntimeCore::BlockStage::CatalogSubmit,
+      RuntimeCore::BlockStage::CatalogResponse,
+      RuntimeCore::BlockStage::StartSessionSubmit,
+      RuntimeCore::BlockStage::StartSessionResponse,
+      RuntimeCore::BlockStage::ActiveSessionReconciliation,
+  };
+  const char* block_stage_labels[] = {
+      "RA session: Blocked (provider/configuration)",
+      "RA session: Blocked (catalog submit)",
+      "RA session: Blocked (catalog response)",
+      "RA session: Blocked (start-session submit)",
+      "RA session: Blocked (start-session response)",
+      "RA session: Blocked (active-session reconciliation)",
+  };
+  for (std::size_t index = 0; index < std::size(block_stages); ++index) {
+    runtime.block_stage_ = block_stages[index];
+    runtime.session_.state_ = SessionState::Blocked;
+    fake.status.clear();
+    CHECK(fake.update(core_context) == MOD_OK);
+    CHECK(fake.status == block_stage_labels[index]);
+    CHECK(std::strcmp(runtime.session_status_text_, block_stage_labels[index]) == 0);
   }
   runtime.session_.state_ = static_cast<SessionState>(255);
   CHECK(fake.update(core_context) == MOD_OK);
@@ -1821,11 +1913,20 @@ void test_runtime_login_ui() {
   CHECK(fake.texts[1] == "RA session: Needs authentication");
   CHECK(fake.controls.size() == 3);
 
+  runtime.session_.state_ = SessionState::WaitingForDisc;
+  value.string_value = "user";
+  fake.controls[0].set(core_context, fake.controls[0].user_data, &value);
+  value.string_value = "waiting-disc-password";
+  fake.controls[1].set(core_context, fake.controls[1].user_data, &value);
+  CHECK(!fake.controls[2].is_disabled(core_context, fake.controls[2].user_data));
+  fake.controls[1].set(core_context, fake.controls[1].user_data, nullptr);
+  runtime.session_.state_ = SessionState::NeedsAuthentication;
+
   request_index = submit_login("user", "unavailable-value");
   FakeHttp::instance().deliver(request_index, HTTP_RESULT_UNAVAILABLE, 0, "");
   CHECK(runtime.update() == MOD_OK);
   CHECK(secret_fake.put_calls == initial_puts);
-  CHECK(std::strcmp(runtime.login_status_text_, "Sign-in failed") == 0);
+  CHECK(std::strcmp(runtime.login_status_text_, "Network unavailable") == 0);
 
   request_index = submit_login("user", "malformed-value");
   FakeHttp::instance().deliver(request_index, HTTP_RESULT_OK, 200, "{");
@@ -1911,7 +2012,7 @@ void test_runtime_login_ui() {
     CHECK(runtime.login_completion_->result == dusk::ra::core::LoginTransportResult::Failed);
   }
   CHECK(runtime.update() == MOD_OK);
-  CHECK(std::strcmp(runtime.login_status_text_, "Sign-in failed") == 0);
+  CHECK(std::strcmp(runtime.login_status_text_, "Sign-in response failed") == 0);
 
   runtime.session_.state_ = SessionState::NeedsAuthentication;
   request_index = submit_login("late", "detach-value");
@@ -1971,6 +2072,58 @@ void test_runtime_login_ui() {
   catalog_persistent_storage_fake_destroy(&persistent_fake);
 }
 
+void test_file_storage_fallback() {
+  std::cerr << "running file storage fallback self-check\n";
+  const auto suffix = std::chrono::steady_clock::now().time_since_epoch().count();
+  file_storage_test_dir =
+      (std::filesystem::temp_directory_path() /
+       ("dusklight-ra-file-storage-" + std::to_string(suffix))).string();
+  std::error_code cleanup_error;
+  std::filesystem::remove_all(file_storage_test_dir, cleanup_error);
+
+  HostService fallback_host = host_service;
+  fallback_host.mod_dir = file_storage_mod_dir;
+  {
+    FileStorage storage(&fallback_host, core_context);
+    CHECK(storage.ready());
+    const auto* persistent = storage.persistent_service();
+    const auto* secret = storage.secret_service();
+    const std::string persistent_value = "cached-account";
+    const std::string secret_value = "session-token";
+
+    CHECK(persistent->write(core_context, "account/session", persistent_value.data(),
+                            persistent_value.size()) == PERSISTENT_STORAGE_OK);
+    ResourceBuffer persistent_buffer = RESOURCE_BUFFER_INIT;
+    CHECK(persistent->read(core_context, "account/session", &persistent_buffer) ==
+          PERSISTENT_STORAGE_OK);
+    CHECK(persistent_buffer.size == persistent_value.size());
+    CHECK(std::memcmp(persistent_buffer.data, persistent_value.data(), persistent_value.size()) ==
+          0);
+    persistent->free(core_context, &persistent_buffer);
+    CHECK(persistent_buffer.data == nullptr && persistent_buffer.size == 0);
+    CHECK(persistent->write(core_context, "../escape", "x", 1) ==
+          PERSISTENT_STORAGE_INVALID_ARGUMENT);
+
+    CHECK(secret->put(core_context, "token", secret_value.data(), secret_value.size()) ==
+          SECRET_STORAGE_OK);
+    ResourceBuffer secret_buffer = RESOURCE_BUFFER_INIT;
+    CHECK(secret->get(core_context, "token", &secret_buffer) == SECRET_STORAGE_OK);
+    CHECK(secret_buffer.size == secret_value.size());
+    CHECK(std::memcmp(secret_buffer.data, secret_value.data(), secret_value.size()) == 0);
+    secret->free(core_context, &secret_buffer);
+    CHECK(secret_buffer.data == nullptr && secret_buffer.size == 0);
+    CHECK(secret->put(core_context, "../escape", "x", 1) == SECRET_STORAGE_INVALID_ARGUMENT);
+
+    CHECK(persistent->remove(core_context, "account/session") == PERSISTENT_STORAGE_OK);
+    ResourceBuffer missing = RESOURCE_BUFFER_INIT;
+    CHECK(persistent->read(core_context, "account/session", &missing) ==
+          PERSISTENT_STORAGE_NOT_FOUND);
+    CHECK(persistent->remove(core_context, "account/session") == PERSISTENT_STORAGE_NOT_FOUND);
+  }
+  std::filesystem::remove_all(file_storage_test_dir, cleanup_error);
+  CHECK(!cleanup_error);
+}
+
 }  // namespace
 
 int main() {
@@ -1984,10 +2137,12 @@ int main() {
   test_fail_closed_disc_inputs();
   test_shutdown_join();
   test_exhaustion_fail_closed();
+  test_all_tp_mappings_live_ready();
   test_submit_fact_runtime();
   test_runtime_award_scheduler();
   test_runtime_update_lifecycle_reconciliation();
   test_runtime_login_ui();
+  test_file_storage_fallback();
   if (failures != 0) {
     std::cerr << "ra-core runtime shell tests failed: " << failures << '\n';
     return 1;

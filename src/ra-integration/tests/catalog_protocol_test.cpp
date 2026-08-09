@@ -1,3 +1,4 @@
+#include "definition_identity.hpp"
 #include "mapping_definition_gate.hpp"
 #include "protocol/catalog_protocol.hpp"
 #include "protocol/raw_catalog_enums.hpp"
@@ -166,6 +167,20 @@ void test_response(std::string fixture) {
             dusk::ra::core::CatalogAchievementType::Standard);
     }
   }
+  const std::string null_achievement_type =
+      replace_once(fixture, "\"Type\": \"progression\"", "\"Type\": null");
+  CatalogSnapshot null_type_snapshot;
+  CHECK(dusk::ra::core::protocol::valid_raw_catalog_enums(null_achievement_type));
+  CHECK(parse_fetch_game_sets_response(200, null_achievement_type, null_type_snapshot) ==
+        CatalogProtocolResult::Ok);
+  const CatalogSet* null_type_core = find_set(null_type_snapshot, CatalogSetType::Core);
+  CHECK(null_type_core != nullptr);
+  if (null_type_core) {
+    const CatalogAchievement* null_type_achievement = find_achievement(*null_type_core, 101);
+    CHECK(null_type_achievement != nullptr);
+    if (null_type_achievement)
+      CHECK(null_type_achievement->type == dusk::ra::core::CatalogAchievementType::Standard);
+  }
   const std::string unknown_flags = replace_once(fixture, "\"Flags\": 5", "\"Flags\": 9");
   CHECK(!dusk::ra::core::protocol::valid_raw_catalog_enums(unknown_flags));
   CHECK(parse_fetch_game_sets_response(200, unknown_flags, snapshot) ==
@@ -192,8 +207,7 @@ void test_response(std::string fixture) {
   if (!core_achievement || !unofficial) return;
   CHECK(core_achievement->definition == "0=1_\xc3\xa9");
   CHECK(core_achievement->definition_digest ==
-        dusk::ra::core::sha256(core_achievement->definition.data(),
-                               core_achievement->definition.size()));
+        dusk::ra::core::definition_identity(core_achievement->definition));
   CHECK(core_achievement->server_updated == 2 && !core_achievement->badge_name.empty() &&
         core_achievement->badge_url == "https://example.invalid/badge.png" &&
         core_achievement->badge_locked_url == "https://example.invalid/badge-lock.png");

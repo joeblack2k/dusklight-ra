@@ -1,0 +1,5 @@
+# Load, actor loss, and an already-on switch are excluded.
+gameplay=1 loaded=1 present=1 active=1 action_zero=1 switch=1
+gameplay=1 loaded=0 present=1 active=0 action_zero=1 switch=0
+gameplay=1 loaded=0 present=1 active=0 action_zero=1 switch=1
+gameplay=1 loaded=0 present=0 active=0 action_zero=0 switch=0

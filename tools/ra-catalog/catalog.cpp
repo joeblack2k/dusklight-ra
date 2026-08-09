@@ -2,10 +2,13 @@
 
 #include "protocol/raw_catalog_enums.hpp"
 #include "sha256.hpp"
+#include "user_agent.hpp"
 
 #include <curl/curl.h>
 
 extern "C" {
+#include "rhash/md5.h"
+#include "rc_api_common.h"
 #include "rc_api_runtime.h"
 #include "rc_api_user.h"
 }
@@ -13,12 +16,14 @@ extern "C" {
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <charconv>
 #include <cerrno>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <fcntl.h>
 #include <fstream>
+#include <limits>
 #include <set>
 #include <stdexcept>
 #include <string_view>
@@ -34,7 +39,9 @@ constexpr size_t kMaxCredentialBytes = 16 * 1024;
 constexpr size_t kMaxResponseBytes = 1024 * 1024;
 constexpr size_t kMaxRequestBytes = 64 * 1024;
 constexpr const char* kOfficialUrl = "https://retroachievements.org/dorequest.php";
-constexpr const char* kUserAgent = "Dusk-ra-catalog/1.0";
+constexpr const char* kWebApiCatalogPrefix =
+    "https://retroachievements.org/API/API_GetGameExtended.php?y=";
+constexpr const char* kWebApiCatalogSuffix = "&i=3934&f=3";
 #ifdef DUSK_RA_CATALOG_TESTING
 size_t g_cleanup_events_for_test = 0;
 bool g_cleanup_buffers_zeroized_for_test = true;
@@ -116,6 +123,18 @@ struct SecureFetchResponse {
   }
 };
 
+struct SecureJsonResponse {
+  rc_api_response_t value {};
+  SecureJsonResponse() { rc_buffer_init(&value.buffer); }
+  ~SecureJsonResponse() {
+    wipe_rc_buffer(value.buffer);
+#ifdef DUSK_RA_CATALOG_TESTING
+    observe_rc_buffer_cleanup(value.buffer);
+#endif
+    rc_buffer_destroy(&value.buffer);
+  }
+};
+
 bool ascii_space(unsigned char value) {
   return value == ' ' || (value >= '\t' && value <= '\r');
 }
@@ -177,6 +196,13 @@ bool valid_utf8(std::string_view value) {
     index += count;
   }
   return true;
+}
+
+bool valid_web_api_key(std::string_view value) {
+  return value.size() == 32 &&
+         std::all_of(value.begin(), value.end(), [](unsigned char character) {
+           return std::isalnum(character) != 0;
+         });
 }
 
 bool same_credential_metadata(const struct stat& first, const struct stat& second) {
@@ -248,6 +274,34 @@ std::string achievement_type_name(uint32_t value) {
     case RC_ACHIEVEMENT_TYPE_WIN: return "win";
     default: return "unknown";
   }
+}
+
+std::string definition_identity_hex(const std::string& definition) {
+  if (definition.rfind("md5:", 0) == 0) {
+    const std::string_view digest(definition.data() + 4, definition.size() - 4);
+    if (digest.size() != 32 ||
+        !std::all_of(digest.begin(), digest.end(), [](unsigned char character) {
+          return (character >= '0' && character <= '9') ||
+                 (character >= 'a' && character <= 'f');
+        }))
+      fail("catalog");
+    return sha256_hex(std::string(digest));
+  }
+  if (definition.size() > static_cast<size_t>(std::numeric_limits<int>::max()))
+    fail("catalog");
+  md5_state_t state;
+  md5_byte_t digest[16];
+  md5_init(&state);
+  md5_append(&state, reinterpret_cast<const md5_byte_t*>(definition.data()),
+             static_cast<int>(definition.size()));
+  md5_finish(&state, digest);
+  static constexpr char kHex[] = "0123456789abcdef";
+  std::string encoded(32, '\0');
+  for (size_t index = 0; index < sizeof(digest); ++index) {
+    encoded[index * 2] = kHex[digest[index] >> 4];
+    encoded[index * 2 + 1] = kHex[digest[index] & 0x0f];
+  }
+  return sha256_hex(encoded);
 }
 
 std::string set_type_name(uint8_t value) {
@@ -451,7 +505,7 @@ Catalog copied_catalog(const rc_api_fetch_game_sets_response_t& response) {
       achievement.description = optional_string(source.description);
       achievement.achievement_type = achievement_type_name(source.type);
       achievement.definition = optional_string(source.definition);
-      achievement.definition_sha256 = sha256_hex(achievement.definition);
+      achievement.definition_sha256 = definition_identity_hex(achievement.definition);
       achievement.server_updated = static_cast<int64_t>(source.updated);
       achievement.badge_name = optional_string(source.badge_name);
       achievement.badge_url = optional_string(source.badge_url);
@@ -470,6 +524,39 @@ Catalog copied_catalog(const rc_api_fetch_game_sets_response_t& response) {
   }
   sort_catalog(catalog);
   return catalog;
+}
+
+std::string required_json_string(rc_api_response_t& response, const rc_json_field_t& field,
+                                 const char* name) {
+  const char* value = nullptr;
+  if (!rc_json_get_required_string(&value, &response, &field, name) || !value)
+    fail("response");
+  return value;
+}
+
+std::string media_url(const std::string& path) {
+  if (path.rfind("/Images/", 0) != 0)
+    fail("response");
+  return "https://media.retroachievements.org" + path;
+}
+
+std::string filename(const std::string& path) {
+  const size_t separator = path.find_last_of('/');
+  if (separator == std::string::npos || separator + 1 == path.size())
+    fail("response");
+  return path.substr(separator + 1);
+}
+
+std::string public_achievement_type(const rc_json_field_t& field) {
+  if (!field.value_start || *field.value_start == 'n' || rc_json_field_string_matches(&field, ""))
+    return "standard";
+  if (rc_json_field_string_matches(&field, "missable"))
+    return "missable";
+  if (rc_json_field_string_matches(&field, "progression"))
+    return "progression";
+  if (rc_json_field_string_matches(&field, "win_condition"))
+    return "win";
+  fail("response");
 }
 
 void sort_catalog(Catalog& catalog) {
@@ -658,7 +745,7 @@ bool run_secret_scanner(const std::filesystem::path& root) {
       _exit(127);
     if (chdir(root.c_str()) != 0)
       _exit(127);
-    execl(scanner.c_str(), scanner.c_str(), "--artifacts", static_cast<char*>(nullptr));
+    execl(scanner.c_str(), scanner.c_str(), "--generated", static_cast<char*>(nullptr));
     _exit(127);
   }
   int status = 0;
@@ -857,11 +944,10 @@ struct Auth {
   Auth& operator=(Auth&&) noexcept = default;
 };
 
-Auth login(CredentialSource& credential_source, HttpTransport& transport) {
-  Credentials credentials = credential_source.read();
+Auth login(Credentials credentials, HttpTransport& transport) {
   rc_api_login_request_t parameters {};
   parameters.username = credentials.username.c_str();
-  parameters.password = credentials.password.c_str();
+  parameters.password = credentials.password.empty() ? nullptr : credentials.password.c_str();
   SecureRequest request;
   request.initialized = true;
   if (rc_api_init_login_request(&request.value, &parameters) != RC_OK)
@@ -901,6 +987,7 @@ void wipe(std::string& value) {
 Credentials::~Credentials() {
   wipe(username);
   wipe(password);
+  wipe(web_api_key);
 }
 
 HttpResponse::~HttpResponse() {
@@ -930,6 +1017,7 @@ Credentials FixedCredentialSource::read() {
     if (!line.empty() && line[0] != '#') {
       constexpr std::string_view kUserLabel = "retroachievements user:";
       constexpr std::string_view kPassLabel = "pass:";
+      constexpr std::string_view kApiTokenLabel = "web api key:";
       if (ascii_case_starts_with(line, kUserLabel)) {
         if (!credentials.username.empty())
           fail("credential");
@@ -944,6 +1032,13 @@ Credentials FixedCredentialSource::read() {
         credentials.password.assign(value.data(), value.size());
         if (credentials.password.empty())
           fail("credential");
+      } else if (ascii_case_starts_with(line, kApiTokenLabel)) {
+        if (!credentials.web_api_key.empty())
+          fail("credential");
+        const std::string_view value = trim_view(line.substr(kApiTokenLabel.size()));
+        credentials.web_api_key.assign(value.data(), value.size());
+        if (!valid_web_api_key(credentials.web_api_key))
+          fail("credential");
       } else {
         fail("credential");
       }
@@ -952,9 +1047,61 @@ Credentials FixedCredentialSource::read() {
       break;
     offset = end + 1;
   }
-  if (credentials.username.empty() || credentials.password.empty())
+  if (credentials.username.empty() ||
+      (credentials.password.empty() == credentials.web_api_key.empty()))
     fail("credential");
   return credentials;
+}
+
+HttpResponse NativeCurlTransport::get(const std::string& url) {
+  const std::string_view value(url);
+  if (value.rfind(kWebApiCatalogPrefix, 0) != 0 ||
+      value.size() != std::strlen(kWebApiCatalogPrefix) + 32 +
+                          std::strlen(kWebApiCatalogSuffix) ||
+      value.substr(value.size() - std::strlen(kWebApiCatalogSuffix)) != kWebApiCatalogSuffix ||
+      !valid_web_api_key(value.substr(std::strlen(kWebApiCatalogPrefix), 32)))
+    fail("transport");
+  struct CurlHandle {
+    CURL* value = curl_easy_init();
+    ~CurlHandle() {
+      if (value)
+        curl_easy_cleanup(value);
+    }
+  } curl;
+  struct CurlHeaders {
+    curl_slist* value = nullptr;
+    ~CurlHeaders() { curl_slist_free_all(value); }
+  } headers;
+  if (!curl.value)
+    fail("transport");
+  const std::string user_agent_header =
+      std::string("User-Agent: ") + dusk::ra::core::kRaUserAgent;
+  headers.value = curl_slist_append(headers.value, user_agent_header.c_str());
+  if (!headers.value)
+    fail("transport");
+  HttpResponse response;
+  const bool setup_failed =
+      curl_easy_setopt(curl.value, CURLOPT_URL, url.c_str()) ||
+      curl_easy_setopt(curl.value, CURLOPT_HTTPGET, 1L) ||
+      curl_easy_setopt(curl.value, CURLOPT_HTTPHEADER, headers.value) ||
+      curl_easy_setopt(curl.value, CURLOPT_PROTOCOLS_STR, "https") ||
+      curl_easy_setopt(curl.value, CURLOPT_SSL_VERIFYPEER, 1L) ||
+      curl_easy_setopt(curl.value, CURLOPT_SSL_VERIFYHOST, 2L) ||
+      curl_easy_setopt(curl.value, CURLOPT_FOLLOWLOCATION, 0L) ||
+      curl_easy_setopt(curl.value, CURLOPT_VERBOSE, 0L) ||
+      curl_easy_setopt(curl.value, CURLOPT_PROXY, "") ||
+      curl_easy_setopt(curl.value, CURLOPT_NOPROXY, "*") ||
+      curl_easy_setopt(curl.value, CURLOPT_NETRC, CURL_NETRC_IGNORED) ||
+      curl_easy_setopt(curl.value, CURLOPT_CONNECTTIMEOUT, 10L) ||
+      curl_easy_setopt(curl.value, CURLOPT_TIMEOUT, 30L) ||
+      curl_easy_setopt(curl.value, CURLOPT_WRITEFUNCTION, curl_write) ||
+      curl_easy_setopt(curl.value, CURLOPT_WRITEDATA, &response.body);
+  if (setup_failed || curl_easy_perform(curl.value) != CURLE_OK ||
+      curl_easy_getinfo(curl.value, CURLINFO_RESPONSE_CODE, &response.status) != CURLE_OK) {
+    wipe(response.body);
+    fail("transport");
+  }
+  return response;
 }
 
 HttpResponse NativeCurlTransport::post(const std::string& url, const std::string& content_type,
@@ -985,7 +1132,8 @@ HttpResponse NativeCurlTransport::post(const std::string& url, const std::string
   HttpResponse response;
   if (!headers.append("Content-Type: application/x-www-form-urlencoded"))
     fail("transport");
-  const std::string user_agent_header = std::string("User-Agent: ") + kUserAgent;
+  const std::string user_agent_header =
+      std::string("User-Agent: ") + dusk::ra::core::kRaUserAgent;
   if (!headers.append(user_agent_header.c_str()))
     fail("transport");
   const bool setup_failed =
@@ -1007,8 +1155,7 @@ HttpResponse NativeCurlTransport::post(const std::string& url, const std::string
       curl_easy_setopt(curl.value, CURLOPT_WRITEFUNCTION, curl_write) ||
       curl_easy_setopt(curl.value, CURLOPT_WRITEDATA, &response.body);
   if (setup_failed || curl_easy_perform(curl.value) != CURLE_OK ||
-      curl_easy_getinfo(curl.value, CURLINFO_RESPONSE_CODE, &response.status) != CURLE_OK ||
-      response.status < 200 || response.status >= 300) {
+      curl_easy_getinfo(curl.value, CURLINFO_RESPONSE_CODE, &response.status) != CURLE_OK) {
     wipe(response.body);
     fail("transport");
   }
@@ -1016,10 +1163,13 @@ HttpResponse NativeCurlTransport::post(const std::string& url, const std::string
 }
 
 #ifdef DUSK_RA_CATALOG_TESTING
-RequestShape build_login_request_for_test(const std::string& username, const std::string& password) {
+RequestShape build_login_request_for_test(const std::string& username,
+                                          const std::string& password,
+                                          const std::string& api_token) {
   rc_api_login_request_t parameters {};
   parameters.username = username.c_str();
-  parameters.password = password.c_str();
+  parameters.password = password.empty() ? nullptr : password.c_str();
+  parameters.api_token = api_token.empty() ? nullptr : api_token.c_str();
   SecureRequest request;
   request.initialized = true;
   if (rc_api_init_login_request(&request.value, &parameters) != RC_OK)
@@ -1063,6 +1213,91 @@ Catalog parse_catalog_response(const std::string& body, long http_status) {
   return catalog;
 }
 
+Catalog parse_web_api_catalog_response(const std::string& body, long http_status) {
+  rc_json_field_t fields[] = {
+      RC_JSON_NEW_FIELD("Success"), RC_JSON_NEW_FIELD("Error"), RC_JSON_NEW_FIELD("Code"),
+      RC_JSON_NEW_FIELD("ID"), RC_JSON_NEW_FIELD("Title"), RC_JSON_NEW_FIELD("ConsoleID"),
+      RC_JSON_NEW_FIELD("ImageIcon"), RC_JSON_NEW_FIELD("Achievements"),
+  };
+  SecureJsonResponse parsed;
+  rc_api_server_response_t server_response {
+      body.data(), body.size(), static_cast<int>(http_status)};
+  if (rc_json_parse_server_response(&parsed.value, &server_response, fields,
+                                    sizeof(fields) / sizeof(fields[0])) != RC_OK ||
+      !parsed.value.succeeded)
+    fail("response");
+  Catalog catalog;
+  if (!rc_json_get_required_unum(&catalog.game_id, &parsed.value, &fields[3], "ID") ||
+      !rc_json_get_required_unum(&catalog.console_id, &parsed.value, &fields[5], "ConsoleID"))
+    fail("response");
+  catalog.session_game_id = catalog.game_id;
+  catalog.title = required_json_string(parsed.value, fields[4], "Title");
+  const std::string image_path = required_json_string(parsed.value, fields[6], "ImageIcon");
+  catalog.image_name = filename(image_path);
+  catalog.image_url = media_url(image_path);
+
+  AchievementSet core;
+  core.id = catalog.game_id;
+  core.game_id = catalog.game_id;
+  core.type = "core";
+  core.title = catalog.title;
+  core.image_name = catalog.image_name;
+  core.image_url = catalog.image_url;
+  if (!fields[7].value_start || !fields[7].value_end || *fields[7].value_start != '{')
+    fail("response");
+  rc_json_iterator_t iterator {fields[7].value_start, fields[7].value_end};
+  rc_json_field_t entry {};
+  while (rc_json_get_next_object_field(&iterator, &entry)) {
+    rc_json_field_t achievement_fields[] = {
+        RC_JSON_NEW_FIELD("ID"), RC_JSON_NEW_FIELD("Title"),
+        RC_JSON_NEW_FIELD("Description"), RC_JSON_NEW_FIELD("Points"),
+        RC_JSON_NEW_FIELD("MemAddr"), RC_JSON_NEW_FIELD("BadgeName"),
+        RC_JSON_NEW_FIELD("DateModified"), RC_JSON_NEW_FIELD("type"),
+    };
+    rc_json_iterator_t achievement_iterator {entry.value_start, entry.value_end};
+    if (!rc_json_get_array_entry_object(
+            achievement_fields, sizeof(achievement_fields) / sizeof(achievement_fields[0]),
+            &achievement_iterator))
+      fail("response");
+    Achievement achievement;
+    if (!rc_json_get_required_unum(&achievement.id, &parsed.value, &achievement_fields[0], "ID") ||
+        !rc_json_get_required_unum(&achievement.points, &parsed.value, &achievement_fields[3],
+                                   "Points"))
+      fail("response");
+    uint32_t entry_id = 0;
+    const auto id_result =
+        std::from_chars(entry.name, entry.name + entry.name_len, entry_id);
+    if (id_result.ec != std::errc {} || id_result.ptr != entry.name + entry.name_len ||
+        entry_id != achievement.id)
+      fail("response");
+    achievement.category = "core";
+    achievement.title =
+        required_json_string(parsed.value, achievement_fields[1], "Title");
+    achievement.description =
+        required_json_string(parsed.value, achievement_fields[2], "Description");
+    achievement.definition =
+        "md5:" + required_json_string(parsed.value, achievement_fields[4], "MemAddr");
+    achievement.definition_sha256 = definition_identity_hex(achievement.definition);
+    achievement.badge_name =
+        required_json_string(parsed.value, achievement_fields[5], "BadgeName");
+    achievement.achievement_type = public_achievement_type(achievement_fields[7]);
+    time_t updated = 0;
+    if (!rc_json_get_required_datetime(
+            &updated, &parsed.value, &achievement_fields[6], "DateModified"))
+      fail("response");
+    achievement.server_updated = static_cast<int64_t>(updated);
+    achievement.badge_url = "https://media.retroachievements.org/Badge/" +
+                            achievement.badge_name + ".png";
+    achievement.badge_locked_url = "https://media.retroachievements.org/Badge/" +
+                                   achievement.badge_name + "_lock.png";
+    core.achievements.push_back(std::move(achievement));
+  }
+  catalog.sets.push_back(std::move(core));
+  sort_catalog(catalog);
+  validate_catalog(catalog);
+  return catalog;
+}
+
 void validate_catalog(const Catalog& catalog) {
   if (catalog.game_id != kGameId || catalog.console_id != kGameCubeConsoleId)
     fail("catalog");
@@ -1083,7 +1318,7 @@ void validate_catalog(const Catalog& catalog) {
           (achievement.category != "core" && achievement.category != "unofficial") ||
           (achievement.achievement_type != "standard" && achievement.achievement_type != "missable" &&
            achievement.achievement_type != "progression" && achievement.achievement_type != "win") ||
-          achievement.definition_sha256 != sha256_hex(achievement.definition))
+          achievement.definition_sha256 != definition_identity_hex(achievement.definition))
         fail("catalog");
     }
     for (const auto& leaderboard : set.leaderboards)
@@ -1216,8 +1451,17 @@ std::string render_mapping_stubs_yaml(const Catalog& catalog) {
 void sync_catalog(CredentialSource& credential_source, HttpTransport& transport,
                   const std::filesystem::path& project_root) {
   Catalog catalog;
-  {
-    Auth auth = login(credential_source, transport);
+  Credentials credentials = credential_source.read();
+  if (!credentials.web_api_key.empty()) {
+    std::string url = std::string(kWebApiCatalogPrefix) + credentials.web_api_key +
+                      kWebApiCatalogSuffix;
+    StringWiper wipe_url {url};
+    wipe(credentials.web_api_key);
+    HttpResponse response = transport.get(url);
+    catalog = parse_web_api_catalog_response(response.body, response.status);
+    wipe(response.body);
+  } else {
+    Auth auth = login(std::move(credentials), transport);
     catalog = fetch_catalog(auth.username, auth.token, transport);
   }
   install_outputs(catalog, project_root);

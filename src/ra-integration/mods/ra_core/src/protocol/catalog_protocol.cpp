@@ -1,7 +1,7 @@
 #include "protocol/catalog_protocol.hpp"
 
+#include "definition_identity.hpp"
 #include "protocol/raw_catalog_enums.hpp"
-#include "sha256.hpp"
 
 extern "C" {
 #include "rc_api_runtime.h"
@@ -179,7 +179,7 @@ CatalogProtocolResult copy_snapshot(const rc_api_fetch_game_sets_response_t& sou
       achievement.title = copy_string(source_achievement.title);
       achievement.description = copy_string(source_achievement.description);
       achievement.definition = copy_string(source_achievement.definition);
-      achievement.definition_digest = sha256(achievement.definition.data(), achievement.definition.size());
+      achievement.definition_digest = definition_identity(achievement.definition);
       achievement.badge_name = copy_string(source_achievement.badge_name);
       achievement.badge_url = copy_string(source_achievement.badge_url);
       achievement.badge_locked_url = copy_string(source_achievement.badge_locked_url);

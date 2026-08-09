@@ -169,6 +169,11 @@ void test_transitions_and_generations() {
   CHECK(!core.authentication_accepted());
   CHECK(core.enable());
   CHECK(!core.enable());
+  SessionCore forced;
+  CHECK(forced.enable());
+  CHECK(forced.accept_forced_game());
+  CHECK(forced.snapshot().state == SessionState::NeedsAuthentication);
+  CHECK(!forced.begin_hashing_disc());
   CHECK(core.begin_hashing_disc());
   CHECK(core.reject_disc());
   CHECK(core.snapshot().state == SessionState::UnsupportedDisc);
@@ -356,7 +361,7 @@ void test_transport_happy_path_and_borrowed_response() {
   CHECK(fake.headers[0] == std::make_pair(std::string("Content-Type"),
                                            std::string("application/x-www-form-urlencoded")));
   CHECK(fake.headers[1] ==
-        std::make_pair(std::string("User-Agent"), std::string("Dusklight-RA-Core/0.1")));
+        std::make_pair(std::string("User-Agent"), std::string("Dolphin/2606 (Android)")));
   CHECK(fake.timeout_ms == StartSessionTransport::kTimeoutMs);
   CHECK(fake.timeout_ms == 15000);
   CHECK(fake.max_response_size == dusk::ra::core::protocol::kMaxStartSessionResponseBytes);

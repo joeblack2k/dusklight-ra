@@ -18,6 +18,7 @@ void wipe(std::string& value);
 struct Credentials {
   std::string username;
   std::string password;
+  std::string web_api_key;
   ~Credentials();
   Credentials() = default;
   Credentials(const Credentials&) = delete;
@@ -55,12 +56,14 @@ struct HttpResponse {
 class HttpTransport {
  public:
   virtual ~HttpTransport() = default;
+  virtual HttpResponse get(const std::string& url) = 0;
   virtual HttpResponse post(const std::string& url, const std::string& content_type,
                             const std::string& body) = 0;
 };
 
 class NativeCurlTransport final : public HttpTransport {
  public:
+  HttpResponse get(const std::string& url) override;
   HttpResponse post(const std::string& url, const std::string& content_type,
                     const std::string& body) override;
 };
@@ -75,7 +78,8 @@ struct RequestShape {
 };
 
 RequestShape build_login_request_for_test(const std::string& username,
-                                          const std::string& password);
+                                          const std::string& password,
+                                          const std::string& api_token = {});
 RequestShape build_fetch_game_sets_request_for_test(const std::string& username,
                                                     const std::string& token);
 using CredentialReadHookForTest = void (*)(int);
@@ -131,6 +135,7 @@ struct Catalog {
 
 std::string sha256_hex(const std::string& value);
 Catalog parse_catalog_response(const std::string& body, long http_status);
+Catalog parse_web_api_catalog_response(const std::string& body, long http_status);
 void validate_catalog(const Catalog& catalog);
 std::string render_catalog_json(const Catalog& catalog);
 std::string render_catalog_markdown(const Catalog& catalog);

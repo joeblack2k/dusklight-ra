@@ -186,7 +186,7 @@ void assert_request(const FakeHttp::Request& request, std::size_t limit) {
   assert(request.headers[0] ==
          std::make_pair(std::string("Content-Type"), std::string("application/x-www-form-urlencoded")));
   assert(request.headers[1] ==
-         std::make_pair(std::string("User-Agent"), std::string("Dusklight-RA-Core/0.1")));
+         std::make_pair(std::string("User-Agent"), std::string("Dolphin/2606 (Android)")));
   assert(request.timeout == 15000);
   assert(request.limit == limit);
   assert(protocol::valid_fetch_game_sets_post_data(request.body));

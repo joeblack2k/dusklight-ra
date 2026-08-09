@@ -128,7 +128,7 @@ int main() {
   CHECK(fake.header_names[0] == "Content-Type");
   CHECK(fake.header_values[0] == "application/x-www-form-urlencoded");
   CHECK(fake.header_names[1] == "User-Agent");
-  CHECK(fake.header_values[1] == "Dusklight-RA-Core/0.1");
+  CHECK(fake.header_values[1] == "Dolphin/2606 (Android)");
   CHECK(!transport.submit({2, request()}));
   CHECK(fake.begins == 1);
 

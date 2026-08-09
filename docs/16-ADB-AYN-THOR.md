@@ -75,8 +75,27 @@ adb push artifacts/mods/tp-gz2e01-ra.dusk "/sdcard/Android/data/$PACKAGE/files/r
 ```bash
 ARGS="--dvd /sdcard/Android/data/$PACKAGE/files/ra-test/game/GZ2E01.iso --mods /sdcard/Android/data/$PACKAGE/files/ra-test/mods --backend vulkan --develop"
 adb shell am force-stop "$PACKAGE"
-adb shell am start -n "$PACKAGE/dev.twilitrealm.dusk.DuskActivity" --es dusk_args "$ARGS"
+adb shell "am start -n $PACKAGE/dev.twilitrealm.dusk.DuskLauncherActivity --es dusk_args '$ARGS'"
 ```
+
+## Bundled 0.26.0 launch
+
+De 0.26.0 Debug- en Release-APK's bevatten byte-identieke assets
+`ra-core.dusk` en `tp-gz2e01-ra.dusk`. Gebruik voor deze bundled variant geen
+`--mods`:
+
+```bash
+APK=artifacts/apk/dusklight-ra-dev-v1.4.1-ds-2.6-ra.0.1.3-arm64-debug.apk
+PACKAGE=dev.dusklight.ra.dev
+ARGS="--dvd /sdcard/Android/data/$PACKAGE/files/ra-test/game/GZ2E01.iso --backend vulkan --develop"
+adb install -r "$APK"
+adb shell am force-stop "$PACKAGE"
+adb shell "am start -n $PACKAGE/dev.twilitrealm.dusk.DuskLauncherActivity --es dusk_args '$ARGS'"
+```
+
+Bij launch extraheert `DuskActivity` de twee ingebedde `.dusk`-assets
+transactioneel naar app-private opslag voordat `SDL_main` start. Een externe
+`--mods`-map is voor deze bundled launch niet nodig.
 
 Voor stagesmoketests:
 

@@ -60,6 +60,7 @@ PingSchedulerResult PingScheduler::pump(
   if (received.present) {
     in_flight_ = false;
     const auto& completion = received.value;
+    last_completion_ = completion;
     if (completion.generation != session_generation_) {
       blocked_ = true;
       return PingSchedulerResult::Blocked;
@@ -130,6 +131,13 @@ PingSchedulerResult PingScheduler::pump(
   return PingSchedulerResult::Submitted;
 }
 
+bool PingScheduler::take_completion(PingTransportCompletion* out) noexcept {
+  if (!creator_thread() || !out || !last_completion_) return false;
+  *out = *last_completion_;
+  last_completion_.reset();
+  return true;
+}
+
 void PingScheduler::invalidate() noexcept {
   if (!creator_thread()) return;
   {
@@ -137,6 +145,7 @@ void PingScheduler::invalidate() noexcept {
     valid_ = false;
     completion_ = {};
   }
+  last_completion_.reset();
   transport_.invalidate();
   in_flight_ = false;
 }

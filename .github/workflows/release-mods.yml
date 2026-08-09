@@ -1,0 +1,165 @@
+name: Release Dusklight addons
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  DUSKLIGHT_REPOSITORY: TwilitRealm/dusklight
+  DUSKLIGHT_REF: 82e2fd4bea95c101ad15caf4ea6ad051132c82e8
+  RCHEEVOS_REPOSITORY: RetroAchievements/rcheevos
+  RCHEEVOS_REF: 2ad0b8672f68a48148620164510b963039e49eb1
+
+jobs:
+  build:
+    name: Build ${{ matrix.platform }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux-x86_64
+            os: ubuntu-24.04
+          - platform: macos-arm64
+            os: macos-14
+          - platform: windows-amd64
+            os: windows-latest
+          - platform: android-aarch64
+            os: ubuntu-24.04
+
+    steps:
+      - name: Checkout addon source
+        uses: actions/checkout@v6
+
+      - name: Checkout Dusklight SDK source
+        uses: actions/checkout@v6
+        with:
+          repository: ${{ env.DUSKLIGHT_REPOSITORY }}
+          ref: ${{ env.DUSKLIGHT_REF }}
+          path: dusklight
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Checkout rcheevos
+        uses: actions/checkout@v6
+        with:
+          repository: ${{ env.RCHEEVOS_REPOSITORY }}
+          ref: ${{ env.RCHEEVOS_REF }}
+          path: rcheevos
+          fetch-depth: 1
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.x"
+
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install --yes cmake ninja-build
+
+      - name: Install macOS dependencies
+        if: runner.os == 'macOS'
+        run: brew install cmake ninja
+
+      - name: Set up MSVC and Ninja
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Install Windows dependencies
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install ninja --no-progress --yes
+
+      - name: Set up Android toolchain
+        if: matrix.platform == 'android-aarch64'
+        uses: android-actions/setup-android@v4
+
+      - name: Install Android NDK
+        if: matrix.platform == 'android-aarch64'
+        shell: bash
+        env:
+          ANDROID_NDK_VERSION: 29.0.14206865
+        run: |
+          sdkmanager "platforms;android-36" "ndk;${ANDROID_NDK_VERSION}"
+          echo "ANDROID_NDK_ROOT=${ANDROID_SDK_ROOT}/ndk/${ANDROID_NDK_VERSION}" >> "$GITHUB_ENV"
+
+      - name: Build packages
+        shell: bash
+        env:
+          RELEASE_VERSION: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          platform='${{ matrix.platform }}'
+          args=(
+            --dusk-dir dusklight
+            --rcheevos-dir rcheevos
+            --build-dir "build/${platform}"
+            --output-dir release
+            --platform "$platform"
+            --version "${RELEASE_VERSION:-manual}"
+          )
+          if [[ "$platform" == android-aarch64 ]]; then
+            args+=(
+              --cmake-arg="-DCMAKE_TOOLCHAIN_FILE=${ANDROID_NDK_ROOT}/build/cmake/android.toolchain.cmake"
+              --cmake-arg=-DANDROID_ABI=arm64-v8a
+              --cmake-arg=-DANDROID_PLATFORM=android-26
+            )
+          fi
+          python scripts/build-mods.py "${args[@]}"
+
+      - name: Upload platform packages
+        uses: actions/upload-artifact@v7
+        with:
+          name: mods-${{ matrix.platform }}
+          path: release/*.dusk
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download packages
+        uses: actions/download-artifact@v7
+        with:
+          path: release
+          pattern: mods-*
+          merge-multiple: true
+
+      - name: Create checksums and manifest
+        shell: bash
+        env:
+          RELEASE_VERSION: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          cd release
+          sha256sum -- *.dusk > SHA256SUMS
+          {
+            printf '# Dusklight RetroAchievements %s\n\n' "$RELEASE_VERSION"
+            printf '%s\n' "- Dusklight source: $DUSKLIGHT_REPOSITORY@$DUSKLIGHT_REF"
+            printf '%s\n' "- rcheevos source: $RCHEEVOS_REPOSITORY@$RCHEEVOS_REF"
+            printf '%s\n' "- Packages: Android ARM64, macOS ARM64, Windows x64, Linux x64"
+            printf '%s\n' '- Mode: RetroAchievements Casual only'
+          } > BUILD-MANIFEST.md
+
+      - name: Create or update release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if gh release view "$RELEASE_VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_VERSION" release/* --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$RELEASE_VERSION" release/* \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "Dusklight RetroAchievements $RELEASE_VERSION" \
+              --generate-notes
+          fi

@@ -6,6 +6,7 @@
 
 #include <cstdlib>
 #include <array>
+#include <cstring>
 #include <filesystem>
 #include <functional>
 #include <fstream>
@@ -120,9 +121,23 @@ class StaticCredentials final : public dusk::ra_catalog::CredentialSource {
   }
 };
 
+class WebApiCredentials final : public dusk::ra_catalog::CredentialSource {
+ public:
+  dusk::ra_catalog::Credentials read() override {
+    dusk::ra_catalog::Credentials credentials;
+    credentials.username = "placeholder-user";
+    credentials.web_api_key = "1234567890123456" "7890123456789012";
+    return credentials;
+  }
+};
+
 class FakeTransport final : public dusk::ra_catalog::HttpTransport {
  public:
   explicit FakeTransport(std::string catalog) : catalog_(std::move(catalog)) {}
+
+  dusk::ra_catalog::HttpResponse get(const std::string&) override {
+    throw std::runtime_error("unexpected GET");
+  }
 
   dusk::ra_catalog::HttpResponse post(const std::string& url, const std::string& content_type,
                                       const std::string& body) override {
@@ -144,8 +159,40 @@ class FakeTransport final : public dusk::ra_catalog::HttpTransport {
   std::vector<std::string> calls_;
 };
 
+class FakeWebApiTransport final : public dusk::ra_catalog::HttpTransport {
+ public:
+  explicit FakeWebApiTransport(std::string catalog) : catalog_(std::move(catalog)) {}
+
+  dusk::ra_catalog::HttpResponse get(const std::string& url) override {
+    require(url.rfind(
+                "https://retroachievements.org/API/API_GetGameExtended.php?y=", 0) == 0 &&
+                url.rfind("&i=3934&f=3") == url.size() - std::strlen("&i=3934&f=3"),
+            "unexpected Web API request");
+    ++calls_;
+    dusk::ra_catalog::HttpResponse response;
+    response.status = 200;
+    response.body = catalog_;
+    return response;
+  }
+
+  dusk::ra_catalog::HttpResponse post(const std::string&, const std::string&,
+                                      const std::string&) override {
+    throw std::runtime_error("unexpected POST");
+  }
+
+  int calls() const { return calls_; }
+
+ private:
+  std::string catalog_;
+  int calls_ = 0;
+};
+
 class ThrowingTransport final : public dusk::ra_catalog::HttpTransport {
  public:
+  dusk::ra_catalog::HttpResponse get(const std::string&) override {
+    throw std::runtime_error("synthetic transport failure");
+  }
+
   dusk::ra_catalog::HttpResponse post(const std::string&, const std::string&, const std::string&) override {
     if (++calls_ == 1) {
       dusk::ra_catalog::HttpResponse response;
@@ -173,8 +220,16 @@ void test_credentials(const fs::path& root) {
   write_file(credentials, "\xEF\xBB\xBF# ignored\n\nRetroAchievements USER:  placeholder-user  \nPASS:  placeholder-password \n");
   dusk::ra_catalog::FixedCredentialSource source(credentials);
   auto values = source.read();
-  require(values.username == "placeholder-user" && values.password == "placeholder-password",
+  require(values.username == "placeholder-user" && values.password == "placeholder-password" &&
+              values.web_api_key.empty(),
           "credential parsing failed");
+  const std::string web_api_key = "1234567890123456" "7890123456789012";
+  write_file(credentials, "RetroAchievements user: placeholder-user\nweb api key: " +
+                              web_api_key + "\n");
+  auto token_values = source.read();
+  require(token_values.username == "placeholder-user" && token_values.password.empty() &&
+              token_values.web_api_key == web_api_key,
+          "token credential parsing failed");
   dusk::ra_catalog::set_credential_read_hook_for_test(mutate_credential_metadata);
   require(throws([&] { source.read(); }), "credential metadata mutation accepted");
   dusk::ra_catalog::set_credential_read_hook_for_test(nullptr);
@@ -187,6 +242,9 @@ void test_credentials(const fs::path& root) {
 
   write_file(credentials, "RetroAchievements user: one\npass: two\npass: three\n");
   require(throws([&] { source.read(); }), "duplicate credential accepted");
+  write_file(credentials,
+             "RetroAchievements user: one\npass: two\nweb api key: three\n");
+  require(throws([&] { source.read(); }), "ambiguous credential accepted");
   write_file(credentials, "RetroAchievements user: \npass: two\n");
   require(throws([&] { source.read(); }), "empty credential accepted");
   write_file(credentials, "unknown: value\n");
@@ -210,6 +268,11 @@ void test_requests_and_catalog(std::string fixture) {
   require(login.post_data.find("r=login2") != std::string::npos &&
               login.post_data.find("p=placeholder-password") != std::string::npos,
           "login request serialization failed");
+  const auto token_login = dusk::ra_catalog::build_login_request_for_test(
+      "placeholder-user", "", "placeholder-token");
+  require(token_login.post_data.find("r=login2") != std::string::npos &&
+              token_login.post_data.find("t=placeholder-token") != std::string::npos,
+          "token login request serialization failed");
   const auto fetch = dusk::ra_catalog::build_fetch_game_sets_request_for_test("placeholder-user", "placeholder-token");
   require(fetch.post_data.find("r=achievementsets") != std::string::npos &&
               fetch.post_data.find("g=3934") != std::string::npos,
@@ -239,7 +302,7 @@ void test_requests_and_catalog(std::string fixture) {
               catalog.sets[0].achievements[0].id == 101,
           "catalog ordering failed");
   require(catalog.sets[0].achievements[0].definition_sha256 ==
-              "5bd6e57ed49bf99708900418e8095fcc7c95d923449c1cf7b263f05f2299ed62",
+              "9a6d146062c9d549e3ca3966eb58eb1fec82c91730cda4c2386f264a9987a517",
           "unescaped UTF-8 definition hash failed");
   require(dusk::ra_catalog::sha256_hex("abc") ==
               "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
@@ -278,6 +341,20 @@ void test_requests_and_catalog(std::string fixture) {
               yaml.find("achievement_id: 202") == std::string::npos &&
               yaml.find("achievement_id: 303") == std::string::npos,
           "mapping stubs include non-core items");
+
+  const std::string web_api_fixture =
+      R"({"ID":3934,"Title":"Synthetic Web Game","ConsoleID":16,"ImageIcon":"/Images/game.png",)"
+      R"("Achievements":{"101":{"ID":101,"Title":"First","Description":"First fact",)"
+      R"("Points":5,"MemAddr":"00000000000000000000000000000001","BadgeName":"101","DateModified":"2026-08-08 12:00:00",)"
+      R"("type":null}}})";
+  const Catalog web_catalog =
+      dusk::ra_catalog::parse_web_api_catalog_response(web_api_fixture, 200);
+  require(web_catalog.sets.size() == 1 && web_catalog.sets[0].type == "core" &&
+              web_catalog.sets[0].achievements.size() == 1 &&
+              web_catalog.sets[0].achievements[0].achievement_type == "standard" &&
+              web_catalog.sets[0].achievements[0].definition ==
+                  "md5:00000000000000000000000000000001",
+          "Web API catalog parsing failed");
 }
 
 void test_invalid_catalogs(const std::string& fixture) {
@@ -321,6 +398,19 @@ void test_sync_outputs(const fs::path& root, const std::string& fixture) {
                        " add generated/ra-game-3934.json && git -C " + root.string() +
                        " commit -qm baseline").c_str()) == 0,
           "temporary git fixture failed");
+  const std::string web_api_fixture =
+      R"({"ID":3934,"Title":"Synthetic Web Game","ConsoleID":16,"ImageIcon":"/Images/game.png",)"
+      R"("Achievements":{"101":{"ID":101,"Title":"First","Description":"First fact",)"
+      R"("Points":5,"MemAddr":"00000000000000000000000000000001","BadgeName":"101","DateModified":"2026-08-08 12:00:00",)"
+      R"("type":"progression"}}})";
+  WebApiCredentials web_credentials;
+  FakeWebApiTransport web_transport(web_api_fixture);
+  dusk::ra_catalog::sync_catalog(web_credentials, web_transport, root);
+  require(web_transport.calls() == 1 &&
+              read_file(root / "generated/ra-game-3934.json").find("Synthetic Web Game") !=
+                  std::string::npos,
+          "Web API sync route failed");
+  write_file(root / "generated/ra-game-3934.json", "{\"old\":true}\n", 0644);
   StaticCredentials credentials;
   FakeTransport transport(fixture);
   dusk::ra_catalog::sync_catalog(credentials, transport, root);

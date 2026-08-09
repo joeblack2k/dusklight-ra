@@ -18,7 +18,8 @@ bool valid_transport_result(CatalogTransportResult result) noexcept {
   return result == CatalogTransportResult::Response ||
          result == CatalogTransportResult::Unavailable ||
          result == CatalogTransportResult::Timeout ||
-         result == CatalogTransportResult::Canceled;
+         result == CatalogTransportResult::Canceled ||
+         result == CatalogTransportResult::Failed;
 }
 
 bool fallback_statuses_match(const std::vector<MappingDefinitionStatus>& statuses) noexcept {
@@ -60,6 +61,7 @@ void SessionOrchestrator::clear_locked() noexcept {
   fallback_statuses_.clear();
   mapping_statuses_.clear();
   catalog_source_ = CatalogSource::None;
+  last_catalog_completion_ = {};
   fallback_eligible_ = false;
 }
 
@@ -159,6 +161,8 @@ bool SessionOrchestrator::post_catalog_completion(std::uint64_t generation,
     }
   }
   completion_ = std::move(completion);
+  last_catalog_completion_ = {
+      result, http_status, body.size(), protocol::CatalogProtocolResult::InvalidResponse, true};
   return true;
 }
 
@@ -201,9 +205,14 @@ OrchestratorPumpOutcome SessionOrchestrator::process_catalog_completion(
   }
 
   CatalogSnapshot fresh;
+  const auto parse_result = protocol::parse_fetch_game_sets_response(
+      completion.http_status, completion.body, fresh);
+  {
+    std::lock_guard<std::mutex> lock(mutex_);
+    last_catalog_completion_.parse_result = parse_result;
+  }
   if (completion.result != CatalogTransportResult::Response ||
-      protocol::parse_fetch_game_sets_response(completion.http_status, completion.body, fresh) !=
-          protocol::CatalogProtocolResult::Ok) {
+      parse_result != protocol::CatalogProtocolResult::Ok) {
     block_catalog();
     return {OrchestratorPumpResult::Blocked, std::nullopt};
   }
@@ -290,6 +299,11 @@ bool SessionOrchestrator::shutdown() noexcept {
 SessionOrchestratorSnapshot SessionOrchestrator::snapshot() const {
   std::lock_guard<std::mutex> lock(mutex_);
   return {catalog_source_, mapping_statuses_};
+}
+
+CatalogCompletionInfo SessionOrchestrator::last_catalog_completion() const noexcept {
+  std::lock_guard<std::mutex> lock(mutex_);
+  return last_catalog_completion_;
 }
 
 }  // namespace dusk::ra::core

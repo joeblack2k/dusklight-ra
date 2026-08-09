@@ -36,6 +36,10 @@ bool SessionCore::enable() {
   return transition(SessionState::Disabled, SessionState::WaitingForDisc);
 }
 
+bool SessionCore::accept_forced_game() {
+  return transition(SessionState::WaitingForDisc, SessionState::NeedsAuthentication);
+}
+
 bool SessionCore::begin_hashing_disc() {
   return transition(SessionState::WaitingForDisc, SessionState::HashingDisc);
 }

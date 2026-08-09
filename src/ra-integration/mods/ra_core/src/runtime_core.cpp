@@ -10,6 +10,7 @@ extern "C" {
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <cstdio>
 #include <cstring>
 #include <cstddef>
 #include <limits>
@@ -20,6 +21,10 @@ extern "C" {
 
 namespace dusk::ra::core {
 namespace {
+
+constexpr std::uint32_t kForcedGameId = 3934;
+constexpr char kForcedDiscId[] = "GZ2E01";
+constexpr char kForcedGameHash[] = "0d02d0c796d09d6df9109ffba0dca877";
 
 void wipe_secret(char* value, std::size_t size) noexcept {
   volatile char* target = value;
@@ -138,7 +143,7 @@ class DiscAdapter {
 RuntimeCore::RuntimeCore(const HostService* host, const DiscService* disc, const HttpService* http,
                          const PersistentStorageService* persistent,
                          const SecretStorageService* secret, ModContext* core_context,
-                         const UiService* ui)
+                         const UiService* ui, const LogService* log)
     : creator_thread_(std::this_thread::get_id()),
       host_(host),
       disc_(disc),
@@ -146,7 +151,8 @@ RuntimeCore::RuntimeCore(const HostService* host, const DiscService* disc, const
       persistent_(persistent),
       secret_(secret),
       core_context_(core_context),
-      ui_(ui) {}
+      ui_(ui),
+      log_(log) {}
 
 RuntimeCore::~RuntimeCore() {
   cancelled_.store(true, std::memory_order_release);
@@ -164,25 +170,39 @@ bool RuntimeCore::on_creator_thread() const noexcept {
 }
 
 bool RuntimeCore::valid_runtime_services() const noexcept {
-  return core_context_ && host_ && disc_ &&
-         host_->header.struct_size >= sizeof(HostService) &&
+  constexpr std::size_t required_size =
+      offsetof(HostService, unwatch_mod_lifecycle) + sizeof(HostService::unwatch_mod_lifecycle);
+  return core_context_ && host_ && host_->header.struct_size >= required_size &&
          host_->header.major_version == HOST_SERVICE_MAJOR &&
-         host_->header.minor_version >= HOST_SERVICE_MINOR &&
+         host_->header.minor_version >= 0 &&
          host_->mod_id && host_->mod_version && host_->watch_mod_lifecycle &&
-         host_->unwatch_mod_lifecycle && disc_->header.struct_size >= sizeof(DiscService) &&
-         disc_->header.major_version == DISC_SERVICE_MAJOR &&
-         disc_->header.minor_version >= DISC_SERVICE_MINOR && disc_->get_info && disc_->read_at &&
-         http_ && http_->header.struct_size >= sizeof(HttpService) &&
+         host_->unwatch_mod_lifecycle;
+}
+
+bool RuntimeCore::valid_http_service() const noexcept {
+  constexpr std::size_t required_size =
+      offsetof(HttpService, cancel) + sizeof(HttpService::cancel);
+  return http_ && http_->header.struct_size >= required_size &&
          http_->header.major_version == HTTP_SERVICE_MAJOR &&
-         http_->header.minor_version >= HTTP_SERVICE_MINOR && http_->begin && http_->cancel &&
-         persistent_ && persistent_->header.struct_size >= sizeof(PersistentStorageService) &&
-         persistent_->header.major_version == PERSISTENT_STORAGE_SERVICE_MAJOR &&
-         persistent_->header.minor_version >= PERSISTENT_STORAGE_SERVICE_MINOR &&
-         persistent_->read && persistent_->free && persistent_->write && persistent_->remove &&
-         secret_ && secret_->header.struct_size >= sizeof(SecretStorageService) &&
-         secret_->header.major_version == SECRET_STORAGE_SERVICE_MAJOR &&
-         secret_->header.minor_version >= SECRET_STORAGE_SERVICE_MINOR &&
-         secret_->get && secret_->free && secret_->put && secret_->remove;
+         http_->header.minor_version >= HTTP_SERVICE_MINOR && http_->begin && http_->cancel;
+}
+
+bool RuntimeCore::valid_persistent_service(const PersistentStorageService* service) const noexcept {
+  constexpr std::size_t required_size =
+      offsetof(PersistentStorageService, remove) + sizeof(PersistentStorageService::remove);
+  return service && service->header.struct_size >= required_size &&
+         service->header.major_version == PERSISTENT_STORAGE_SERVICE_MAJOR &&
+         service->header.minor_version >= PERSISTENT_STORAGE_SERVICE_MINOR && service->read &&
+         service->free && service->write && service->remove;
+}
+
+bool RuntimeCore::valid_secret_service(const SecretStorageService* service) const noexcept {
+  constexpr std::size_t required_size =
+      offsetof(SecretStorageService, remove) + sizeof(SecretStorageService::remove);
+  return service && service->header.struct_size >= required_size &&
+         service->header.major_version == SECRET_STORAGE_SERVICE_MAJOR &&
+         service->header.minor_version >= SECRET_STORAGE_SERVICE_MINOR && service->get &&
+         service->free && service->put && service->remove;
 }
 
 bool RuntimeCore::valid_ui_service() const noexcept {
@@ -190,7 +210,6 @@ bool RuntimeCore::valid_ui_service() const noexcept {
       offsetof(UiService, elem_set_text) + sizeof(UiService::elem_set_text);
   return ui_ && ui_->header.struct_size >= required_size &&
          ui_->header.major_version == UI_SERVICE_MAJOR &&
-         ui_->header.minor_version >= UI_SERVICE_MINOR &&
          ui_->register_mods_panel && ui_->pane_add_text && ui_->pane_add_control &&
          ui_->elem_set_text;
 }
@@ -205,6 +224,39 @@ ModResult RuntimeCore::initialize() {
     return MOD_UNAVAILABLE;
   if (!session_.enable()) return MOD_ERROR;
 
+  try {
+    const bool need_fallback_storage =
+        !valid_persistent_service(persistent_) ||
+#if defined(__ANDROID__) || defined(RA_CORE_HASH_TEST_MODE)
+        !valid_secret_service(secret_);
+#else
+        true;
+#endif
+    if (need_fallback_storage)
+      fallback_storage_ = std::make_unique<FileStorage>(host_, core_context_);
+    persistent_storage_ = valid_persistent_service(persistent_)
+                              ? persistent_
+                              : (fallback_storage_ && fallback_storage_->ready()
+                                     ? fallback_storage_->persistent_service()
+                                     : nullptr);
+    secret_storage_ =
+#if defined(__ANDROID__) || defined(RA_CORE_HASH_TEST_MODE)
+        valid_secret_service(secret_)
+            ? secret_
+            : (fallback_storage_ && fallback_storage_->ready()
+                   ? fallback_storage_->secret_service()
+                   : nullptr);
+#else
+        fallback_storage_ && fallback_storage_->ready()
+            ? fallback_storage_->secret_service()
+            : (valid_secret_service(secret_) ? secret_ : nullptr);
+#endif
+  } catch (...) {
+    fallback_storage_.reset();
+    persistent_storage_ = nullptr;
+    secret_storage_ = nullptr;
+  }
+
   std::uint64_t watcher = 0;
   if (host_->watch_mod_lifecycle(core_context_, lifecycle_callback, this, &watcher) != MOD_OK ||
       watcher == 0) {
@@ -214,8 +266,10 @@ ModResult RuntimeCore::initialize() {
 
   lifecycle_handle_ = watcher;
   try {
-    login_transport_ = std::make_unique<LoginTransport>(*this, core_context_, *http_);
-    if (!login_transport_->ready()) throw std::bad_alloc();
+    if (valid_http_service()) {
+      login_transport_ = std::make_unique<LoginTransport>(*this, core_context_, *http_);
+      if (!login_transport_->ready()) throw std::bad_alloc();
+    }
   } catch (...) {
     initialized_ = false;
     host_->unwatch_mod_lifecycle(core_context_, lifecycle_handle_);
@@ -239,10 +293,10 @@ ModResult RuntimeCore::initialize() {
 }
 
 bool RuntimeCore::valid_descriptor(const RaProviderDesc& descriptor) const noexcept {
-  if (descriptor.struct_size < RA_PROVIDER_DESC_V1_SIZE || descriptor.game_id == 0 ||
-      !descriptor.allowed_hashes || descriptor.allowed_hash_count == 0 ||
-      descriptor.allowed_hash_count > 16 || !descriptor.mappings || descriptor.mapping_count == 0 ||
-      descriptor.mapping_count > 4096)
+  if (descriptor.struct_size < RA_PROVIDER_DESC_V1_SIZE || descriptor.game_id != kForcedGameId ||
+      !descriptor.mappings || descriptor.mapping_count == 0 || descriptor.mapping_count > 4096 ||
+      descriptor.allowed_hash_count > 16 ||
+      (descriptor.allowed_hash_count != 0 && !descriptor.allowed_hashes))
     return false;
   if (descriptor.console_id == 0) return false;
   if (descriptor.console_id != RC_CONSOLE_GAMECUBE) return false;
@@ -284,8 +338,10 @@ void RuntimeCore::join_completed_worker() {
 void RuntimeCore::clear_presented_disc() {
   intents_ready_generation_.reset();
   award_scheduler_.reset();
+  ping_scheduler_.reset();
   intent_store_.reset();
   intent_identity_.reset();
+  frame_counter_ = 0;
   disc_generation_ = 0;
   logical_size_ = 0;
   std::memset(disc_id_, 0, sizeof(disc_id_));
@@ -294,6 +350,7 @@ void RuntimeCore::clear_presented_disc() {
 
 void RuntimeCore::invalidate_transports() noexcept {
   if (award_scheduler_) award_scheduler_->invalidate();
+  if (ping_scheduler_) ping_scheduler_->invalidate();
   if (catalog_transport_) catalog_transport_->invalidate();
   if (start_transport_) start_transport_->invalidate();
 }
@@ -344,8 +401,70 @@ void RuntimeCore::set_login_status(const char* status) {
   if (login_status_ && ui_) ui_->elem_set_text(core_context_, login_status_, login_status_text_);
 }
 
+void RuntimeCore::write_log(LogLevel level, const char* message) noexcept {
+  constexpr std::size_t required_size = offsetof(LogService, write) + sizeof(LogService::write);
+  if (log_ && log_->header.struct_size >= required_size && log_->write && message)
+    log_->write(core_context_, level, message);
+}
+
+void RuntimeCore::log_session_state(SessionState state) noexcept {
+  if (last_logged_state_ && *last_logged_state_ == state) return;
+  last_logged_state_ = state;
+  switch (state) {
+    case SessionState::Disabled: write_log(LOG_LEVEL_INFO, "RA session state: Disabled"); break;
+    case SessionState::WaitingForDisc:
+      write_log(LOG_LEVEL_INFO, "RA session state: WaitingForDisc");
+      break;
+    case SessionState::HashingDisc:
+      write_log(LOG_LEVEL_INFO, "RA session state: HashingDisc");
+      break;
+    case SessionState::UnsupportedDisc:
+      write_log(LOG_LEVEL_INFO, "RA session state: UnsupportedDisc");
+      break;
+    case SessionState::NeedsAuthentication:
+      write_log(LOG_LEVEL_INFO, "RA session state: NeedsAuthentication");
+      break;
+    case SessionState::Authenticating:
+      write_log(LOG_LEVEL_INFO, "RA session state: Authenticating");
+      break;
+    case SessionState::FetchingCatalog:
+      write_log(LOG_LEVEL_INFO, "RA session state: FetchingCatalog");
+      break;
+    case SessionState::StartingSession:
+      write_log(LOG_LEVEL_INFO, "RA session state: StartingSession");
+      break;
+    case SessionState::Active: write_log(LOG_LEVEL_INFO, "RA session state: Active"); break;
+    case SessionState::OfflineActive:
+      write_log(LOG_LEVEL_INFO, "RA session state: OfflineActive");
+      break;
+    case SessionState::Blocked: write_log(LOG_LEVEL_WARN, "RA session state: Blocked"); break;
+    case SessionState::ShuttingDown:
+      write_log(LOG_LEVEL_INFO, "RA session state: ShuttingDown");
+      break;
+  }
+}
+
+void RuntimeCore::log_catalog_completion(const CatalogCompletionInfo& completion) noexcept {
+  if (!completion.present) {
+    write_log(LOG_LEVEL_WARN, "RA catalog response missing");
+    return;
+  }
+    char message[128] = {};
+    std::snprintf(message, sizeof(message), "RA catalog result=%u http=%d bytes=%zu parse=%u",
+                  static_cast<unsigned>(completion.result), completion.http_status,
+                  completion.body_size, static_cast<unsigned>(completion.parse_result));
+  write_log(LOG_LEVEL_WARN, message);
+}
+
 void RuntimeCore::set_session_status(SessionState state) {
   const char* status = "RA session: Blocked";
+  AccountView account;
+  const bool ready = provider_ && account_ &&
+                     account_->view(&account) == AccountStateResult::Ok &&
+                     state == SessionState::Active;
+  if (ready) {
+    status = R"(<span class="mod-info-label active">RA-sessie: USA GZ2E01 - Klaar om te spelen</span>)";
+  } else {
   switch (state) {
     case SessionState::Disabled: status = "RA session: Disabled"; break;
     case SessionState::WaitingForDisc: status = "RA session: Waiting for disc"; break;
@@ -359,24 +478,53 @@ void RuntimeCore::set_session_status(SessionState state) {
     case SessionState::StartingSession: status = "RA session: Starting session"; break;
     case SessionState::Active: status = "RA session: Active"; break;
     case SessionState::OfflineActive: status = "RA session: Offline active"; break;
-    case SessionState::Blocked: break;
+    case SessionState::Blocked:
+      switch (block_stage_) {
+        case BlockStage::ProviderConfiguration:
+          status = "RA session: Blocked (provider/configuration)";
+          break;
+        case BlockStage::CatalogSubmit:
+          status = "RA session: Blocked (catalog submit)";
+          break;
+        case BlockStage::CatalogResponse:
+          status = "RA session: Blocked (catalog response)";
+          break;
+        case BlockStage::StartSessionSubmit:
+          status = "RA session: Blocked (start-session submit)";
+          break;
+        case BlockStage::StartSessionResponse:
+          status = "RA session: Blocked (start-session response)";
+          break;
+        case BlockStage::ActiveSessionReconciliation:
+          status = "RA session: Blocked (active-session reconciliation)";
+          break;
+      }
+      break;
     case SessionState::ShuttingDown: status = "RA session: Shutting down"; break;
+  }
   }
   const std::size_t size = std::min(std::strlen(status), sizeof(session_status_text_) - 1);
   std::memcpy(session_status_text_, status, size);
   session_status_text_[size] = '\0';
-  if (session_status_ && ui_)
-    ui_->elem_set_text(core_context_, session_status_, session_status_text_);
+  if (session_status_ && ui_) {
+    if (SERVICE_HAS(ui_, UiService, elem_set_rml) && ui_->elem_set_rml)
+      ui_->elem_set_rml(core_context_, session_status_, session_status_text_);
+    else
+      ui_->elem_set_text(core_context_, session_status_, session_status_text_);
+  }
 }
 
 bool RuntimeCore::sign_in_disabled(ModContext* context, void* user_data) {
   auto* runtime = static_cast<RuntimeCore*>(user_data);
   if (!runtime || !runtime->valid_ui_context(context)) return true;
   const SessionSnapshot snapshot = runtime->session_.snapshot();
-  return !runtime->provider_ || !runtime->account_ || !runtime->orchestrator_ ||
-         !runtime->login_transport_ || snapshot.state != SessionState::NeedsAuthentication ||
+  return !runtime->provider_ || !runtime->account_ || !runtime->login_transport_ ||
+         (snapshot.state != SessionState::NeedsAuthentication &&
+          snapshot.state != SessionState::WaitingForDisc) ||
          runtime->login_generation_ == std::numeric_limits<std::uint64_t>::max() ||
-         !is_lower_hex_hash(runtime->game_hash_) || runtime->login_in_flight_ ||
+         (snapshot.state != SessionState::WaitingForDisc &&
+          !is_lower_hex_hash(runtime->game_hash_)) ||
+         runtime->login_in_flight_ ||
          runtime->login_username_[0] == '\0' || runtime->login_password_[0] == '\0';
 }
 
@@ -386,6 +534,14 @@ void RuntimeCore::get_username(ModContext* context, void* user_data, UiControlVa
       out->struct_size < sizeof(UiControlValue)) return;
   *out = UI_CONTROL_VALUE_INIT;
   out->string_value = runtime->login_username_;
+}
+
+void RuntimeCore::get_password(ModContext* context, void* user_data, UiControlValue* out) {
+  auto* runtime = static_cast<RuntimeCore*>(user_data);
+  if (!runtime || !runtime->valid_ui_context(context) || !out) return;
+  *out = UI_CONTROL_VALUE_INIT;
+  // Older UI minors have no write-only control; never expose the password through their getter.
+  out->string_value = "";
 }
 
 void RuntimeCore::set_username(ModContext* context, void* user_data, const UiControlValue* value) {
@@ -414,6 +570,10 @@ void RuntimeCore::set_password(ModContext* context, void* user_data, const UiCon
 void RuntimeCore::press_sign_in(ModContext* context, void* user_data) {
   auto* runtime = static_cast<RuntimeCore*>(user_data);
   if (!runtime || !runtime->valid_ui_context(context)) return;
+  if (!runtime->login_transport_) {
+    runtime->set_login_status("Network unavailable");
+    return;
+  }
   if (runtime->login_generation_ == std::numeric_limits<std::uint64_t>::max()) {
     runtime->invalidate_login();
     runtime->set_login_status("Sign-in unavailable");
@@ -456,6 +616,16 @@ ModResult RuntimeCore::build_login_panel(
   if (!runtime || !runtime->valid_ui_context(context) || !pane) return MOD_UNAVAILABLE;
   runtime->login_status_ = 0;
   runtime->session_status_ = 0;
+  AccountView account_view;
+  if (runtime->account_ && runtime->account_->view(&account_view) == AccountStateResult::Ok &&
+      account_view.username_size != 0) {
+    std::memset(runtime->login_username_, 0, sizeof(runtime->login_username_));
+    const std::size_t size =
+        std::min<std::size_t>(account_view.username_size, AccountRecord::kUsernameMax);
+    std::memcpy(runtime->login_username_, account_view.username, size);
+    runtime->login_username_[size] = '\0';
+    runtime->set_login_status("Signed in");
+  }
   runtime->set_session_status(runtime->session_.snapshot().state);
   UiControlDesc username = UI_CONTROL_DESC_INIT;
   username.kind = UI_CONTROL_STRING;
@@ -466,9 +636,18 @@ ModResult RuntimeCore::build_login_panel(
   username.user_data = runtime;
   username.max_length = AccountRecord::kUsernameMax;
   UiControlDesc password = UI_CONTROL_DESC_INIT;
-  password.kind = UI_CONTROL_SECRET;
+#if defined(__has_include) && __has_include(<mods/meta.hpp>)
+  const bool supports_secret_control = UI_SERVICE_MINOR >= 2u &&
+                                       runtime->ui_->header.minor_version >= 2u;
+#else
+  const bool supports_secret_control = runtime->ui_->header.minor_version >= UI_SERVICE_MINOR;
+#endif
+  // The enum value is appended by UI service minor 2; using its ABI value also compiles against
+  // older SDK headers that predate the named constant.
+  password.kind = supports_secret_control ? static_cast<UiControlKind>(5) : UI_CONTROL_STRING;
   password.label = "Password";
   password.binding = UI_BINDING_CALLBACKS;
+  password.get = supports_secret_control ? nullptr : get_password;
   password.set = set_password;
   password.user_data = runtime;
   password.max_length = AccountRecord::kUsernameMax;
@@ -486,8 +665,11 @@ ModResult RuntimeCore::build_login_panel(
       runtime->ui_->pane_add_control(runtime->core_context_, pane, &button, &ignored) != MOD_OK ||
       runtime->ui_->pane_add_text(runtime->core_context_, pane, runtime->login_status_text_,
                                   &login_status) != MOD_OK ||
-      runtime->ui_->pane_add_text(runtime->core_context_, pane, runtime->session_status_text_,
-                                  &session_status) != MOD_OK)
+      (SERVICE_HAS(runtime->ui_, UiService, pane_add_rml)
+           ? runtime->ui_->pane_add_rml(runtime->core_context_, pane,
+                                        runtime->session_status_text_, &session_status)
+           : runtime->ui_->pane_add_text(runtime->core_context_, pane,
+                                          runtime->session_status_text_, &session_status)) != MOD_OK)
     return MOD_ERROR;
   runtime->login_status_ = login_status;
   runtime->session_status_ = session_status;
@@ -497,6 +679,7 @@ ModResult RuntimeCore::build_login_panel(
 ModResult RuntimeCore::update_login_panel(ModContext* context, void* user_data, ModError*) {
   auto* runtime = static_cast<RuntimeCore*>(user_data);
   if (!runtime || !runtime->valid_ui_context(context)) return MOD_UNAVAILABLE;
+  runtime->consume_login_completion();
   runtime->set_session_status(runtime->session_.snapshot().state);
   return MOD_OK;
 }
@@ -522,13 +705,25 @@ void RuntimeCore::consume_login_completion() {
   if (!completion || completion->generation != login_generation_ || !login_in_flight_) return;
   login_in_flight_ = false;
   if (completion->result != LoginTransportResult::Success) {
-    set_login_status(completion->result == LoginTransportResult::Rejected ? "Sign-in rejected"
-                                                                            : "Sign-in failed");
+    switch (completion->result) {
+      case LoginTransportResult::Rejected:
+        set_login_status("Sign-in rejected");
+        break;
+      case LoginTransportResult::Unavailable:
+        set_login_status("Network unavailable");
+        break;
+      case LoginTransportResult::Failed:
+        set_login_status("Sign-in response failed");
+        break;
+      case LoginTransportResult::Success:
+        break;
+    }
     return;
   }
   const SessionSnapshot snapshot = session_.snapshot();
-  if (!provider_ || !account_ || !orchestrator_ ||
-      snapshot.state != SessionState::NeedsAuthentication || !is_lower_hex_hash(game_hash_)) {
+  if (!provider_ || !account_ ||
+      (snapshot.state != SessionState::NeedsAuthentication &&
+       snapshot.state != SessionState::WaitingForDisc)) {
     set_login_status("Sign-in unavailable");
     return;
   }
@@ -536,16 +731,23 @@ void RuntimeCore::consume_login_completion() {
     set_login_status("Sign-in storage failed");
     return;
   }
+  if (snapshot.state == SessionState::WaitingForDisc || !is_lower_hex_hash(game_hash_)) {
+    set_login_status("Signed in");
+    return;
+  }
   auto outcome = orchestrator_->begin({provider_->game_id, std::string_view(game_hash_)});
   if (outcome.result == OrchestratorBeginResult::RequestReady && outcome.catalog &&
       catalog_transport_ && catalog_transport_->submit(std::move(*outcome.catalog))) {
+    write_log(LOG_LEVEL_INFO, "RA catalog request submitted after sign-in");
     set_login_status("Signed in");
     return;
   }
   if (outcome.result == OrchestratorBeginResult::NeedsAuthentication) {
+    write_log(LOG_LEVEL_WARN, "RA session waiting for authentication");
     set_login_status("Signed in");
     return;
   }
+  write_log(LOG_LEVEL_WARN, "RA catalog request was not submitted after sign-in");
   force_blocked();
   set_login_status("Sign-in unavailable");
 }
@@ -578,7 +780,8 @@ bool RuntimeCore::build_intent_identity(IntentStoreIdentity& identity) const noe
 bool RuntimeCore::reconcile_active_session(const SessionSnapshot& snapshot) {
   try {
     if (snapshot.state != SessionState::Active || snapshot.generation == 0 ||
-        !provider_ || !orchestrator_ || !is_lower_hex_hash(game_hash_))
+        !provider_ || !orchestrator_ || !is_lower_hex_hash(game_hash_) ||
+        !persistent_storage_ || !valid_http_service())
       return false;
     IntentStoreIdentity identity;
     if (!build_intent_identity(identity)) return false;
@@ -594,16 +797,19 @@ bool RuntimeCore::reconcile_active_session(const SessionSnapshot& snapshot) {
           orchestration.mapping_statuses[index] == MappingDefinitionStatus::Matched)
         mappings.push_back({mapping.achievement_id, mapping.revision});
     }
-    auto candidate = std::make_unique<IntentStore>(core_context_, persistent_, identity);
+    auto candidate = std::make_unique<IntentStore>(core_context_, persistent_storage_, identity);
     const IntentStoreResult loaded = candidate->load();
     if (loaded != IntentStoreResult::Ok && loaded != IntentStoreResult::NotFound) return false;
     if (candidate->reconcile(snapshot.remote_unlocks, mappings) != IntentStoreResult::Ok)
       return false;
     auto scheduler =
         std::make_unique<AwardScheduler>(core_context_, *http_, *candidate, snapshot.generation);
+    auto ping = std::make_unique<PingScheduler>(core_context_, *http_, snapshot.generation);
     award_scheduler_.reset();
+    ping_scheduler_.reset();
     intent_store_ = std::move(candidate);
     award_scheduler_ = std::move(scheduler);
+    ping_scheduler_ = std::move(ping);
     intent_identity_ = identity;
     intents_ready_generation_ = snapshot.generation;
     return true;
@@ -612,12 +818,13 @@ bool RuntimeCore::reconcile_active_session(const SessionSnapshot& snapshot) {
   }
 }
 
-void RuntimeCore::force_blocked() {
+void RuntimeCore::force_blocked(BlockStage stage) {
   invalidate_transports();
   if (orchestrator_) orchestrator_->invalidate();
   else session_.invalidate();
   cancel_worker();
   forced_blocked_ = true;
+  block_stage_ = stage;
   clear_presented_disc();
 }
 
@@ -654,13 +861,15 @@ ModResult RuntimeCore::register_provider(
     return MOD_INVALID_ARGUMENT;
   }
   if (provider_) return MOD_CONFLICT;
+  if (!valid_http_service() || !persistent_storage_ || !secret_storage_)
+    return MOD_UNAVAILABLE;
   if (session_.snapshot().generation == std::numeric_limits<std::uint64_t>::max()) {
-    force_blocked();
+    force_blocked(BlockStage::ProviderConfiguration);
     return MOD_ERROR;
   }
   if (forced_blocked_ || next_handle_ == std::numeric_limits<std::uint64_t>::max() ||
       provider_generation_ == std::numeric_limits<std::uint64_t>::max()) {
-    force_blocked();
+    force_blocked(BlockStage::ProviderConfiguration);
     return MOD_ERROR;
   }
 
@@ -705,8 +914,8 @@ ModResult RuntimeCore::register_provider(
     return MOD_ERROR;
   }
   try {
-    auto account = std::make_unique<AccountState>(core_context_, secret_);
-    auto catalog = std::make_unique<CatalogState>(core_context_, persistent_);
+    auto account = std::make_unique<AccountState>(core_context_, secret_storage_);
+    auto catalog = std::make_unique<CatalogState>(core_context_, persistent_storage_);
     auto orchestrator =
         std::make_unique<SessionOrchestrator>(
             session_, *account, *catalog, std::move(mappings));
@@ -729,6 +938,9 @@ ModResult RuntimeCore::register_provider(
   ++next_handle_;
   cancelled_.store(false, std::memory_order_release);
   *out_handle = provider_->handle;
+#ifndef RA_CORE_HASH_TEST_MODE
+  if (!force_usa_game()) force_blocked(BlockStage::ProviderConfiguration);
+#endif
   return MOD_OK;
 }
 
@@ -838,7 +1050,9 @@ ModResult RuntimeCore::submit_fact(
     intent.mapping_revision = mapping->revision;
     intent.evidence = std::move(evidence);
     switch (intent_store_->append_durable(intent)) {
-      case IntentStoreResult::Ok: return MOD_OK;
+      case IntentStoreResult::Ok:
+        write_log(LOG_LEVEL_INFO, "RA achievement fact queued");
+        return MOD_OK;
       case IntentStoreResult::DuplicateAchievement:
       case IntentStoreResult::DuplicateFingerprint: return MOD_CONFLICT;
       case IntentStoreResult::InvalidArgument: return MOD_INVALID_ARGUMENT;
@@ -856,6 +1070,10 @@ bool RuntimeCore::valid_disc_info(const DiscInfo& info) const noexcept {
 
 bool RuntimeCore::poll_disc(DiscInfo& out_info, DiscResult& out_result) const {
   out_info = DISC_INFO_INIT;
+  if (!disc_) {
+    out_result = DISC_UNAVAILABLE;
+    return false;
+  }
   out_result = disc_->get_info(core_context_, &out_info);
   return out_result == DISC_OK && valid_disc_info(out_info);
 }
@@ -877,6 +1095,33 @@ bool RuntimeCore::start_hash(const DiscInfo& info) {
     worker_ = std::thread([this, job] { run_job(job); });
   } catch (const std::system_error&) {
     block_hashing_disc();
+    return false;
+  }
+  return true;
+}
+
+bool RuntimeCore::force_usa_game() {
+  if (!provider_ || provider_->game_id != kForcedGameId || !session_.accept_forced_game())
+    return false;
+  clear_presented_disc();
+  disc_generation_ = 1;
+  logical_size_ = 1;
+  std::memcpy(disc_id_, kForcedDiscId, sizeof(disc_id_));
+  std::memcpy(game_hash_, kForcedGameHash, sizeof(game_hash_));
+  if (orchestrator_ && provider_) {
+    auto outcome = orchestrator_->begin(
+        protocol::GameView{kForcedGameId, std::string_view(game_hash_)});
+    if (outcome.result == OrchestratorBeginResult::RequestReady && outcome.catalog &&
+        catalog_transport_ && catalog_transport_->submit(std::move(*outcome.catalog))) {
+      write_log(LOG_LEVEL_INFO, "RA catalog request submitted");
+      return true;
+    }
+    if (outcome.result == OrchestratorBeginResult::NeedsAuthentication) {
+      write_log(LOG_LEVEL_WARN, "RA session waiting for authentication");
+      return true;
+    }
+    write_log(LOG_LEVEL_WARN, "RA catalog request was not submitted");
+    force_blocked(BlockStage::CatalogSubmit);
     return false;
   }
   return true;
@@ -941,7 +1186,7 @@ void RuntimeCore::consume_completion(const DiscInfo& current_info) {
         case OrchestratorBeginResult::RequestReady:
           if (!outcome.catalog || !catalog_transport_ ||
               !catalog_transport_->submit(std::move(*outcome.catalog)))
-            force_blocked();
+            force_blocked(BlockStage::CatalogSubmit);
           break;
         case OrchestratorBeginResult::NeedsAuthentication:
           break;
@@ -949,7 +1194,7 @@ void RuntimeCore::consume_completion(const DiscInfo& current_info) {
         case OrchestratorBeginResult::InvalidConfiguration:
         case OrchestratorBeginResult::InvalidState:
         case OrchestratorBeginResult::Blocked:
-          force_blocked();
+          force_blocked(BlockStage::ProviderConfiguration);
           break;
       }
     }
@@ -962,14 +1207,32 @@ ModResult RuntimeCore::update() {
   if (!on_creator_thread() || !initialized_) return MOD_UNAVAILABLE;
   join_completed_worker();
   consume_login_completion();
-  if (!provider_ || forced_blocked_) return MOD_OK;
+  if (frame_counter_ != std::numeric_limits<std::uint64_t>::max()) ++frame_counter_;
 
   const SessionSnapshot snapshot = session_.snapshot();
+  log_session_state(snapshot.state);
+  if (!provider_ || forced_blocked_) return MOD_OK;
   const bool has_active_disc = disc_generation_ != 0;
   if (is_terminal_for_disc(snapshot.state))
     return MOD_OK;
   if (snapshot.state != SessionState::WaitingForDisc && !has_active_disc) return MOD_OK;
 
+  if (snapshot.state == SessionState::WaitingForDisc) {
+#ifdef RA_CORE_HASH_TEST_MODE
+    DiscInfo info = DISC_INFO_INIT;
+    DiscResult result = DISC_OK;
+    if (!poll_disc(info, result)) {
+      if (result != DISC_UNAVAILABLE && result != DISC_GENERATION_CHANGED)
+        block_hashing_disc();
+      return MOD_OK;
+    }
+    start_hash(info);
+#else
+    if (!force_usa_game()) force_blocked(BlockStage::ProviderConfiguration);
+#endif
+    return MOD_OK;
+  }
+#ifdef RA_CORE_HASH_TEST_MODE
   DiscInfo info = DISC_INFO_INIT;
   DiscResult result = DISC_OK;
   if (!poll_disc(info, result)) {
@@ -980,41 +1243,77 @@ ModResult RuntimeCore::update() {
     }
     return MOD_OK;
   }
-
-  if (snapshot.state == SessionState::WaitingForDisc) {
-    start_hash(info);
-    return MOD_OK;
-  }
-  if (info.generation != disc_generation_) {
-    return_to_waiting();
-    return MOD_OK;
-  }
-  if (info.logical_size != logical_size_ || std::memcmp(info.game_id, disc_id_, sizeof(disc_id_)) != 0) {
+  if (info.generation != disc_generation_ || info.logical_size != logical_size_ ||
+      std::memcmp(info.game_id, disc_id_, sizeof(disc_id_)) != 0) {
     return_to_waiting();
     return MOD_OK;
   }
   if (snapshot.state == SessionState::HashingDisc) consume_completion(info);
+#endif
   if (orchestrator_ && snapshot.state != SessionState::WaitingForDisc &&
       session_.snapshot().state != SessionState::Blocked) {
     auto outcome = orchestrator_->pump();
+    if (session_.snapshot().state == SessionState::Blocked &&
+        snapshot.state == SessionState::FetchingCatalog) {
+      log_catalog_completion(orchestrator_->last_catalog_completion());
+      force_blocked(BlockStage::CatalogResponse);
+    }
     if (outcome.start_session) {
       const bool submitted = start_transport_ && start_transport_->ready() &&
                              start_transport_->submit(std::move(*outcome.start_session));
-      if (!submitted) force_blocked();
+      if (submitted)
+        write_log(LOG_LEVEL_INFO, "RA start-session request submitted");
+      else {
+        write_log(LOG_LEVEL_WARN, "RA start-session request was not submitted");
+        force_blocked(BlockStage::StartSessionSubmit);
+      }
     }
   }
+  if (session_.snapshot().state == SessionState::Blocked && snapshot.state == SessionState::StartingSession)
+    force_blocked(BlockStage::StartSessionResponse);
   const SessionSnapshot current = session_.snapshot();
   if (current.state == SessionState::Active &&
       (!intents_ready_generation_ || *intents_ready_generation_ != current.generation) &&
-      !reconcile_active_session(current))
-    force_blocked();
+      !reconcile_active_session(current)) {
+    write_log(LOG_LEVEL_WARN, "RA active session reconciliation failed");
+    force_blocked(BlockStage::ActiveSessionReconciliation);
+  }
   const SessionSnapshot ready = session_.snapshot();
+  if (ready.state == SessionState::Active && ping_scheduler_ && account_) {
+    AccountView account;
+    if (account_->view(&account) == AccountStateResult::Ok) {
+      const protocol::AccountView ping_account{
+          std::string_view(reinterpret_cast<const char*>(account.username), account.username_size),
+          std::string_view(reinterpret_cast<const char*>(account.token), account.token_size)};
+      const auto result = ping_scheduler_->pump(
+          PingSessionState::Active,
+          static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
+              std::chrono::steady_clock::now().time_since_epoch()).count()),
+          frame_counter_, ping_account);
+      if (result == PingSchedulerResult::Submitted)
+        write_log(LOG_LEVEL_INFO, "RA ping request submitted");
+      PingTransportCompletion completion;
+      if (ping_scheduler_->take_completion(&completion)) {
+        if (completion.outcome == PingTransportOutcome::Response &&
+            completion.response.result == protocol::PingResult::Accepted) {
+          write_log(LOG_LEVEL_INFO, "RA ping accepted; currently playing is active");
+        } else if (completion.outcome == PingTransportOutcome::Response &&
+                   completion.response.result == protocol::PingResult::Transient) {
+          write_log(LOG_LEVEL_WARN, "RA ping transient response");
+        } else {
+          write_log(LOG_LEVEL_WARN, "RA ping was not accepted");
+        }
+      }
+    }
+  }
   if (ready.state == SessionState::Active && award_scheduler_ &&
       intents_ready_generation_ && *intents_ready_generation_ == ready.generation) {
     AccountView account;
     AwardSchedulerResult result = AwardSchedulerResult::InvalidState;
     if (account_ && account_->view(&account) == AccountStateResult::Ok) {
       result = award_scheduler_->pump();
+      if (result == AwardSchedulerResult::Confirmed)
+        write_log(LOG_LEVEL_INFO, "RA achievement award confirmed");
       if (result != AwardSchedulerResult::Blocked &&
           result != AwardSchedulerResult::PermanentFailure &&
           result != AwardSchedulerResult::InvalidState) {
@@ -1027,6 +1326,8 @@ ModResult RuntimeCore::update() {
                std::string_view(reinterpret_cast<const char*>(account.token),
                                 account.token_size)},
               static_cast<std::uint64_t>(now));
+          if (result == AwardSchedulerResult::Submitted)
+            write_log(LOG_LEVEL_INFO, "RA achievement award request submitted");
         } else {
           result = AwardSchedulerResult::InvalidState;
         }
@@ -1071,6 +1372,9 @@ ModResult RuntimeCore::shutdown() {
   worker_completed_.store(false, std::memory_order_release);
   const bool shutdown_ok = clear_provider(true);
   initialized_ = false;
+  persistent_storage_ = nullptr;
+  secret_storage_ = nullptr;
+  fallback_storage_.reset();
   return shutdown_ok ? MOD_OK : MOD_ERROR;
 }
 

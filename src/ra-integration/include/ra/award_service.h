@@ -37,6 +37,7 @@ typedef struct RaProviderDesc {
     uint32_t struct_size;
     uint32_t game_id;
     uint32_t console_id;
+    /* Optional compatibility metadata; the fixed USA runtime may ignore it. */
     const char* const* allowed_hashes;
     size_t allowed_hash_count;
     const RaMappingDefinition* mappings;
@@ -140,8 +141,13 @@ static_assert(offsetof(RaFactSubmission, struct_size) == 0u &&
     sizeof(RaAwardService) == (RA_ABI_POINTER_SIZE == 8u ? 40u : 24u),
     "fact or service ABI changed");
 
+#if defined(__has_include) && __has_include(<mods/meta.hpp>)
+template <>
+struct mods::ServiceTraits<RaAwardService> {
+#else
 template <>
 struct dusk::mods::ServiceTraits<RaAwardService> {
+#endif
     static constexpr const char* id = RA_AWARD_SERVICE_ID;
     static constexpr uint16_t major_version = RA_AWARD_SERVICE_MAJOR;
 };

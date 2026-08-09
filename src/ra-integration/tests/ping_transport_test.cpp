@@ -247,7 +247,7 @@ int main() {
               "Content-Type", "application/x-www-form-urlencoded"}));
   CHECK((request.headers[1] ==
           std::pair<std::string, std::string>{
-              "User-Agent", "Dusklight-RA-Core/0.1"}));
+              "User-Agent", "Dolphin/2606 (Android)"}));
   CHECK(request.timeout == PingTransport::kTimeoutMs);
   CHECK(request.response_cap == kMaxPingResponseBytes);
   CHECK(!transport.submit(epoch()));

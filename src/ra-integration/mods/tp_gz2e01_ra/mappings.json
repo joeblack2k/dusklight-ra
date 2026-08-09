@@ -1,0 +1,4921 @@
+{
+  "schema": 1,
+  "game_id": 3934,
+  "console_id": 16,
+  "mappings": [
+    {
+      "schema": 1,
+      "detector_id": "first-zelda-meeting",
+      "state_bit": 42,
+      "status": "live-ready",
+      "category": "state",
+      "allow_on_load": true,
+      "allow_on_load_reason": "The persisted save value proves the achievement condition.",
+      "predicate": "event bit M_012 is set",
+      "evidence": "native:event-bit:M_012",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/persistent-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/persistent-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 398928,
+      "title": "Courage Need Not Be Remembered",
+      "description": "Follow the strange little imp to the person she wants you to meet",
+      "expected_definition_sha256": "96f7311e0329bf259475f88611738d21fe9f39df7885e6120eb69b9fcf48c4b8",
+      "mapping_revision": "7fc8fd743b04f126cc393fa7f69e868e",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "doing-anything-for-money",
+      "status": "live-ready",
+      "category": "state",
+      "allow_on_load": true,
+      "predicate": "dStage_SaveTbl_ORDON Item bit 1 is set and dComIfGs_isItemFirstBit(dItemNo_BOOMERANG_e)==0",
+      "evidence": "native:save-table:ORDON:item:1+native:item-first-bit:BOOMERANG:absent",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/398929-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/398929-negative.trace",
+          "tests/fixtures/tp-provider/398929-negative-boomerang.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 398929,
+      "title": "Doing Anything for Money",
+      "description": "Get the yellow Rupee above Rusl's house before obtaining the Gale Boomerang",
+      "expected_definition_sha256": "de421c287193d93cb8a8c68dcf8341c8a8e57d68b76f1b8a405e24407cd11e85",
+      "mapping_revision": "1f5bcdac590ba782398ba5c18b2cbc25",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      },
+      "state_bit": 64,
+      "allow_on_load_reason": "The durable Ordon save-table item and Gale Boomerang absence prove the ordering condition."
+    },
+    {
+      "schema": 1,
+      "detector_id": "ghost-rats",
+      "status": "live-ready",
+      "category": "session",
+      "allow_on_load": false,
+      "predicate": "D_MN09 rooms 3,9,12: exactly 22 E_gs actors with params 0xffffffff; public mode 2-to-3 edge; exact home positions; one active session",
+      "evidence": "native:D_MN09:E_gs:22:params=0xffffffff:mode2->3:home.pos",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/398931-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/398931-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 398931,
+      "title": "What Happened Here?",
+      "description": "Listen to all the stories from the ghosts in Dark Hyrule Castle in a single session",
+      "expected_definition_sha256": "b20aa839d22939dd308638d9d33edfb95b6537738562653dd70a2ba2d711dc8d",
+      "mapping_revision": "4d4d09c88076e5ed9f8aa852e8b30d31",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "diababa-no-spit-no-damage",
+      "status": "live-ready",
+      "category": "boss-attempt",
+      "allow_on_load": false,
+      "predicate": "b_bq_class/fpcNm_B_BQ_e present edge arms; ACTION_ATTACK=2 with mode 1 and public mpMorf->getFrame() >= 54 or mode >= 2 fails; ACTION_END=4 completes",
+      "evidence": "native:boss-attempt:Diababa:b_bq_class:fpcNm_B_BQ_e:mpMorf.getFrame:54:action=4",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/398932-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/398932-negative-damage.trace",
+          "tests/fixtures/tp-provider/398932-negative-poison.trace",
+          "tests/fixtures/tp-provider/398932-negative-loaded.trace",
+          "tests/fixtures/tp-provider/398932-negative-actor-loss.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 398932,
+      "title": "Don't Spit at Dinner Time",
+      "description": "Defeat Diababa without taking damage and without letting her spit poison",
+      "expected_definition_sha256": "c5c3c5f65dc44c7cb162ea1a685145ed83a5f008a523ce20e4e66122d76a1aab",
+      "mapping_revision": "40856b458caca59578fbadc781609576",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "goron-mines-treasure",
+      "state_bit": 55,
+      "status": "live-ready",
+      "category": "state",
+      "allow_on_load": true,
+      "allow_on_load_reason": "The persisted save value proves the achievement condition.",
+      "predicate": "all LV2 Tbox IDs [30,28,27,26,25,24,21,20,17,16,15,14,13,12,11,9,6] are saved",
+      "evidence": "native:save-table:LV2:tbox:30,28,27,26,25,24,21,20,17,16,15,14,13,12,11,9,6:17-of-17",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/dungeon-chests-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/dungeon-chests-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 398935,
+      "title": "Mines Treasure",
+      "description": "Open every chest in the Goron Mines",
+      "expected_definition_sha256": "a1a4c58512e25a3f318e80ea899e8e39032ee05c7a862c7d636805c6624446dd",
+      "mapping_revision": "7388cdc7fee33847d8b500bb2a7488c2",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "ook-clean-boomerang",
+      "status": "live-ready",
+      "category": "boss-attempt",
+      "allow_on_load": false,
+      "predicate": "e_mk_class/fpcNm_E_MK_e present edge; boomerangId creation rising count <=2; ACTION_E_DEMO=30 completes; damage fails",
+      "evidence": "native:boss-attempt:Ook:e_mk_class:fpcNm_E_MK_e:boomerangId:unkFlag4=7:action=30",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/411048-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/411048-negative-limit.trace",
+          "tests/fixtures/tp-provider/411048-negative-damage.trace",
+          "tests/fixtures/tp-provider/411048-negative-loaded.trace",
+          "tests/fixtures/tp-provider/411048-negative-actor-loss.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 411048,
+      "title": "Spank the Monkey",
+      "description": "Defeat Ook, the boss monkey without taking damage and only allowing him to throw his boomerang 2 times",
+      "expected_definition_sha256": "80409990939f8032ccbf17bd14e9032fba8cad9f5762ea392f2b799097a95518",
+      "mapping_revision": "c57da96050810a66897dee21c20dc696",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "forest-temple-treasure",
+      "state_bit": 56,
+      "status": "live-ready",
+      "category": "state",
+      "allow_on_load": true,
+      "allow_on_load_reason": "The persisted save value proves the achievement condition.",
+      "predicate": "all LV1 Tbox IDs [31,26,25,24,20,19,9,7,4,2,1,39,38,37] are saved",
+      "evidence": "native:save-table:LV1:tbox:31,26,25,24,20,19,9,7,4,2,1,39,38,37:14-of-14",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/dungeon-chests-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/dungeon-chests-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 411051,
+      "title": "Forest Treasure",
+      "description": "Open every chest in the Forest Temple",
+      "expected_definition_sha256": "ff71661461150f400c9e8c3ba2833a4a404158a1b27d29b390871ab1324bba2e",
+      "mapping_revision": "4fe0986e1ad91e19a6b5d4485bd9f990",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "dangoro-clean-grabs",
+      "status": "live-ready",
+      "category": "boss-attempt",
+      "allow_on_load": false,
+      "predicate": "e_gob_class/fpcNm_E_GOB_e present edge; ACTION_GLAB=8 rising entries <=3; ACTION_END=10 completes; damage fails",
+      "evidence": "native:boss-attempt:Dangoro:e_gob_class:fpcNm_E_GOB_e:mAction@0x656:8-to-10",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/411131-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/411131-negative-limit.trace",
+          "tests/fixtures/tp-provider/411131-negative-damage.trace",
+          "tests/fixtures/tp-provider/411131-negative-loaded.trace",
+          "tests/fixtures/tp-provider/411131-negative-actor-loss.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 411131,
+      "title": "Armored Goron Guard",
+      "description": "Defeat Dangoro, the armored Goron guard without taking damage and grabbing him no more than 3 times",
+      "expected_definition_sha256": "08aded2d643e6b7481f2fc14fa66e854c1ed5c24997f19e211e4e77a66a843c5",
+      "mapping_revision": "5dd454c3e37d31a5a46a0ccaa3fef65f",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "fyrus-heavy-boots",
+      "status": "live-ready",
+      "category": "boss-attempt",
+      "allow_on_load": false,
+      "predicate": "e_fm_class/fpcNm_E_FM_e present edge arms; ACTION_END=12 completes; damage or any armed frame without checkEquipHeavyBoots fails",
+      "evidence": "native:boss-attempt:Fyrus:e_fm_class:fpcNm_E_FM_e:action=12:checkEquipHeavyBoots",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/411197-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/411197-negative-damage.trace",
+          "tests/fixtures/tp-provider/411197-negative-boots.trace",
+          "tests/fixtures/tp-provider/411197-negative-loaded.trace",
+          "tests/fixtures/tp-provider/411197-negative-actor-loss.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 411197,
+      "title": "Now Weight Just a Minute",
+      "description": "Defeat Fyrus without taking damage and with the Iron Boots equipped the entire fight",
+      "expected_definition_sha256": "20f933be9a8737b91e311b3a40c09696b1ab0e9c1a1bccc567b4f668694f8bbd",
+      "mapping_revision": "d50b7cdf2d5b595e6763766c122aa1ef",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "deku-toad-no-bombs",
+      "status": "live-ready",
+      "category": "boss-attempt",
+      "allow_on_load": false,
+      "predicate": "daE_DT_c/fpcNm_E_DT_e present edge; nonnull post-return from createNormalBombPlayer/createWaterBombPlayer/createInsectBombPlayer fails; public isDead completes; damage fails",
+      "evidence": "native:boss-attempt:Deku-Toad:daE_DT_c:isDead:post-return:createNormalBombPlayer:createWaterBombPlayer:createInsectBombPlayer",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/411421-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/411421-negative-bomb.trace",
+          "tests/fixtures/tp-provider/411421-negative-damage.trace",
+          "tests/fixtures/tp-provider/411421-negative-loaded.trace",
+          "tests/fixtures/tp-provider/411421-negative-actor-loss.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 411421,
+      "title": "Violators Will Be Toad",
+      "description": "Defeat the Deku Toad without taking damage and without using bombs",
+      "expected_definition_sha256": "2cade54468bf500786ff8218a350ac0b053f316f1f8c1b032664050cbbf6858a",
+      "mapping_revision": "dd92bbe258f085bf59f1747f0e22ad5a",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "lakebed-temple-treasure",
+      "state_bit": 57,
+      "status": "live-ready",
+      "category": "state",
+      "allow_on_load": true,
+      "allow_on_load_reason": "The persisted save value proves the achievement condition.",
+      "predicate": "all LV3 Tbox IDs [30,29,28,27,25,24,21,20,19,18,17,16,15,14,13,12,11,10,8,7,6,5,3,2,1,0] are saved",
+      "evidence": "native:save-table:LV3:tbox:30,29,28,27,25,24,21,20,19,18,17,16,15,14,13,12,11,10,8,7,6,5,3,2,1,0:26-of-26",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/dungeon-chests-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/dungeon-chests-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 411606,
+      "title": "Lakebed Treasure",
+      "description": "Open every chest in the Lakebed Temple",
+      "expected_definition_sha256": "ff723d1e7d65ce596ab6e0064d3bfc64edb60d7b95d8ee8bd0e457e191592ab3",
+      "mapping_revision": "91c703b2c8c9482a5ad0ebb2b6c6f480",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "morpheel-no-damage",
+      "status": "live-ready",
+      "category": "boss-attempt",
+      "allow_on_load": false,
+      "predicate": "b_ob_class/fpcNm_B_OB_e present edge arms; mAnmID==0x14 terminal; damage fails",
+      "evidence": "native:boss-attempt:Morpheel:b_ob_class:fpcNm_B_OB_e:mAnmID=0x14",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/411771-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/411771-negative-damage.trace",
+          "tests/fixtures/tp-provider/411771-negative-loaded.trace",
+          "tests/fixtures/tp-provider/411771-negative-actor-loss.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 411771,
+      "title": "Hear That, Princess? Those Are the Shrieking Eels!",
+      "description": "Defeat Morpheel without taking damage",
+      "expected_definition_sha256": "8feaea88f07ce2db70c556d3f425fde60a56c84c48f72743351678f2af306129",
+      "mapping_revision": "2c732b14d0bbc64997475cb721b8e147",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "morpheel-switch",
+      "status": "live-ready",
+      "category": "edge",
+      "allow_on_load": false,
+      "predicate": "D_MN01A B_OB core mode != 0 action 0; false-to-true OneZoneSwitch(4)",
+      "evidence": "native:D_MN01A:B_OB:mCoreBattleMode@0x474C:mAction@0x4752:OneZoneSwitch=4",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/411907-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/411907-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 411907,
+      "title": "Where Do You Think You're Going?",
+      "description": "Try to return to the top of the room during the fight against Morpheel",
+      "expected_definition_sha256": "aa4d177fa416e67f0ec6c50cf4cc25a3876af51c6a156ac110eaebda08a20126",
+      "mapping_revision": "9797006371538bad7ea0c6ced1e8c793",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "death-sword-clean",
+      "status": "live-ready",
+      "category": "boss-attempt",
+      "allow_on_load": false,
+      "predicate": "daE_VA_c/fpcNm_E_VT_e present edge; real arrow inventory deltas <=3; procHookshot* launch fails; ACTION_OPACI_DEATH_e=20 completes; damage/active Magic Armor fail",
+      "evidence": "native:boss-attempt:Death-Sword:daE_VA_c:mAction@0x131C:checkUpperItemActionBow:procHookshot",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/411933-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/411933-negative-limit.trace",
+          "tests/fixtures/tp-provider/411933-negative-clawshot.trace",
+          "tests/fixtures/tp-provider/411933-negative-armor.trace",
+          "tests/fixtures/tp-provider/411933-negative-damage.trace",
+          "tests/fixtures/tp-provider/411933-negative-loaded.trace",
+          "tests/fixtures/tp-provider/411933-negative-actor-loss.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 411933,
+      "title": "In the Shadows of the Abyss",
+      "description": "Defeat Death Sword, firing no more than 3 arrows, without using the Clawshot and without taking damage or using the Magic Armor",
+      "expected_definition_sha256": "98c9cea1f3d7a002a02de94ef8761af28dff2dd9f0c2ca534692d34cfa0e7b3b",
+      "mapping_revision": "478a9b900ebc9f13da6678a46c9577e9",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "arbiters-grounds-treasure",
+      "state_bit": 58,
+      "status": "live-ready",
+      "category": "state",
+      "allow_on_load": true,
+      "allow_on_load_reason": "The persisted save value proves the achievement condition.",
+      "predicate": "all LV4 Tbox IDs [30,29,28,27,26,25,24,23,21,20,19,18,17,16,11,6,5,4,3] are saved",
+      "evidence": "native:save-table:LV4:tbox:30,29,28,27,26,25,24,23,21,20,19,18,17,16,11,6,5,4,3:19-of-19",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/dungeon-chests-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/dungeon-chests-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 411935,
+      "title": "Arbiter's Treasure",
+      "description": "Open every chest in the Arbiter's Ground",
+      "expected_definition_sha256": "1fc61895ef55586689a080e2e51ee2b824902438f032fb7082bc88bd07b91b33",
+      "mapping_revision": "35a9cce59b03d2fcf8c7606a2c0a82bf",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "stallord-clean",
+      "status": "live-ready",
+      "category": "boss-attempt",
+      "allow_on_load": false,
+      "predicate": "daB_DS_c/fpcNm_B_DS_e terminal second form action ACT_B2_DEAD=5 with arg0 TYPE_BATTLE_2=2, no damage/Magic Armor/sword cut in phase 2",
+      "evidence": "native:daB_DS_c:mAction@0x0680:mDead@0x0850:mBossPhase@0x0852:arg0@0x0856",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/411947-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/411947-negative-damage.trace",
+          "tests/fixtures/tp-provider/411947-negative-loaded.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 411947,
+      "title": "What a Bonehead",
+      "description": "Defeat Stallord without taking damage or using the Magic Armor, or using the sword during the second form",
+      "expected_definition_sha256": "15b691fd70d00f3a11182f97a044f7a20049ffc8c8ccd41630c054aed4dfc203",
+      "mapping_revision": "32da1b34aebd995de705e4a990c5dea1",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "darkhammer-clean",
+      "status": "live-ready",
+      "category": "boss-attempt",
+      "allow_on_load": false,
+      "predicate": "e_th_class/fpcNm_E_TH_e mAction@0x0686 reaches ACTION_END=25 without damage/Magic Armor/Clawshot launch",
+      "evidence": "native:e_th_class:fpcNm_E_TH_e:mAction@0x0686=25",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/412026-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/412026-negative-clawshot.trace",
+          "tests/fixtures/tp-provider/412026-negative-loaded.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 412026,
+      "title": "Knights Duel",
+      "description": "Defeat Darkhammer without taking damage or using the Magic Armor and without using the Clawshot",
+      "expected_definition_sha256": "d22a829fe4e9a19bd8de8d700799e58dfe08a4390fe872b882224465205c2d62",
+      "mapping_revision": "bf7929c966420feff492f412ad44748d",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "snowpeak-ruins-treasure",
+      "state_bit": 59,
+      "status": "live-ready",
+      "category": "state",
+      "allow_on_load": true,
+      "allow_on_load_reason": "The persisted save value proves the achievement condition.",
+      "predicate": "all LV5 Tbox IDs [25,23,22,21,20,19,18,15,14,13,11,10,7,6,3,2,1] are saved",
+      "evidence": "native:save-table:LV5:tbox:25,23,22,21,20,19,18,15,14,13,11,10,7,6,3,2,1:17-of-17",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/dungeon-chests-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/dungeon-chests-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 412027,
+      "title": "Snowpeak Treasure",
+      "description": "Open every Chest in the Snowpeak Ruins",
+      "expected_definition_sha256": "8ea404dbde0c0ab2814bbddc94c171be7362915c3420f9be2c8e5c9cb3ffe1d0",
+      "mapping_revision": "a52ae953211659b44505df3b4bdeebc3",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "blizzeta-clean-iron-ball",
+      "status": "live-ready",
+      "category": "boss-attempt",
+      "allow_on_load": false,
+      "predicate": "daB_YO_c/fpcNm_B_YO_e present edge; PROC_IRON_BALL_THROW rising count <=13; ACTION_DEATH=9 completes; damage/Magic Armor fail",
+      "evidence": "native:boss-attempt:Blizzeta:daB_YO_c:mAction@0x0F70:PROC_IRON_BALL_THROW",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/412308-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/412308-negative-limit.trace",
+          "tests/fixtures/tp-provider/412308-negative-armor.trace",
+          "tests/fixtures/tp-provider/412308-negative-damage.trace",
+          "tests/fixtures/tp-provider/412308-negative-loaded.trace",
+          "tests/fixtures/tp-provider/412308-negative-actor-loss.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 412308,
+      "title": "Playing on the Ice",
+      "description": "Defeat Blizzeta without taking damage or using the Magic Armor and using the Ball and Chain no more than 13 times",
+      "expected_definition_sha256": "8ba9eadb3b10abe273f4da7be1925c89c0d77255970b58a0d873e62eaedf784f",
+      "mapping_revision": "11b02e27aa0a28f41df1189ed78e47ce",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "temple-of-time-darknut-clean",
+      "status": "live-ready",
+      "category": "boss-attempt",
+      "allow_on_load": false,
+      "predicate": "daB_TN_c/fpcNm_B_TN_e type@0x0AA5=0 and mActionMode1@0x06F0 reaches ACT_ENDING=0xE; Iron Boots while active; no damage/Magic Armor",
+      "evidence": "native:daB_TN_c:fpcNm_B_TN_e:type@0x0AA5=0:mActionMode1@0x06F0=0xE",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/412759-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/412759-negative-boots.trace",
+          "tests/fixtures/tp-provider/412759-negative-type.trace",
+          "tests/fixtures/tp-provider/412759-negative-loaded.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 412759,
+      "title": "Nighty-Night Knight",
+      "description": "Defeat the Darknut in the Temple of Time without taking damage or using the magic armor and with the Iron Boots equipped the entire fight",
+      "expected_definition_sha256": "9f041a09d3ec6a316d9e0a0c1fd6af3788aba8d2e9362b7dfe761457cfda9c8f",
+      "mapping_revision": "0ac0ec59993656846df9b3b69e62267f",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "temple-of-time-treasure",
+      "state_bit": 60,
+      "status": "live-ready",
+      "category": "state",
+      "allow_on_load": true,
+      "allow_on_load_reason": "The persisted save value proves the achievement condition.",
+      "predicate": "all LV6 Tbox IDs [12,9,8,6,5,4,2,1,0,48,47,46,45,44,43,41] are saved",
+      "evidence": "native:save-table:LV6:tbox:12,9,8,6,5,4,2,1,0,48,47,46,45,44,43,41:16-of-16",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/dungeon-chests-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/dungeon-chests-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 412761,
+      "title": "Time Treasure",
+      "description": "Open every chest in the Temple of Time",
+      "expected_definition_sha256": "2dfbce155053d71aa91178ce9651986ab60a19666784b463e5892bc9ba7af993",
+      "mapping_revision": "56ca0c518b53836905527a4e27e3b67c",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "armogohma-eye-smash",
+      "status": "live-ready",
+      "category": "edge",
+      "allow_on_load": false,
+      "predicate": "native:actor:b_gm_class:fpcNm_B_GM_e:mAction=ACTION_DROP:mMode=2|3:mHitCount:2-to-gte-3",
+      "evidence": "native:d_a_b_gm.cpp::damage_check:mHitCount>=3:terminal-eye-smash-demo",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/412791-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/412791-negative-loaded.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 412791,
+      "title": "Spider Puree",
+      "description": "Smash the Armogohma Eye",
+      "expected_definition_sha256": "333bd6fda8df5273bef3622e617f8ce2573a89129dec11f841d916c60ab78f50",
+      "mapping_revision": "69f3f00b7da813d0a15ce17a3dfaccec",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "armogohma-clean",
+      "status": "live-ready",
+      "category": "boss-attempt",
+      "allow_on_load": false,
+      "predicate": "b_gm_class/fpcNm_B_GM_e mIsDisappear rising at terminal death demo; no damage/Magic Armor/sword cut",
+      "evidence": "native:b_gm_class:fpcNm_B_GM_e:mIsDisappear@0x06B4:rising",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/412792-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/412792-negative-sword.trace",
+          "tests/fixtures/tp-provider/412792-negative-loaded.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 412792,
+      "title": "A Crushing Defeat",
+      "description": "Defeat Armogohma without taking damage or using the Magic Armor and without using the Sword",
+      "expected_definition_sha256": "6965fb9fc6321b8812217a2fba387f032bd9d778ac378b86379bffa12b0abb3d",
+      "mapping_revision": "1fa919b9184b27bfa149cef4dbef2f2f",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "city-in-the-sky-treasure",
+      "state_bit": 61,
+      "status": "live-ready",
+      "category": "state",
+      "allow_on_load": true,
+      "allow_on_load_reason": "The persisted save value proves the achievement condition.",
+      "predicate": "all LV7 Tbox IDs [27,26,25,24,23,22,21,20,19,18,17,15,14,13,12,11,9,7,6,5,4,3,2,0] are saved",
+      "evidence": "native:save-table:LV7:tbox:27,26,25,24,23,22,21,20,19,18,17,15,14,13,12,11,9,7,6,5,4,3,2,0:24-of-24",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/dungeon-chests-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/dungeon-chests-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 413253,
+      "title": "Sky Treasure",
+      "description": "Open every chest in the City in the Sky",
+      "expected_definition_sha256": "f894a853c4451ce1dbc5da2d38d21ec4b810d7d0776332621bca9a1b0ced55b1",
+      "mapping_revision": "fead0954f1cc8fad41097343102cb324",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "argorok-no-damage-no-armor",
+      "status": "live-ready",
+      "category": "boss-attempt",
+      "allow_on_load": false,
+      "predicate": "daB_DR_c/fpcNm_B_DR_e present edge arms; ACTION_DEAD=13 terminal; damage or active checkMagicArmorWearAbility fails",
+      "evidence": "native:boss-attempt:Argorok:daB_DR_c:fpcNm_B_DR_e:action=13:checkMagicArmorWearAbility",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/413260-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/413260-negative-damage.trace",
+          "tests/fixtures/tp-provider/413260-negative-armor.trace",
+          "tests/fixtures/tp-provider/413260-negative-loaded.trace",
+          "tests/fixtures/tp-provider/413260-negative-actor-loss.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 413260,
+      "title": "Dragon Barbecue",
+      "description": "Defeat Argorok without taking damage or using the Magic Armor",
+      "expected_definition_sha256": "a93b87fac38c1970df15c267d8712a8c5160ed32dd38c6d34210f349e382dca8",
+      "mapping_revision": "29976fb1826415c07c7f486b1bf9ea17",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "barnes-water-drop",
+      "status": "live-ready",
+      "category": "edge",
+      "allow_on_load": false,
+      "predicate": "daNpc_Bans_c at fpcNm_NPC_BANS_e has mDropWaterTimer transition to 0 after onWaterDrop",
+      "evidence": "native:actor:daNpc_Bans_c:fpcNm_NPC_BANS_e:mDropWaterTimer=20-to-0:onWaterDrop",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/413342-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/413342-negative.trace",
+          "tests/fixtures/tp-provider/413342-negative-actor-loss.trace",
+          "tests/fixtures/tp-provider/413342-negative-loaded.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 413342,
+      "title": "You Insane, Bud?!",
+      "description": "Have Barnes throw water at you",
+      "expected_definition_sha256": "c715dda61a9ef0bda9cd171a4c284c48f60c8c1f637d0337d34d98ef5d3f0ec5",
+      "mapping_revision": "a6ec14b9e63fb5a2b96862c5db142e29",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      },
+      "pos": "tests/fixtures/tp-provider/413342-positive.trace",
+      "neg": "tests/fixtures/tp-provider/413342-negative.trace"
+    },
+    {
+      "schema": 1,
+      "detector_id": "village-secrets",
+      "status": "live-ready",
+      "category": "state",
+      "allow_on_load": true,
+      "predicate": "dStage_SaveTbl_ELDIN Item bit 10 is set",
+      "evidence": "native:save-table:ELDIN:item:10",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/413343-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/413343-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 413343,
+      "title": "Village Secrets",
+      "description": "Find the hidden silver Rupee in Kakariko Village",
+      "expected_definition_sha256": "13c29131ebb0c93b803610d1fd271d94ad5f2f0ab37898166cf6ec2c3756d393",
+      "mapping_revision": "bb93924e0d28969e91137fd4494f68c4",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      },
+      "state_bit": 65,
+      "allow_on_load_reason": "The durable Eldin save-table item proves the achievement condition."
+    },
+    {
+      "schema": 1,
+      "detector_id": "temple-of-treasures",
+      "state_bit": 71,
+      "status": "live-ready",
+      "category": "aggregate",
+      "allow_on_load": true,
+      "allow_on_load_reason": "LV6 save isTbox flags for Tbox IDs 45,46,47,48 prove all four red rupees.",
+      "predicate": "D_MN06:TRES:red-rupee:tbox:45,46,47,48 all dComIfGs_isTbox true",
+      "evidence": "native:LV6:isTbox:D_MN06:TRES:red-rupee:tbox:45,46,47,48",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/413344-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/413344-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 413344,
+      "title": "The Temple of Treasures",
+      "description": "Find all the secret red Rupees in the Temple of Time",
+      "expected_definition_sha256": "f8d24ba0137074d78ec86aaeb07c3d44fbc5a845a9f28ca4e4d97363d68b0a86",
+      "mapping_revision": "38509efb7093cfb1457e84f316110b07",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "phantom-zant-clean",
+      "status": "live-ready",
+      "category": "boss-attempt",
+      "allow_on_load": false,
+      "predicate": "daE_PZ_c/fpcNm_E_PZ_e ACTION_DEAD_e=5 after Mortal Draw and no damage/Magic Armor/non-Mortal-Draw cut",
+      "evidence": "native:daE_PZ_c:fpcNm_E_PZ_e:mAction@0x0680=ACTION_DEAD_e:cut_type=MORTAL_DRAW",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/413435-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/413435-negative-sword.trace",
+          "tests/fixtures/tp-provider/413435-negative-loaded.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 413435,
+      "title": "The Deadly Challenge",
+      "description": "Defeat either Phantom Zant without taking damage or using the Magic Armor and using only the Mortal Draw",
+      "expected_definition_sha256": "861403f01c8d953197cbe98cecb4cab6ce06470894ba268b23661c300ba9f566",
+      "mapping_revision": "5a4e4aa599c63712baa21d73df328d1e",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "palace-of-twilight-treasure",
+      "state_bit": 62,
+      "status": "live-ready",
+      "category": "state",
+      "allow_on_load": true,
+      "allow_on_load_reason": "The persisted save value proves the achievement condition.",
+      "predicate": "all LV8 Tbox IDs [30,29,28,27,26,25,24,23,22,7,6,5,4,3,0,36,33] are saved",
+      "evidence": "native:save-table:LV8:tbox:30,29,28,27,26,25,24,23,22,7,6,5,4,3,0,36,33:17-of-17",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/dungeon-chests-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/dungeon-chests-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 413436,
+      "title": "Twilight Treasure",
+      "description": "Open every chest in the Palace of Twilight",
+      "expected_definition_sha256": "aaa27c2b532d88f02d6f593c628c15d541865ae3784878bbf9a6b104d8d21637",
+      "mapping_revision": "7ba36103cc0e242ee2e7d6c12ca112ed",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "zant-all-forms-clean",
+      "status": "live-ready",
+      "category": "boss-attempt",
+      "allow_on_load": false,
+      "predicate": "daB_ZANT_c/fpcNm_B_ZANT_e present transition in phase 1; ordered phases 1 through 6 without damage or Magic Armor; ACT_LAST_END_DEMO=22 rising in phase 6 completes",
+      "evidence": "native:daB_ZANT_c:fpcNm_B_ZANT_e:mAction@0x06D4=ACT_LAST_END_DEMO(22):mFightPhase@0x06FB=1..6",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/413440-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/413440-negative-damage.trace",
+          "tests/fixtures/tp-provider/413440-negative-armor.trace",
+          "tests/fixtures/tp-provider/413440-negative-loaded.trace",
+          "tests/fixtures/tp-provider/413440-negative-actor-loss.trace",
+          "tests/fixtures/tp-provider/413440-negative-phase-skip.trace",
+          "tests/fixtures/tp-provider/413440-negative-phase-regress.trace",
+          "tests/fixtures/tp-provider/413440-negative-terminal-same-frame.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 413440,
+      "title": "It's Like Taking Candy from a Child",
+      "description": "Defeat all of Zant's forms without taking damage or using the Magic Armor",
+      "expected_definition_sha256": "ca5881351b32307272de968b39cd526bbc5da97ac6b7c6dc4aa12a45e8343103",
+      "mapping_revision": "b986b264f2ecc3a31c7ae48b633b410f",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "zant-mortal-draw-boots",
+      "status": "live-ready",
+      "category": "boss-attempt",
+      "allow_on_load": false,
+      "predicate": "daB_ZANT_c/fpcNm_B_ZANT_e present transition in phase 6; Iron Boots on all active nonterminal frames; only Mortal Draw cuts; at least one Mortal Draw; ACT_LAST_END_DEMO=22 rising completes",
+      "evidence": "native:daB_ZANT_c:fpcNm_B_ZANT_e:mAction@0x06D4=ACT_LAST_END_DEMO(22):mFightPhase@0x06FB=6:checkEquipHeavyBoots:getCutType=MORTAL_DRAW",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/413441-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/413441-negative-damage.trace",
+          "tests/fixtures/tp-provider/413441-negative-armor.trace",
+          "tests/fixtures/tp-provider/413441-negative-boots-loss.trace",
+          "tests/fixtures/tp-provider/413441-negative-wrong-sword.trace",
+          "tests/fixtures/tp-provider/413441-negative-no-mortal.trace",
+          "tests/fixtures/tp-provider/413441-negative-actor-loss.trace",
+          "tests/fixtures/tp-provider/413441-negative-terminal-same-frame.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 413441,
+      "title": "He Always Did Have an Inflated Opinion of Himself",
+      "description": "Defeat Zant's last form using only the Mortal Draw while equipped with the Iron Boots",
+      "expected_definition_sha256": "3e40c5ce001ba334126ee8cfe0b6545ed348009eb3653546878352fcc2adf7ba",
+      "mapping_revision": "4d95dbed02e4351c7d74d2cb96684367",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "hyrule-castle-bulblin-boots",
+      "status": "live-ready",
+      "category": "boss-attempt",
+      "allow_on_load": false,
+      "predicate": "fresh e_rd_class/fpcNm_E_RD_e ACTOR_SET_LV9=4 attempt; Iron Boots remain equipped and only sword cuts occur; rising ACTION_LV9_END=47 completes without damage or Magic Armor",
+      "evidence": "native:e_rd_class:fpcNm_E_RD_e:action@0x0972=ACTION_LV9_END(47):actor_set@0x129A=ACTOR_SET_LV9(4):checkEquipHeavyBoots",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/413712-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/413712-negative-damage.trace",
+          "tests/fixtures/tp-provider/413712-negative-armor.trace",
+          "tests/fixtures/tp-provider/413712-negative-boots-loss.trace",
+          "tests/fixtures/tp-provider/413712-negative-other-attack.trace",
+          "tests/fixtures/tp-provider/413712-negative-load.trace",
+          "tests/fixtures/tp-provider/413712-negative-actor-loss.trace",
+          "tests/fixtures/tp-provider/413712-negative-terminal-same-frame.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 413712,
+      "title": "If Only Link Could Learn That Trick...",
+      "description": "Defeat King Bulblin in Hyrule Castle using only the Iron Boots without taking damage or using the Magic Armor",
+      "expected_definition_sha256": "31ff3c63211eff65455c69b0e1477efc7c4f00aac837178d8d25c2fd8b6c2054",
+      "mapping_revision": "9138cf6468154c0fd3a92cd809ab6fb1",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "hyrule-castle-treasure",
+      "state_bit": 63,
+      "status": "live-ready",
+      "category": "state",
+      "allow_on_load": true,
+      "allow_on_load_reason": "The persisted save value proves the achievement condition.",
+      "predicate": "all LV9 Tbox IDs [30,29,28,27,26,25,23,22,21,19,18,17,16,15,13,11,9,8,7,5,4,2,1,0,35,34,33] are saved",
+      "evidence": "native:save-table:LV9:tbox:30,29,28,27,26,25,23,22,21,19,18,17,16,15,13,11,9,8,7,5,4,2,1,0,35,34,33:27-of-27",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/dungeon-chests-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/dungeon-chests-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 413726,
+      "title": "Castle Treasure",
+      "description": "Open every chest in Hyrule Castle",
+      "expected_definition_sha256": "e17c70c1a73554838ae68f7efa459e46c917e8db135385a45a42a65daaccf37b",
+      "mapping_revision": "20aa1a285138f2c51bc3f39fa4cbdb66",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "puppet-zelda-empty-bottle",
+      "status": "live-ready",
+      "category": "boss-attempt",
+      "allow_on_load": false,
+      "predicate": "fresh e_hzelda_class/fpcNm_E_HZELDA_e attempt requires mBottleSwingAtTimer activity and no sword/offensive path; rising ACTION_DAMAGE=5 mode10/11 with health<=0 completes without damage or Magic Armor",
+      "evidence": "native:e_hzelda_class:fpcNm_E_HZELDA_e:mAction@0x0696=ACTION_DAMAGE(5):mMode@0x0698=10-or-11:mBottleSwingAtTimer@0x1411:checkEmptyBottleSwing:mSwordAtTimer@0x1412",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/414840-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/414840-negative-damage.trace",
+          "tests/fixtures/tp-provider/414840-negative-armor.trace",
+          "tests/fixtures/tp-provider/414840-negative-sword.trace",
+          "tests/fixtures/tp-provider/414840-negative-other-attack.trace",
+          "tests/fixtures/tp-provider/414840-negative-no-bottle.trace",
+          "tests/fixtures/tp-provider/414840-negative-load.trace",
+          "tests/fixtures/tp-provider/414840-negative-actor-loss.trace",
+          "tests/fixtures/tp-provider/414840-negative-terminal-same-frame.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 414840,
+      "title": "Play the Ocarina of Time",
+      "description": "Defeat Ganondorf's Puppet without taking damage or using the Magic Armor and using only the empty bottle",
+      "expected_definition_sha256": "04681386d358e0b9e2e2d74fd7365b1980ff4fb0d92e0b90a392c070745690cd",
+      "mapping_revision": "2a148466f8f6639aadc4da1e5fba8a9a",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "dark-rider-60s",
+      "status": "live-ready",
+      "category": "boss-attempt",
+      "allow_on_load": false,
+      "predicate": "b_gnd_class/fpcNm_B_GND_e live transition into horse actions 1..5 arms; unpaused monotonic elapsed <=60000ms; rising ACTION_HEND=6 completes",
+      "evidence": "native:b_gnd_class:fpcNm_B_GND_e:mMoveMode@0x05BC:mActionMode@0x0AFE=ACTION_HEND(6):mDrawHorse@0x1FC4:monotonic<=60000ms",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/414841-positive-boundary.trace",
+          "tests/fixtures/tp-provider/414841-positive-paused.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/414841-negative-over.trace",
+          "tests/fixtures/tp-provider/414841-negative-load.trace",
+          "tests/fixtures/tp-provider/414841-negative-actor-loss.trace",
+          "tests/fixtures/tp-provider/414841-negative-terminal-same-frame.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 414841,
+      "title": "The Power of the Ancient Guardians of Hyrule",
+      "description": "Defeat Dark Rider Ganondorf in under 60 seconds",
+      "expected_definition_sha256": "dc2bea2172a331b4f60793ade03b40fb86ec2cfc856dccd2371ca67ca42115d5",
+      "mapping_revision": "d2625b9b558d775777a4e16911668267",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "beast-ganon-no-wolf",
+      "status": "live-ready",
+      "category": "boss-attempt",
+      "allow_on_load": false,
+      "predicate": "daB_MGN_c/fpcNm_B_MGN_e present edge arms; ACTION_DEATH_e=10 terminal; checkNowWolf or checkWolf fails",
+      "evidence": "native:boss-attempt:Beast-Ganon:daB_MGN_c/fpcNm_B_MGN_e:action=10:checkNowWolf-checkWolf",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/414865-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/414865-negative-wolf.trace",
+          "tests/fixtures/tp-provider/414865-negative-loaded.trace",
+          "tests/fixtures/tp-provider/414865-negative-actor-loss.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 414865,
+      "title": "Sit, Boy!",
+      "description": "Defeat Beast Ganon without transforming into Wolf Link",
+      "expected_definition_sha256": "b14f237d69b1610d910b5704c03eb48b2f74f517394459b3744ebefd874f940f",
+      "mapping_revision": "107535fd330548040e491d63f4d0ef1e",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "hylia-treasure",
+      "status": "live-ready",
+      "category": "state",
+      "allow_on_load": true,
+      "predicate": "all non-grot Lake Hylia Tbox IDs [29,28,27,12,10,8,7,6,5,4,3,2,1,0] are saved in dStage_SaveTbl_LANAYRU",
+      "evidence": "native:save-table:LANAYRU:tbox:29,28,27,12,10,8,7,6,5,4,3,2,1,0:14-of-14",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/415258-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/415258-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 415258,
+      "title": "Hylia Treasure",
+      "description": "Open every chest in Lake Hylia except for the grottos",
+      "expected_definition_sha256": "c6f7b1f28411ab13a50ce9e0c34f9af198a094a2f7cd34a939d11f81849cb8ca",
+      "mapping_revision": "460616fa1cb67a736155b711daa7f6aa",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      },
+      "state_bit": 66,
+      "allow_on_load_reason": "The durable Lanayru save-table Tbox bits prove the achievement condition."
+    },
+    {
+      "schema": 1,
+      "detector_id": "slingshot-owned",
+      "state_bit": 0,
+      "status": "live-ready",
+      "category": "state",
+      "allow_on_load": true,
+      "allow_on_load_reason": "All persisted item-first bits prove prior acquisition.",
+      "predicate": "dComIfGs_isItemFirstBit(dItemNo_PACHINKO_e)",
+      "evidence": "native:item-first-bit:PACHINKO",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/416971-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/416971-negative-title.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 416971,
+      "title": "The House of Slingshot",
+      "description": "Purchase the fabled slingshot",
+      "expected_definition_sha256": "fbd199910dfb2face503cf65087a674b958877dcab559ef02ce5e83587821877",
+      "mapping_revision": "6c51bf65fee11a33814c20f79d187aa5",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "faron-light-restored",
+      "state_bit": 2,
+      "status": "live-ready",
+      "category": "state",
+      "allow_on_load": true,
+      "allow_on_load_reason": "The persisted save value proves the achievement condition.",
+      "predicate": "dComIfGs_isDarkClearLV(0)",
+      "evidence": "native:save:dark-clear:0",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/persistent-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/persistent-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 416987,
+      "title": "You Unlock This Door with the Key of Imagination",
+      "description": "Collect all the Tears of Light and return the light to Faron",
+      "expected_definition_sha256": "c19d86c2b0dc7d9ddb64eff7038eef09d074e30b419da4362863926c1f940164",
+      "mapping_revision": "2c63984afee9ed75adc268c99a3953a9",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "forest-fused-shadow",
+      "state_bit": 3,
+      "status": "live-ready",
+      "category": "state",
+      "allow_on_load": true,
+      "allow_on_load_reason": "The persisted save value proves the achievement condition.",
+      "predicate": "dComIfGs_isCollectCrystal(0)",
+      "evidence": "native:save:fused-shadow:0",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/persistent-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/persistent-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 417401,
+      "title": "Eyes On the Prize",
+      "description": "Obtain the Fused Shadow in the Forest Temple",
+      "expected_definition_sha256": "b5f3c03f8c7cda9d0933c44dbbaa1a1ec75735a6e9aacb5d82f090c11dd853b8",
+      "mapping_revision": "0224db5765e30d272867078e9d8ecf47",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "eldin-light-restored",
+      "state_bit": 4,
+      "status": "live-ready",
+      "category": "state",
+      "allow_on_load": true,
+      "allow_on_load_reason": "The persisted save value proves the achievement condition.",
+      "predicate": "dComIfGs_isDarkClearLV(1)",
+      "evidence": "native:save:dark-clear:1",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/persistent-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/persistent-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 417402,
+      "title": "Beyond is a Dimension of Sound, Sight and Mind",
+      "description": "Collect all the Tears of Light and return the light to Eldin",
+      "expected_definition_sha256": "04e2f027cd7340a95bb8565d17399a54ea40ce266eea16738532a80015d26cef",
+      "mapping_revision": "1ef8a4cb90d75ba1824c54dd9fa03326",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "goron-fused-shadow",
+      "state_bit": 5,
+      "status": "live-ready",
+      "category": "state",
+      "allow_on_load": true,
+      "allow_on_load_reason": "The persisted save value proves the achievement condition.",
+      "predicate": "dComIfGs_isCollectCrystal(1)",
+      "evidence": "native:save:fused-shadow:1",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/persistent-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/persistent-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 417403,
+      "title": "Ain't No Mountain High Enough!",
+      "description": "Obtain the Fused Shadow in the Goron Mines",
+      "expected_definition_sha256": "78ec4772cff001bfa2cf2d9793850532827c3aec58ed148b572ba3b21fe6a9ed",
+      "mapping_revision": "445883b65542c3a89117522449b0c560",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "lanayru-light-restored",
+      "state_bit": 6,
+      "status": "live-ready",
+      "category": "state",
+      "allow_on_load": true,
+      "allow_on_load_reason": "The persisted save value proves the achievement condition.",
+      "predicate": "dComIfGs_isDarkClearLV(2)",
+      "evidence": "native:save:dark-clear:2",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/persistent-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/persistent-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 417404,
+      "title": "You've Just Crossed Over Into the Twilight Zone",
+      "description": "Collect all the Tears of Light and return the light to Lanayru",
+      "expected_definition_sha256": "881a67daffb9b2d687fbc46c04b1944c6850e9c892db56d30e4595bc7ef748ec",
+      "mapping_revision": "464afdfbf4bb14fe64d708e87fdde5c7",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "lakebed-fused-shadow",
+      "state_bit": 7,
+      "status": "live-ready",
+      "category": "state",
+      "allow_on_load": true,
+      "allow_on_load_reason": "The persisted save value proves the achievement condition.",
+      "predicate": "dComIfGs_isCollectCrystal(2)",
+      "evidence": "native:save:fused-shadow:2",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/persistent-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/persistent-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 417405,
+      "title": "Under the Sea!",
+      "description": "Obtain the Fused Shadow in the Lakebed Temple",
+      "expected_definition_sha256": "b790d2e95a0f1a63924592a7ddcb9f6c0206db43834b91c4ba2a4f78ee623430",
+      "mapping_revision": "2f02054fc03580fa554506a415513b91",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "returned-to-zelda",
+      "state_bit": 18,
+      "status": "live-ready",
+      "category": "state",
+      "allow_on_load": true,
+      "allow_on_load_reason": "The persisted save value proves the achievement condition.",
+      "predicate": "event bit F_0250 is set",
+      "evidence": "native:event-bit:F_0250",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/persistent-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/persistent-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 417406,
+      "title": "All You Had to Give",
+      "description": "Return to Princess Zelda",
+      "expected_definition_sha256": "11f240b956547af43d3359fcc39a34457a5b3bd349556bb2fc379a64ba7b6e88",
+      "mapping_revision": "91cd5b94be84c48f28f4cc014c3c005a",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "pretty-good",
+      "status": "live-ready",
+      "category": "attempt",
+      "allow_on_load": false,
+      "predicate": "F_SP128 room0 layer0 E_RD encounter; rising switch 0xE0 after silent clear",
+      "evidence": "native:F_SP128:room=0:layer=0:E_RD:20:ALLdie:param=0xffffe0ff:switch=0xE0",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/417407-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/417407-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 417407,
+      "title": "You're Pretty Good!",
+      "description": "Defeat the Bulblins in the Hidden Village without being seen",
+      "expected_definition_sha256": "a085bd6e687357906b24d3d723dce30d478f9ca07e93208481bc9470cc56aae8",
+      "mapping_revision": "db88bf741a8fff5e6c88067a38115178",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "arbiter-mirror-shard",
+      "state_bit": 8,
+      "status": "live-ready",
+      "category": "state",
+      "allow_on_load": true,
+      "allow_on_load_reason": "The persisted save value proves the achievement condition.",
+      "predicate": "dComIfGs_isCollectMirror(0)",
+      "evidence": "native:save:mirror-shard:0",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/persistent-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/persistent-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 417409,
+      "title": "Through the Looking Glass",
+      "description": "Find the Mirror of Twilight shard in the Arbiter's Grounds",
+      "expected_definition_sha256": "231c6d92390aa5080dd38293fda21d0d96a3885924bed1f420171c740b8311d1",
+      "mapping_revision": "6ab72f717c387fabef7a3111117ba66f",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "coral-earring-owned",
+      "state_bit": 32,
+      "status": "live-ready",
+      "category": "state",
+      "allow_on_load": true,
+      "allow_on_load_reason": "The persisted save value proves the achievement condition.",
+      "predicate": "dComIfGs_isItemFirstBit(dItemNo_ZORAS_JEWEL_e)",
+      "evidence": "native:item-first-bit:ZORAS_JEWEL",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/persistent-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/persistent-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 417410,
+      "title": "You Hold the POWER!",
+      "description": "Get the means to capture the strange red fish",
+      "expected_definition_sha256": "ab9948bbe7ac46157fea02e8cffab6d99408a0ec1f0562a6ac74b19132248089",
+      "mapping_revision": "c1e2809940c027921e6cf654f22a462f",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "reekfish-trail-complete",
+      "state_bit": 43,
+      "status": "live-ready",
+      "category": "state",
+      "allow_on_load": true,
+      "allow_on_load_reason": "The persisted save value proves the achievement condition.",
+      "predicate": "event bit F_0307 is set",
+      "evidence": "native:event-bit:F_0307",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/persistent-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/persistent-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 417411,
+      "title": "You Ain't Seen Nothing Yeti",
+      "description": "Follow the Reekfish' stench to its source",
+      "expected_definition_sha256": "3ad81d6e657292d4c5c64f5c46654d998a27702f0a3d7d74f2f45f8eb157ce8a",
+      "mapping_revision": "57d4e59bf174eaf4495b5188cfcbd203",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "snowpeak-mirror-shard",
+      "state_bit": 9,
+      "status": "live-ready",
+      "category": "state",
+      "allow_on_load": true,
+      "allow_on_load_reason": "The persisted save value proves the achievement condition.",
+      "predicate": "dComIfGs_isCollectMirror(1)",
+      "evidence": "native:save:mirror-shard:1",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/persistent-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/persistent-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 417412,
+      "title": "You're As Cold As Ice!",
+      "description": "Find the Mirror of Twilight shard in the Snowpeak Ruins",
+      "expected_definition_sha256": "2d2a7e636e1f8199541cdc9ab23defabd2f805fd2c09a5101da2c2766c8be32a",
+      "mapping_revision": "b95def74394492dc08a7a194596babc8",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "time-mirror-shard",
+      "state_bit": 10,
+      "status": "live-ready",
+      "category": "state",
+      "allow_on_load": true,
+      "allow_on_load_reason": "The persisted save value proves the achievement condition.",
+      "predicate": "dComIfGs_isCollectMirror(2)",
+      "evidence": "native:save:mirror-shard:2",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/persistent-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/persistent-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 417413,
+      "title": "Itsy Bitsy DEAD Spider!",
+      "description": "Find the Mirror of Twilight shard in the Temple of Time",
+      "expected_definition_sha256": "a69c2e0b734bc617cecf19232c5ab501d609947f909a0169a4b8e8f637e519cd",
+      "mapping_revision": "8ef6d21eecfbb47e5b6036184ff75bfd",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "ilia-memory-restored",
+      "state_bit": 33,
+      "status": "live-ready",
+      "category": "state",
+      "allow_on_load": true,
+      "allow_on_load_reason": "The persisted save value proves the achievement condition.",
+      "predicate": "event bit F_288 is set",
+      "evidence": "native:event-bit:F_288",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/persistent-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/persistent-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 417414,
+      "title": "Resparked Nostalgia",
+      "description": "Rescue the old woman in the Hidden Village and help Ilia get her memory back",
+      "expected_definition_sha256": "c198ffbccd9fa5655f9ed21f5b8e20027b59982d7bce71d54530520fb309b193",
+      "mapping_revision": "540a44fb0560b68402f8765f1482e377",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "shad-mystery-solved",
+      "state_bit": 19,
+      "status": "live-ready",
+      "category": "state",
+      "allow_on_load": true,
+      "allow_on_load_reason": "The persisted save value proves the achievement condition.",
+      "predicate": "event bit F_0302 is set",
+      "evidence": "native:event-bit:F_0302",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/persistent-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/persistent-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 417415,
+      "title": "Filling Missing Pieces",
+      "description": "Help Shad solve the mystery of the sky people",
+      "expected_definition_sha256": "7497a90e48851ed3fb0f450792a3b8fb6f39c77107f9aca9b61198f38cd6eb48",
+      "mapping_revision": "29733ac75c3211f76aae1be035edf7e1",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "city-in-the-sky-entered",
+      "state_bit": 34,
+      "status": "live-ready",
+      "category": "state",
+      "allow_on_load": true,
+      "allow_on_load_reason": "The persisted save value proves the achievement condition.",
+      "predicate": "event bit F_0510 is set",
+      "evidence": "native:event-bit:F_0510",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/persistent-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/persistent-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 417416,
+      "title": "I'm Fired!",
+      "description": "Repair the cannon and launch yourself to the City in the Sky",
+      "expected_definition_sha256": "46473ed183727977504eed16ef9cfb3428f3a18e9d8775ec03e5d37f4a03a0cc",
+      "mapping_revision": "588f346aac2920738c00bd9fc0d7781a",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "sky-mirror-shard",
+      "state_bit": 11,
+      "status": "live-ready",
+      "category": "state",
+      "allow_on_load": true,
+      "allow_on_load_reason": "The persisted save value proves the achievement condition.",
+      "predicate": "dComIfGs_isCollectMirror(3)",
+      "evidence": "native:save:mirror-shard:3",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/persistent-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/persistent-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 417417,
+      "title": "Link In the Sky with Mirrors!",
+      "description": "Find the Mirror of Twilight shard in the City in the Sky",
+      "expected_definition_sha256": "54e434849d807baea1c613584218a60d6ad000db275ed2bcb4a219b41903c5f5",
+      "mapping_revision": "ae182919d3e285503684a83559a04c00",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "palace-of-twilight-cleared",
+      "state_bit": 35,
+      "status": "live-ready",
+      "category": "state",
+      "allow_on_load": true,
+      "allow_on_load_reason": "The persisted save value proves the achievement condition.",
+      "predicate": "event bit F_0570 is set",
+      "evidence": "native:event-bit:F_0570",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/persistent-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/persistent-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 417418,
+      "title": "The Dark Minion",
+      "description": "Defeat Zant in the Palace of Twilight",
+      "expected_definition_sha256": "3f6ca7a9a3542e94d2b3dbb4282b8dd97c8745fdcf0702244f319942a42b9987",
+      "mapping_revision": "eb5c8d3228eab3943f2b5f0ecfdac106",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "ganondorf-finished",
+      "status": "live-ready",
+      "category": "edge",
+      "allow_on_load": false,
+      "predicate": "daAlink_c::PROC_GANON_FINISH rising edge",
+      "evidence": "native:player-proc:GANON_FINISH",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/417419-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/417419-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 417419,
+      "title": "The Hero of Twilight",
+      "description": "Defeat the Dark Lord and rescue Princess Zelda!",
+      "expected_definition_sha256": "01198b850edbe0b5971f4ae71c1d7742b5bd63ed12dabc8c05da98393a2ca928",
+      "mapping_revision": "a6a1441ebac3f1ea1b7868df652ed610",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "cave-of-ordeals-floor-10",
+      "state_bit": 44,
+      "status": "live-ready",
+      "category": "state",
+      "allow_on_load": true,
+      "allow_on_load_reason": "The persisted save value proves the achievement condition.",
+      "predicate": "event bit F_0501 is set",
+      "evidence": "native:event-bit:F_0501",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/persistent-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/persistent-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 417489,
+      "title": "Cave of Inconveniences",
+      "description": "Clear the 10th floor of the Cave of Ordeals",
+      "expected_definition_sha256": "d86bb363eefedea0bc20f9954e63f49c7187b1bdce6dfbd9041d8c89a7d303f2",
+      "mapping_revision": "42b850befbbf3016063915306783e154",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "cave-of-ordeals-floor-20",
+      "state_bit": 45,
+      "status": "live-ready",
+      "category": "state",
+      "allow_on_load": true,
+      "allow_on_load_reason": "The persisted save value proves the achievement condition.",
+      "predicate": "event bit F_0502 is set",
+      "evidence": "native:event-bit:F_0502",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/persistent-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/persistent-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 417490,
+      "title": "Cave of Annoyances",
+      "description": "Clear the 20th floor of the Cave of Ordeals",
+      "expected_definition_sha256": "19de23f434d27ffe29611b0a16bfdba4f4189467e1aad9c69639d5867479c23f",
+      "mapping_revision": "0cacfe2ecabedff61125aafaa3a125cf",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "cave-of-ordeals-floor-30",
+      "state_bit": 46,
+      "status": "live-ready",
+      "category": "state",
+      "allow_on_load": true,
+      "allow_on_load_reason": "The persisted save value proves the achievement condition.",
+      "predicate": "event bit F_0503 is set",
+      "evidence": "native:event-bit:F_0503",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/persistent-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/persistent-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 417491,
+      "title": "Cave of Difficulties",
+      "description": "Clear the 30th floor of the Cave of Ordeals",
+      "expected_definition_sha256": "7face68ce5c0d50ed79c72df1ec13b9d0c1823b25293d085c642b297c6cccac3",
+      "mapping_revision": "29ec9ab80611e852aafb22b8c8a7ffac",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "cave-of-ordeals-floor-40",
+      "state_bit": 47,
+      "status": "live-ready",
+      "category": "state",
+      "allow_on_load": true,
+      "allow_on_load_reason": "The persisted save value proves the achievement condition.",
+      "predicate": "event bit F_0504 is set",
+      "evidence": "native:event-bit:F_0504",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/persistent-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/persistent-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 417492,
+      "title": "Cave of Tribulations",
+      "description": "Clear the 40th floor of the Cave of Ordeals",
+      "expected_definition_sha256": "9e1fcdcf4c45715f8c11b523854f7bccbfb0fadc64bd04b7e1a8a988d0c67e85",
+      "mapping_revision": "c36c18a144aa5a3d025de8017ab361c9",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "cave-of-ordeals-floor-50",
+      "state_bit": 48,
+      "status": "live-ready",
+      "category": "state",
+      "allow_on_load": true,
+      "allow_on_load_reason": "The persisted save value proves the achievement condition.",
+      "predicate": "event bit F_0505 is set",
+      "evidence": "native:event-bit:F_0505",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/persistent-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/persistent-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 417493,
+      "title": "Cave of Ordeals",
+      "description": "Clear the 50th floor of the Cave of Ordeals",
+      "expected_definition_sha256": "83009ecc2f5a3f833dbd4692151c1b47c3b127f77e9b3597eb5128ccacf455c5",
+      "mapping_revision": "0391fc0cf7351547377f66d72f0d003b",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "cave-of-ordeals-floor-50-restricted",
+      "state_bit": 49,
+      "status": "live-ready",
+      "category": "aggregate",
+      "allow_on_load": true,
+      "allow_on_load_reason": "The persisted save value proves the achievement condition.",
+      "predicate": "F_0505 and max life == 15 and bottles <= 1",
+      "evidence": "native:event-bit:F_0505:max-life:15:bottles-lte-1",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/persistent-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/persistent-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 417494,
+      "title": "Cave of Despair",
+      "description": "Clear the 50th floor of the Cave of Ordeals with 3 Heart Containers and possessing only 1 bottle",
+      "expected_definition_sha256": "ab3a3c009af8324210b20dcd3615d3978517588db079e8bb09147428266033cb",
+      "mapping_revision": "e20eb1b35be12b6a45a8ed7215581f9a",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "ganondorf-fishing-distraction",
+      "status": "live-ready",
+      "category": "edge",
+      "allow_on_load": false,
+      "predicate": "native:actor:b_gnd_class:fpcNm_B_GND_e:!checkRide:mMoveMode=5+actor:dmg_rod_class:fpcNm_MG_ROD_e:action!=0:unpaused:3000ms",
+      "evidence": "native:d_a_b_gnd.cpp::b_gnd_class::b_gnd_e_wait:fishing-rod-distraction:3000ms-unpaused",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/417530-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/417530-negative-2999.trace",
+          "tests/fixtures/tp-provider/417530-negative-pause.trace",
+          "tests/fixtures/tp-provider/417530-negative-release.trace",
+          "tests/fixtures/tp-provider/417530-negative-loaded.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 417530,
+      "title": "Ganondorf, the Lord of Fishing",
+      "description": "Distract the Dark Lord... with a fishing rod (You need to keep the button pressed for 3 seconds)",
+      "expected_definition_sha256": "7f6cbee8fba6a8aa88f916812791ec11833270dde5c7d22f0cf7850d619dd11a",
+      "mapping_revision": "2c445bac2781fa0d60d08d0de26a5435",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "lost-post-everywhere",
+      "status": "live-ready",
+      "category": "event",
+      "allow_on_load": false,
+      "predicate": "six type-2 Postman talk resets match the exact stage, room, and flow keys",
+      "evidence": "native:dEvt_control_c::reset:request-actor:daNpc_Post_c:getType=2:getFlowNodeNo",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/417540-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/417540-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 417540,
+      "title": "I Think You Are Lost!",
+      "description": "Find the lost Mailman everywhere possible in the game in a single session",
+      "expected_definition_sha256": "38925ab114df5b3080ae8f434c64d33811a1be2bdec5a934b61c37fa3c265b2e",
+      "mapping_revision": "23df8de49249a96c5b589471ae450c59",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "all-bugs-delivered",
+      "state_bit": 20,
+      "status": "live-ready",
+      "category": "aggregate",
+      "allow_on_load": true,
+      "allow_on_load_reason": "The persisted save value proves the achievement condition.",
+      "predicate": "event bit F_0379 is set",
+      "evidence": "native:event-bit:F_0379",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/persistent-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/persistent-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 417541,
+      "title": "Welcome to My House-Swarming Party",
+      "description": "Find and deliver all 24 bugs to Agitha's ball",
+      "expected_definition_sha256": "6fe180bfeeba7352f8e09f94cc27a851125938fe6c0946f5c14d71ede756b80d",
+      "mapping_revision": "177ddd89ddb87c532b00e60f2b31034c",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "jovani-cured",
+      "state_bit": 21,
+      "status": "live-ready",
+      "category": "aggregate",
+      "allow_on_load": true,
+      "allow_on_load_reason": "The persisted save value proves the achievement condition.",
+      "predicate": "Poe count >= 60 and event bit F_0390 is set",
+      "evidence": "native:save:poes-60:event-bit:F_0390",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/persistent-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/persistent-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 417542,
+      "title": "Who Ya Gonna Call?",
+      "description": "Capture all 60 Poes in the game and cure Jovani",
+      "expected_definition_sha256": "823c40b6af42bff3304c22df8371a23054aed4f8efc8281bcf32684e97be024b",
+      "mapping_revision": "7a4854850b4176aac95404fb7831d78d",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "fire-and-flame",
+      "status": "live-ready",
+      "category": "edge",
+      "allow_on_load": false,
+      "predicate": "D_MN05B room51 exact E_MK_BO direct ChkAtHit, not ChkAtShieldHit, hits ALINK; typed E_MK parent unkFlag4=5 and projectile field_0x5f8=10 terminal proof",
+      "evidence": "native:D_MN05B:room51:E_MK/E_MK_BO:ccAtSph.ChkAtHit:!ChkAtShieldHit:ALINK:unkFlag4=5:field_0x5f8=10",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/417742-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/417742-negative.trace",
+          "tests/fixtures/tp-provider/417742-negative-shield.trace",
+          "tests/fixtures/tp-provider/417742-negative-load.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 417742,
+      "title": "Fire and Flame",
+      "description": "Take a closer look at a Bonzai Bill",
+      "expected_definition_sha256": "b2da176ab7e91e9089e9c5b3facbf7fd327ead3a4ab3d462ca960b012858c36a",
+      "mapping_revision": "73f44884ec13167f5f9ca6aca61e91d5",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "all-hidden-skills",
+      "state_bit": 12,
+      "status": "live-ready",
+      "category": "aggregate",
+      "allow_on_load": true,
+      "allow_on_load_reason": "The persisted save value proves the achievement condition.",
+      "predicate": "event bits F_0338 through F_0344 are all set",
+      "evidence": "native:save:hidden-skills:7-of-7",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/persistent-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/persistent-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 419974,
+      "title": "Everybody... Stalfos",
+      "description": "Find all 7 hidden skills in the game",
+      "expected_definition_sha256": "fff4e0c593b34bc9be36ecb1cdb2634bf63b2dab7562d9e250bd701918f6258e",
+      "mapping_revision": "25a89d11e60f173227cbffedf1e58c68",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "all-bottles",
+      "state_bit": 1,
+      "status": "live-ready",
+      "category": "aggregate",
+      "allow_on_load": true,
+      "allow_on_load_reason": "Four occupied persistent bottle slots prove collection.",
+      "predicate": "occupied bottle slots == dSv_player_item_c::BOTTLE_MAX",
+      "evidence": "native:bottle-slots:4-of-4",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/419975-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/419975-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 419975,
+      "title": "Born on a Bottlefield",
+      "description": "Obtain all four bottles",
+      "expected_definition_sha256": "8bf354fea6e13c64acfb4142962719dc8a14ade50a50d9e76e84555735ab1272",
+      "mapping_revision": "f38fde24ee4c4c41ce8221d1a17059f4",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "all-hearts",
+      "state_bit": 13,
+      "status": "live-ready",
+      "category": "aggregate",
+      "allow_on_load": true,
+      "allow_on_load_reason": "The persisted save value proves the achievement condition.",
+      "predicate": "dComIfGs_getMaxLife() >= 100",
+      "evidence": "native:save:max-life:100",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/persistent-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/persistent-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 419976,
+      "title": "Take Heart, Young Man",
+      "description": "Find every Heart Container and Heart Piece in the game",
+      "expected_definition_sha256": "7badcb2d04dfd83224ea7fa1a9f4343dad90019eb28b2ad8ae41784a4ea13404",
+      "mapping_revision": "8215ef2851a57a66c3b9afb0526c89ec",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "epona-tamed",
+      "status": "live-ready",
+      "category": "attempt",
+      "allow_on_load": false,
+      "predicate": "FRESH daAlink_c::PROC_HORSE_RUN while M_023 clear; daAlink_c::boarForceGetOff fails; fresh M_023 rise completes",
+      "evidence": "native:daAlink_c:PROC_HORSE_RUN:boarForceGetOff:M_023",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/419977-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/419977-negative.trace",
+          "tests/fixtures/tp-provider/419977-negative-load.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 419977,
+      "title": "No One Could Tame That Horse!",
+      "description": "Calm down Epona without being thrown off",
+      "expected_definition_sha256": "0954922c2813f6f15ba429efa8300e29ac47d0c87ac413c3a00ca2b6c1f3acda",
+      "mapping_revision": "52d2ae3dcd5edb29ba183277a42cf1c9",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "fortress-key",
+      "status": "live-ready",
+      "category": "edge",
+      "allow_on_load": false,
+      "predicate": "F_SP118 room1 layer0 exact Obj_key and E_RD carrier at the specified positions/params; fresh dComIfGs_getKeyNum rise; standard/patrol alert actions fail",
+      "evidence": "native:F_SP118:room1:layer0:Obj_key+E_RD:exact-params-positions:key-count-rise:alert-actions",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/419978-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/419978-negative.trace",
+          "tests/fixtures/tp-provider/419978-negative-alert.trace",
+          "tests/fixtures/tp-provider/419978-negative-load.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 419978,
+      "title": "The Greatest Adventurer of the 9th Century",
+      "description": "Get the key to the boar pen in the Bulblin Fortress without raising an alert",
+      "expected_definition_sha256": "3e42d9cc46e43cb6416fee3c369449e3d224e01e3fc86dca20a36cc9cb6e5966",
+      "mapping_revision": "3948c3a14c7a35436a99549c4233e960",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "halo-complete",
+      "status": "live-ready",
+      "category": "attempt",
+      "allow_on_load": false,
+      "predicate": "F_SP109; fresh T_0064 rise while M_042 clear; exactly one typed arrow shot, no Hawkeye/T_008/M_043; fresh M_042 rise completes",
+      "evidence": "native:F_SP109:T_0064:T_008:M_042:M_043:pending_arrow_shots",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/419979-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/419979-negative.trace",
+          "tests/fixtures/tp-provider/419979-negative-hawkeye.trace",
+          "tests/fixtures/tp-provider/419979-negative-second-shot.trace",
+          "tests/fixtures/tp-provider/419979-negative-load.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 419979,
+      "title": "Call Me Halo",
+      "description": "Show Malo and Talo that you do know how to use a bow by hitting the pole in a single shot and without using the hawkeye",
+      "expected_definition_sha256": "60d0ae36ec4e8f6e5594b8ff141cf85b5bb620122b1ca2fcccbb9ee5c39da9d4",
+      "mapping_revision": "0356412a7303bad19c067b692f29d805",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "rapid-ride-score-25",
+      "status": "live-ready",
+      "category": "timed-score",
+      "allow_on_load": false,
+      "predicate": "Link leaves a canoe after Iza's ride meter reached at least 25 points",
+      "evidence": "native:player-proc:canoe-exit+meter-count:gte-25",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/419980-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/419980-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 419980,
+      "title": "Afrodite's Prize",
+      "description": "Score at least 25 points in Iza's Rapid Ride",
+      "expected_definition_sha256": "009a749d313fa7f1ee364a93e08f49b9019cf0327184436aae80020ad629c899",
+      "mapping_revision": "11489c32df931c4f54fb39f03a5f7942",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "rollgoal-eight",
+      "state_bit": 36,
+      "status": "live-ready",
+      "category": "aggregate",
+      "allow_on_load": true,
+      "allow_on_load_reason": "The persisted save value proves the achievement condition.",
+      "predicate": "event register KORO2_LEVEL >= 8",
+      "evidence": "native:event-register:KORO2_LEVEL:gte-8",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/persistent-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/persistent-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 419981,
+      "title": "Marble Madness",
+      "description": "Clear level 1-8 in Rollgoal",
+      "expected_definition_sha256": "4bab44b56b2b6befa7c450b9aa393edacfefef6e020d3a0842523ea03aff719f",
+      "mapping_revision": "31003bec95d15e368aa03673c86ccf90",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "flight-by-fowl",
+      "status": "live-ready",
+      "category": "attempt",
+      "allow_on_load": false,
+      "predicate": "F_SP115 room1; typed execItemGet GREEN_RUPEE through SILVER_RUPEE while daAlink_c::checkGrabGlide; five gets then fresh exact Tbox29/TRES tboxB1 edge",
+      "evidence": "native:F_SP115:room1:execItemGet:GREEN..SILVER:checkGrabGlide:5:Tbox29:tboxB1",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/419982-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/419982-negative.trace",
+          "tests/fixtures/tp-provider/419982-negative-item.trace",
+          "tests/fixtures/tp-provider/419982-negative-load.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 419982,
+      "title": "Eggstraordinary Aeronautics",
+      "description": "In Falbi's Flight-by-Fowl, collect 5 airborne rupees, then open the chest on the top platform of the Isle of Riches",
+      "expected_definition_sha256": "9dd608807750dece3ac682a902a3c2bcc3fb520be66b15fa92c270f6c6da6742",
+      "mapping_revision": "d88b4b69e1902939f0ee46216b2c3fa7",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "balloon-score-61454",
+      "status": "live-ready",
+      "category": "timed-score",
+      "allow_on_load": false,
+      "predicate": "dComIfGs_getBalloonScore() crosses 61454 during observed gameplay",
+      "evidence": "native:balloon-score:gte-61454-crossing",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/419983-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/419983-negative-loaded.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 419983,
+      "title": "Thank You Berry Much",
+      "description": "Earn 61,454 points in the Zora's River Flight minigame",
+      "expected_definition_sha256": "4f6b0b82e84c70a603d7eb3c19b7508e27848130bb69d41834a9668546f3faef",
+      "mapping_revision": "66b52c626aa394cabd9b4e94a82e09bd",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "yeta-heart-piece",
+      "state_bit": 37,
+      "status": "live-ready",
+      "category": "state",
+      "allow_on_load": true,
+      "allow_on_load_reason": "The persisted save value proves the achievement condition.",
+      "predicate": "event bit F_0481 is set",
+      "evidence": "native:event-bit:F_0481",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/persistent-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/persistent-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 419984,
+      "title": "Me Don't Know \"Are\", But Know \"Aerodynamic\"",
+      "description": "Receive a Heart Piece from Yeta in recognition for your awesome snowboarding skills",
+      "expected_definition_sha256": "7d54ef608294cc394cccb8fd7c1f59290f578f43426861ae6d6dd6bc55cbe04e",
+      "mapping_revision": "b3dd4a21ac2df7a5af18a1f503174603",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "hero-of-puppies",
+      "status": "live-ready",
+      "category": "edge",
+      "allow_on_load": false,
+      "predicate": "do_class at fpcNm_DO_e has mAction == ACT_CARRY",
+      "evidence": "native:actor:do_class:fpcNm_DO_e:mAction=ACT_CARRY:false-to-true",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/419985-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/419985-negative-loaded.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 419985,
+      "title": "The Hero of Puppies",
+      "description": "Pick up and hold a puppy to make all the world's problems go away",
+      "expected_definition_sha256": "48f3b43c1fe6ffa1fe34362634e8f4d86f4eee22e3d62fda14a67aa3db7fc9a7",
+      "mapping_revision": "43d2c4698491254a572da17ba49450cd",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "hanch-stung",
+      "state_bit": 52,
+      "status": "live-ready",
+      "category": "state",
+      "allow_on_load": true,
+      "allow_on_load_reason": "The persisted save value proves the achievement condition.",
+      "predicate": "event bit F_0074 is set",
+      "evidence": "native:event-bit:F_0074",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/persistent-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/persistent-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 419986,
+      "title": "Buzz Off!",
+      "description": "Watch as Hanch stupidly gets himself stung",
+      "expected_definition_sha256": "5b67a6af790e04f21cae445b8c70a252d5e4f1e43c48c3920af12a5c505e22ff",
+      "mapping_revision": "17e3f94eb3a705d6965ff74bcb1017fa",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "jaggle-annoyed",
+      "state_bit": 53,
+      "status": "live-ready",
+      "category": "state",
+      "allow_on_load": true,
+      "allow_on_load_reason": "The persisted save value proves the achievement condition.",
+      "predicate": "event bit F_0075 is set",
+      "evidence": "native:event-bit:F_0075",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/persistent-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/persistent-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 419987,
+      "title": "Smiling Politely",
+      "description": "Smash pumpkins until Jaggle gets fed up with you",
+      "expected_definition_sha256": "efb01624f560905b021a0d72f1093fc5a134d9cfbe9a475819db23751ee75d16",
+      "mapping_revision": "894869120d16516187db0480a81964c1",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "matter-mcfly-chicken",
+      "status": "live-ready",
+      "category": "edge",
+      "allow_on_load": false,
+      "predicate": "ni_class at fpcNm_NI_e has mAction == ACTION_PLAY_e",
+      "evidence": "native:actor:ni_class:fpcNm_NI_e:mAction=ACTION_PLAY_e:false-to-true",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/419988-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/419988-negative-loaded.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 419988,
+      "title": "What's the Matter, McFly? Chicken??",
+      "description": "Take control of a Cucco",
+      "expected_definition_sha256": "5d84b78229a972ad5ccc60f6eb672fdfc4b737aedf1026d3639d9a66f40dd3e3",
+      "mapping_revision": "1dfdd7b41366fcbdf71247ff6075a3f6",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "grotto-pots",
+      "status": "live-ready",
+      "category": "state",
+      "allow_on_load": true,
+      "predicate": "dStage_SaveTbl_GROTTO tbox item IDs 9..0 are all set",
+      "evidence": "native:save:dStage_SaveTbl_GROTTO:tbox-items=9..0",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/419989-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/419989-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 419989,
+      "title": "He Who Breaks a Thing to See What It Is Left the Path of Wisdom",
+      "description": "Find the hidden pot grotto and shatter every pot within",
+      "expected_definition_sha256": "88a51ca983dab6ec3df5c77f409b602e247c2527fd03cb36ca2b79e8265df897",
+      "mapping_revision": "0547f66790f2e8913d1496908ebd81a7",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      },
+      "state_bit": 69,
+      "allow_on_load_reason": "All ten persisted dStage_SaveTbl_GROTTO tbox item IDs 9..0 are set.",
+      "pos": "tests/fixtures/tp-provider/419989-positive.trace",
+      "neg": "tests/fixtures/tp-provider/419989-negative.trace"
+    },
+    {
+      "schema": 1,
+      "detector_id": "trill-guest-dismissed",
+      "status": "live-ready",
+      "category": "event",
+      "allow_on_load": false,
+      "predicate": "daMyna_c active with field_0x937 nonzero and saveBitLabels[802] rising arms; same actor return path with field_0x937 zero and bit clearing completes",
+      "evidence": "native:daMyna_c:fpcNm_MYNA_e:saveBitLabels[802]:field_0x937@0x0937:attack_fly2_move-return",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/419990-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/419990-negative-load.trace",
+          "tests/fixtures/tp-provider/419990-negative-actor-loss.trace",
+          "tests/fixtures/tp-provider/419990-negative-dialogue.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 419990,
+      "title": "I'm Just Winging It",
+      "description": "Bring Trill the Bird an uninvited guest, then send them away",
+      "expected_definition_sha256": "1035f42134ba34c7d591200c9b6e64d740709b779642d604f450f921aabd9ebf",
+      "mapping_revision": "19d5b6894cbd99039d51414b75f9bb3f",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "trill-nestegg",
+      "status": "live-ready",
+      "category": "event",
+      "allow_on_load": false,
+      "predicate": "pre-hook daMyna_c::byebye_talk_init: payment_diff>=20 && price_diff==0",
+      "evidence": "native:actor:daMyna_c:fpcNm_MYNA_e:d_a_myna.cpp::byebye_talk_init:payment_diff=totalPayment-field_0x922:price_diff=totalPrice-field_0x920",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/419991-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/419991-negative-price.trace",
+          "tests/fixtures/tp-provider/419991-negative-payment.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 419991,
+      "title": "My Nestegg",
+      "description": "Give Trill the Bird 20 or more Rupees when you haven't taken anything from his shop",
+      "expected_definition_sha256": "11976a2f2b28e003e7242d4feba109770c5193898bcaf57a442b97e038c87eff",
+      "mapping_revision": "bfe5a7f3709d346484ed19d490b19add",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "trill-one-rupee",
+      "status": "live-ready",
+      "category": "event",
+      "allow_on_load": false,
+      "predicate": "pre-hook daMyna_c::byebye_talk_init: payment_diff==1 && price_diff>0",
+      "evidence": "native:actor:daMyna_c:fpcNm_MYNA_e:d_a_myna.cpp::byebye_talk_init:payment_diff=totalPayment-field_0x922:price_diff=totalPrice-field_0x920",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/419992-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/419992-negative-payment.trace",
+          "tests/fixtures/tp-provider/419992-negative-price.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 419992,
+      "title": "Cheeep, Cheep Cheep Cheep, Cheeeeeep",
+      "description": "Buy something from Trill the Bird's shop and pay him just one Rupee for it",
+      "expected_definition_sha256": "653001adf626a7482c3519e733217d7d63151e97db62e9539ad6f8326dddd1b9",
+      "mapping_revision": "d3987b2f47521a52ba334ffd9fdf46c7",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "trill-peace",
+      "status": "live-ready",
+      "category": "event",
+      "allow_on_load": false,
+      "predicate": "F0802 live attack latch, payment_diff==1, then attack_fly2_move return clears F0802",
+      "evidence": "native:actor:daMyna_c:fpcNm_MYNA_e:d_a_myna.cpp::attack_fly2_move:F_0802:true-to-false:payment_diff=1",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/419993-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/419993-negative-no-attack.trace",
+          "tests/fixtures/tp-provider/419993-negative-wrong-payment.trace",
+          "tests/fixtures/tp-provider/419993-negative-loaded.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 419993,
+      "title": "Flew the Coop",
+      "description": "Make an enemy out of Trill the Bird and then make peace by giving him just one rupee",
+      "expected_definition_sha256": "9ebe1f9a93d7e853c95ea3d793e26d54be826a93d85b34133356bad4a5176b65",
+      "mapping_revision": "b999943c02ce330b46ee1369c8c589cf",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "ordon-aggregate",
+      "state_bit": 72,
+      "status": "live-ready",
+      "category": "aggregate",
+      "allow_on_load": true,
+      "allow_on_load_reason": "The persisted save value proves the achievement condition.",
+      "predicate": "F0516,F0519,F0520,F0524,F0530,F0533 all durable true",
+      "evidence": "native:save:event-bits:F0516,F0519,F0520,F0524,F0530,F0533:aggregate",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/419994-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/419994-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 419994,
+      "title": "Ordon't Worry",
+      "description": "Set everyone's minds at ease in Ordon Village",
+      "expected_definition_sha256": "46af6fcc208e0c433c6f7c227ea51bd135cf3c56e47ec3a9c679dccb898f050a",
+      "mapping_revision": "ad5cd5714a37dfbe0b5019dde0b912d9",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "hylian-shield-owned",
+      "state_bit": 22,
+      "status": "live-ready",
+      "category": "state",
+      "allow_on_load": true,
+      "allow_on_load_reason": "The persisted save value proves the achievement condition.",
+      "predicate": "dComIfGs_isItemFirstBit(dItemNo_HYLIA_SHIELD_e)",
+      "evidence": "native:item-first-bit:HYLIAN_SHIELD",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/persistent-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/persistent-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 419995,
+      "title": "Buy Somethin' Will Ya!",
+      "description": "Purchase the Hylian Shield at Malo Mart",
+      "expected_definition_sha256": "30bd19f917d19895b786ded60e482af674e0ddb573dc045c64694f1abf829d31",
+      "mapping_revision": "dde84e3403666a53e066dbfb3431bd07",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "hawkeye-owned",
+      "state_bit": 23,
+      "status": "live-ready",
+      "category": "state",
+      "allow_on_load": true,
+      "allow_on_load_reason": "The persisted save value proves the achievement condition.",
+      "predicate": "dComIfGs_isItemFirstBit(dItemNo_HAWK_EYE_e)",
+      "evidence": "native:item-first-bit:HAWK_EYE",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/persistent-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/persistent-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 419996,
+      "title": "I See Better From a Distance",
+      "description": "Purchase the Hawkeye",
+      "expected_definition_sha256": "bc8610aa98fc74cf6537d66b151fc6a6c7190a6b46f6819c91bd1bb5a10d45aa",
+      "mapping_revision": "e66616c83b2dbe9f8f362f364f1f0d0b",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "puppy-fetch-both",
+      "status": "live-ready",
+      "category": "session",
+      "allow_on_load": false,
+      "predicate": "F_SP116 exact do_class puppies room2 flow1508 params0000ff18 and room4 flow1509 params0000ff09; ACT_FOOD->mode20/21 with mFoodInMouth=1; award second distinct puppy",
+      "evidence": "native:F_SP116:do_class:room2:flow1508:param0000ff18:room4:flow1509:param0000ff09:ACT_FOOD:mFoodInMouth",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/419997-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/419997-negative.trace",
+          "tests/fixtures/tp-provider/419997-negative-room1.trace",
+          "tests/fixtures/tp-provider/419997-negative-load.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 419997,
+      "title": "That Is So Fetch!",
+      "description": "Play fetch with both puppies in Hyrule Castle Town",
+      "expected_definition_sha256": "a9725fb1749a96d0c572ebe95e8f5cc375a51b57b42468d867fe12e204c3b507",
+      "mapping_revision": "8f4ee2fe0d40026e55d29fde5e4c3370",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "all-bomb-bags",
+      "state_bit": 14,
+      "status": "live-ready",
+      "category": "aggregate",
+      "allow_on_load": true,
+      "allow_on_load_reason": "The persisted save value proves the achievement condition.",
+      "predicate": "occupied bomb bag slots == dSv_player_item_c::BOMB_BAG_MAX",
+      "evidence": "native:save:bomb-bags:3-of-3",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/persistent-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/persistent-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 419998,
+      "title": "This Will Blow Your Mind... And Everything Else",
+      "description": "Obtain all three bomb bags",
+      "expected_definition_sha256": "e75ca20d55b026a254253826509668c6febce413862d8482b251ed4cbd22ade8",
+      "mapping_revision": "9b3cb7e4c673e690f7820b9b9fa6fb91",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "star-game-two-complete",
+      "state_bit": 24,
+      "status": "live-ready",
+      "category": "aggregate",
+      "allow_on_load": true,
+      "allow_on_load_reason": "The persisted save value proves the achievement condition.",
+      "predicate": "event bit F_0293 is set and arrow capacity >= 100",
+      "evidence": "native:event-bit:F_0293:arrow-max:100",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/persistent-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/persistent-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 419999,
+      "title": "Would You Like to Swing on a Star?",
+      "description": "Complete the STAR Game a second time and win the giant quiver",
+      "expected_definition_sha256": "c98c307f375cb93927396d4f8161ae8c8ccf19ae50322daeae94cfffbf0317fb",
+      "mapping_revision": "f70c5ccfa76306e81d1a5cf25990abf6",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "malo-mart-takeover",
+      "state_bit": 25,
+      "status": "live-ready",
+      "category": "state",
+      "allow_on_load": true,
+      "allow_on_load_reason": "The persisted save value proves the achievement condition.",
+      "predicate": "event bit F_0281 is set",
+      "evidence": "native:event-bit:F_0281",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/persistent-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/persistent-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 420000,
+      "title": "Hostile Takeover",
+      "description": "Get a huge donation discount and then help buy out Chudley's Fine Goods and Fancy Trinkets Emporium",
+      "expected_definition_sha256": "0d24a201534af7a86864d688a66b390afbe911d5cfebe068778d2a97b53b7bf4",
+      "mapping_revision": "289ac60ef273e45ea72aa819393ab108",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "magic-armor-owned",
+      "state_bit": 15,
+      "status": "live-ready",
+      "category": "state",
+      "allow_on_load": true,
+      "allow_on_load_reason": "The persisted save value proves the achievement condition.",
+      "predicate": "dComIfGs_isItemFirstBit(dItemNo_ARMOR_e)",
+      "evidence": "native:item-first-bit:ARMOR",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/persistent-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/persistent-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 420001,
+      "title": "Sure is Expensive to Die",
+      "description": "Purchase the Magic Armor",
+      "expected_definition_sha256": "b455f8c5d1d610ed513fa17ff87541efcd563d4ecbc0ff43aaae1050aace5f56",
+      "mapping_revision": "9a78f9a0e76c63e5cda6503d7d5fecbd",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "iza-paid",
+      "status": "live-ready",
+      "category": "sequence",
+      "allow_on_load": false,
+      "predicate": "F_SP112 durable F0568/F0569 edges; second demand requires F0568; refusal requires post-event gameplay with F0569 true; later fresh F0569 fall pays",
+      "evidence": "native:F_SP112:durable:F0568:F0569:event8:post-demand-gameplay:refusal:payment-fall",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/420002-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/420002-negative.trace",
+          "tests/fixtures/tp-provider/420002-negative-immediate-payment.trace",
+          "tests/fixtures/tp-provider/420002-negative-load.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 420002,
+      "title": "Pay Me for the Jar Repair Charge",
+      "description": "Destroy the large jar in Iza's shop twice, then refuse to pay her, then feel bad about it and pay her",
+      "expected_definition_sha256": "a11331aa7aa68931023152262b0fb034434edd36b1317ed7630c28978c5dd5b6",
+      "mapping_revision": "18773a1e319fad29a7e145f7174fcc1d",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "hena-fishing-flags",
+      "status": "live-ready",
+      "category": "state",
+      "allow_on_load": true,
+      "predicate": "event flags F_0635,F_0636,F_0638..F_0650 are all set",
+      "evidence": "native:event-flags:F_0635,F_0636,F_0638..F_0650",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/420003-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/420003-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 420003,
+      "title": "Picture This",
+      "description": "Check out everything in Hena's Fishing Hut",
+      "expected_definition_sha256": "96863619ae3d7926d85e2722cbeef4d113a2eb89067a4731fc2557811c4ca8eb",
+      "mapping_revision": "beeb02ea326514058cbced531b7f0b19",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      },
+      "state_bit": 70,
+      "allow_on_load_reason": "All fifteen persisted Hena fishing event flags are set.",
+      "pos": "tests/fixtures/tp-provider/420003-positive.trace",
+      "neg": "tests/fixtures/tp-provider/420003-negative.trace"
+    },
+    {
+      "schema": 1,
+      "detector_id": "sinking-lure-caught",
+      "state_bit": 50,
+      "status": "live-ready",
+      "category": "state",
+      "allow_on_load": true,
+      "allow_on_load_reason": "The persisted save value proves the achievement condition.",
+      "predicate": "event bit F_0466 is set",
+      "evidence": "native:event-bit:F_0466",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/persistent-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/persistent-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 420004,
+      "title": "A Sinking Feeling",
+      "description": "Fish up an illegal lure",
+      "expected_definition_sha256": "d426bc4f31a6b048a27318e7b40abac1a6804cced5f983b77d1d33fe2d881639",
+      "mapping_revision": "f919d91a3dfc67ac1b35b8329e7ab81c",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "golden-cucco-message",
+      "status": "live-ready",
+      "category": "edge",
+      "allow_on_load": false,
+      "predicate": "all matching ni_class actors include checkGold() and mAction == ACTION_MESSAGE_e",
+      "evidence": "native:actor-search:ni_class:fpcNm_NI_e:checkGold+mAction=ACTION_MESSAGE_e:false-to-true",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/420005-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/420005-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 420005,
+      "title": "Golden Skin, Crispy and Bright, Oh, What a Savory Delight",
+      "description": "Talk to the Golden Cucco",
+      "expected_definition_sha256": "c8d5838486f2c97521f3949d6f8c573ebb2669c30fd41f6f8e185cbd07fa67e0",
+      "mapping_revision": "e05bae3a641345ca1fcb114580f0b8da",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      },
+      "pos": "tests/fixtures/tp-provider/420005-positive.trace",
+      "neg": "tests/fixtures/tp-provider/420005-negative.trace"
+    },
+    {
+      "schema": 1,
+      "detector_id": "kitty-game-cleared",
+      "state_bit": 41,
+      "status": "live-ready",
+      "category": "state",
+      "allow_on_load": true,
+      "allow_on_load_reason": "The persisted save value proves the achievement condition.",
+      "predicate": "event bit F_0749 is set",
+      "evidence": "native:event-bit:F_0749",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/persistent-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/persistent-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 420006,
+      "title": "This Isn't What I Meant When I Said \"Littering Fine\"",
+      "description": "Play hide and seek with the kitties",
+      "expected_definition_sha256": "0f0b9aaac61b2642b529993e5f4fdbe8dd8e24c634dfd244480fdcc13fc05deb",
+      "mapping_revision": "6f6175ce4acea7dab2aa946649dc174c",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "hyrule-castle-treasure-room",
+      "state_bit": 54,
+      "status": "live-ready",
+      "category": "aggregate",
+      "allow_on_load": true,
+      "allow_on_load_reason": "The persisted save value proves the achievement condition.",
+      "predicate": "LV9 save-table tbox IDs encoded from HC area flags 0x0020,0x0010,0x0008,0x0004,0x0180,0x0140,0x0120,0x0108,0x0104,0x0102,0x0101,0x0280,0x0708 are all set",
+      "evidence": "native:save-table:LV9:tbox:HC-treasure-room:13-of-13",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/420007-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/420007-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 420007,
+      "title": "Don't Store Treasures on Earth Where Thieves Steal",
+      "description": "Loot Hyrule Castle's treasure room for all its worth",
+      "expected_definition_sha256": "7feb8b74e094aa7667c723496acbdd1968fd75b6034c080a3a8683f220657f5a",
+      "mapping_revision": "96370ced93db13f276a56eecc4b91882",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "three-heart-goron-mines",
+      "state_bit": 26,
+      "status": "live-ready",
+      "category": "aggregate",
+      "allow_on_load": true,
+      "allow_on_load_reason": "The persisted save value proves the achievement condition.",
+      "predicate": "M_031 and max life == 15 and no Magic Armor and bottles <= 1",
+      "evidence": "native:clear:M_031:max-life:15:no-armor:bottles-lte-1",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/persistent-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/persistent-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 420008,
+      "title": "Shot Through the Heart, And You're to Blame",
+      "description": "Complete the Goron Mines with only 3 Heart Containers and not owning the magic armor no more than one bottle",
+      "expected_definition_sha256": "584b81e96f51a4089bf38f4f909af4a5b89d4d9f9a41323dc620bfadaaca9105",
+      "mapping_revision": "2f3af37a6fc729acdf5a0e481b815efb",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "three-heart-lakebed-temple",
+      "state_bit": 27,
+      "status": "live-ready",
+      "category": "aggregate",
+      "allow_on_load": true,
+      "allow_on_load_reason": "The persisted save value proves the achievement condition.",
+      "predicate": "M_045 and max life == 15 and no Magic Armor and bottles <= 1",
+      "evidence": "native:clear:M_045:max-life:15:no-armor:bottles-lte-1",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/persistent-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/persistent-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 420009,
+      "title": "Your Cheatin' Heart Will Tell On You",
+      "description": "Complete the Lakebed Temple with only 3 Heart Containers and not owning the magic armor no more than one bottle",
+      "expected_definition_sha256": "6efcb6cc13bb7d009adfc03d44aa4441c8456bb231e774452cc61804ad590bcc",
+      "mapping_revision": "dfd42d1eee49ad20619e1dc9402d6892",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "three-heart-arbiters-grounds",
+      "state_bit": 28,
+      "status": "live-ready",
+      "category": "aggregate",
+      "allow_on_load": true,
+      "allow_on_load_reason": "The persisted save value proves the achievement condition.",
+      "predicate": "F_0265 and max life == 15 and no Magic Armor and bottles <= 1",
+      "evidence": "native:clear:F_0265:max-life:15:no-armor:bottles-lte-1",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/persistent-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/persistent-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 420010,
+      "title": "Owner of a Lonely Heart",
+      "description": "Complete the Arbiter's Grounds with only 3 Heart Containers, not owning the magic armor no more than one bottle",
+      "expected_definition_sha256": "2024ef7b1b87cb8ccf76aef63678163de616f8644ab01613d1dd9ae0e2cacd4d",
+      "mapping_revision": "700caeb71fb085dde44938dce3ba3c75",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "three-heart-snowpeak-ruins",
+      "state_bit": 29,
+      "status": "live-ready",
+      "category": "aggregate",
+      "allow_on_load": true,
+      "allow_on_load_reason": "The persisted save value proves the achievement condition.",
+      "predicate": "F_0266 and max life == 15 and no Magic Armor and bottles <= 1",
+      "evidence": "native:clear:F_0266:max-life:15:no-armor:bottles-lte-1",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/persistent-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/persistent-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 420011,
+      "title": "You're Playin' With the Queen of Hearts",
+      "description": "Complete the Snowpeak Ruins with only 3 Heart Containers, not owning the magic armor no more than one bottle",
+      "expected_definition_sha256": "73749ed48f00e7dd85541ac38b1a87dba64e91c8ae85c1eadc0249eef84049c8",
+      "mapping_revision": "71922304363b8f56d8e7ff109f11faa2",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "three-heart-temple-of-time",
+      "state_bit": 30,
+      "status": "live-ready",
+      "category": "aggregate",
+      "allow_on_load": true,
+      "allow_on_load_reason": "The persisted save value proves the achievement condition.",
+      "predicate": "F_0267 and max life == 15 and no Magic Armor and bottles <= 1",
+      "evidence": "native:clear:F_0267:max-life:15:no-armor:bottles-lte-1",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/persistent-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/persistent-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 420012,
+      "title": "Heartbreaker, Dream Maker, Love Taker",
+      "description": "Complete the Temple of Time with only 3 Heart Containers, not owning the magic armor no more than one bottle",
+      "expected_definition_sha256": "1aeebb23a9bec39533bd37bb1c46fed461361469c02b2f54fa676aea9f743339",
+      "mapping_revision": "7135306c75d12cdfdc8636b8e4c90af4",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "three-heart-city-in-the-sky",
+      "state_bit": 31,
+      "status": "live-ready",
+      "category": "aggregate",
+      "allow_on_load": true,
+      "allow_on_load_reason": "The persisted save value proves the achievement condition.",
+      "predicate": "F_0268 and max life == 15 and no Magic Armor and bottles <= 1",
+      "evidence": "native:clear:F_0268:max-life:15:no-armor:bottles-lte-1",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/persistent-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/persistent-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 420013,
+      "title": "Kickstart My Heart",
+      "description": "Complete the City in the Sky with only 3 Heart Containers, not owning the magic armor no more than one bottle",
+      "expected_definition_sha256": "41ff956eed98bb6f2345dc6d8cd3e60b0730c1945f439818f6cdbf633f39022c",
+      "mapping_revision": "57d4579acdf86376b52c3fc4449291fa",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "three-heart-palace-of-twilight",
+      "state_bit": 38,
+      "status": "live-ready",
+      "category": "aggregate",
+      "allow_on_load": true,
+      "allow_on_load_reason": "The persisted save value proves the achievement condition.",
+      "predicate": "F_0570 and max life == 15 and no Magic Armor and bottles <= 1",
+      "evidence": "native:clear:F_0570:max-life:15:no-armor:bottles-lte-1",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/persistent-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/persistent-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 420014,
+      "title": "Total Eclipse of My Heart",
+      "description": "Complete the Palace of Twilight with only 3 Heart Containers, not owning the magic armor no more than one bottle",
+      "expected_definition_sha256": "2ada11aacd4f9d39165878476517f06aca5d15009b51e83037bf69fe61908597",
+      "mapping_revision": "d5d0833c89f94d131f6603ae66eda71e",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "heart-of-gold",
+      "status": "live-ready",
+      "category": "edge",
+      "allow_on_load": false,
+      "predicate": "native:player-proc:GANON_FINISH:false-to-true+max-life:15+no-armor+bottles-lte-1",
+      "evidence": "native:player-proc:GANON_FINISH:Hyrule-Castle-completion:max-life=15:no-armor:bottles<=1",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/420015-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/420015-negative-armor.trace",
+          "tests/fixtures/tp-provider/420015-negative-hearts.trace",
+          "tests/fixtures/tp-provider/420015-negative-bottles.trace",
+          "tests/fixtures/tp-provider/420015-negative-loaded.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 420015,
+      "title": "Heart of Gold",
+      "description": "Complete Hyrule Castle with only 3 Heart Containers, not owning the magic armor no more than one bottle",
+      "expected_definition_sha256": "76fde20a707cdb46bd0d0d4eba3545216a891ef39ac836ac675a4bfb17e2488c",
+      "mapping_revision": "b6fe3ed6278d6ca53e7b052d7a9759c6",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "timed-bulblin",
+      "status": "live-ready",
+      "category": "attempt",
+      "allow_on_load": false,
+      "predicate": "F_SP102 layer0 E3_2005=1 linked E_WB ACT_B_RUN demo_mode0; fresh rider ACTION_KIBA_END within 60000ms",
+      "evidence": "native:F_SP102:layer0:E3_2005=1:E_WB:ACT_B_RUN:ACTION_KIBA_END:60000ms",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/420679-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/420679-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 420679,
+      "title": "This Fight is Boaring",
+      "description": "Chase down King Bulblin in the Eldin Province in under 60 seconds",
+      "expected_definition_sha256": "6b438e5e68d8ff7050d46cca3006df395cdccacfb3a886fa1fd287f4804d3198",
+      "mapping_revision": "2de337b3dcab4740ca29e2d5653087f1",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "bridge-duel",
+      "status": "live-ready",
+      "category": "attempt",
+      "allow_on_load": false,
+      "predicate": "F_SP102 layer4 IKKI=2 linked E_WB; player horse; fresh ACTION_IKKI_END with lap_num exactly 2; typed boarForceGetOff fails",
+      "evidence": "native:F_SP102:layer4:IKKI=2:E_WB:lap_num=2:ACTION_IKKI_END:boarForceGetOff",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/420680-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/420680-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 420680,
+      "title": "A Bridge Too Far",
+      "description": "Defeat King Bulblin at the Bridge of Eldin in only two passes without being knocked off",
+      "expected_definition_sha256": "149c3a223240ed3b4cf6f412f7b56f13e97148e94b01988c4d6559a8bca83b35",
+      "mapping_revision": "f168a5b4a6c4a0eabcf749037af035f1",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "sumo-bo",
+      "status": "live-ready",
+      "category": "attempt",
+      "allow_on_load": false,
+      "predicate": "second sumo match with wrestler type 0; fresh PROC_SUMOU_WIN_LOSE terminal; grab 0x15 fails",
+      "evidence": "native:daAlink_c:PROC_SUMOU_*:mCargoCarryAcKeep:getWrestlerType=0:mProcVar3.field_0x300e=0x15:event:F_0471",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/420681-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/420681-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 420681,
+      "title": "This Does Not Bo'd Well",
+      "description": "Defeat Mayor Bo in the second Sumo Wrestlin' match without being grabbed",
+      "expected_definition_sha256": "f529c4bff689cf25641adccabb3c3b35e94b64d2d41997cbd0d29c6294993548",
+      "mapping_revision": "8805d6565f1d252a4dcedc9619454a86",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "rolling-gorons-seven",
+      "status": "live-ready",
+      "category": "event",
+      "allow_on_load": false,
+      "predicate": "in F_SP109, count seven distinct mode-1 daObj_GrA_c actor IDs whose checkThrow() returns true; retain progress across actor-absent gaps",
+      "evidence": "native:F_SP109:daObj_GrA_c:fpcNm_OBJ_GRA_e:mMode@0x0A7E=1:checkThrow:field_0xa48@0x0A48-bit1-or-bit2",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/420682-positive-gap.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/420682-negative-duplicate.trace",
+          "tests/fixtures/tp-provider/420682-negative-scene-loss.trace",
+          "tests/fixtures/tp-provider/420682-negative-load.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 420682,
+      "title": "Just Roll With It",
+      "description": "Successfully toss all 7 rolling Gorons during your ascent up Death Mountain",
+      "expected_definition_sha256": "4fb17cae58d881135e7856f0563fb9af4771d903defae2ed4841c709ed328196",
+      "mapping_revision": "15cc7e08be06c62cbe59b09f49547328",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "sumo-goron",
+      "status": "live-ready",
+      "category": "attempt",
+      "allow_on_load": false,
+      "predicate": "second sumo match with wrestler type nonzero; fresh win terminal; grab 0x15 fails",
+      "evidence": "native:daAlink_c:PROC_SUMOU_WIN_LOSE:mCargoCarryAcKeep:getWrestlerType!=0:mProcVar3.field_0x300e=0x15:event:F_0062",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/420683-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/420683-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 420683,
+      "title": "You Want Sumo This?",
+      "description": "Defeat Gor Coron in Sumo Wrestlin' without being grabbed",
+      "expected_definition_sha256": "fced0deaae567ae27a76d0dcbe96b38a480e6e30a665ff53e9e24e1827018682",
+      "mapping_revision": "458f54935cde87da206136797127dde5",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "fyrus-three-arrows",
+      "status": "live-ready",
+      "category": "boss-attempt",
+      "allow_on_load": false,
+      "predicate": "fresh e_fm_class/fpcNm_E_FM_e attempt counts exactly three player arrow wait-to-shoot transitions; rising ACTION_END=12 completes without damage or Magic Armor",
+      "evidence": "native:e_fm_class:fpcNm_E_FM_e:mAction@0x07A2=ACTION_END(12):mMode@0x07A4:daAlink_c::checkUpperItemActionBow:daArrow_c:param0-to-1-or-2:count=3",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/420684-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/420684-negative-damage.trace",
+          "tests/fixtures/tp-provider/420684-negative-armor.trace",
+          "tests/fixtures/tp-provider/420684-negative-two-arrows.trace",
+          "tests/fixtures/tp-provider/420684-negative-four-arrows.trace",
+          "tests/fixtures/tp-provider/420684-negative-load.trace",
+          "tests/fixtures/tp-provider/420684-negative-actor-loss.trace",
+          "tests/fixtures/tp-provider/420684-negative-terminal-same-frame.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 420684,
+      "title": "You Can't Fyrus!",
+      "description": "Defeat Fyrus without taking damage and only firing 3 arrows",
+      "expected_definition_sha256": "67df5e0457f5a5bf8484083c3bb55aa70c07f6e2260284d33db6063e8540d661",
+      "mapping_revision": "3918d0d9e5e118e86bdfd9ce26638b2e",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "bridge-bulblin",
+      "status": "live-ready",
+      "category": "attempt",
+      "allow_on_load": false,
+      "predicate": "F_SP123 E_WB ACT_B_IKKI2; north commit is z < -14500; fresh terminal event F_0062",
+      "evidence": "native:F_SP123:E_WB:ACT_B_IKKI2:d_a_e_wb.cpp:3902:player.z<-14500:event:F_0062",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/420685-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/420685-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 420685,
+      "title": "Water under the Bridge",
+      "description": "Defeat King Bulblin at the Great Bridge of Hylia without letting him reach the north side of the bridge",
+      "expected_definition_sha256": "5ce67ef23daf5c08e30d5f9a352def27abd5f1d567964316757671e282f26b6e",
+      "mapping_revision": "fdcb6d3c7a3644db7a0d7c44c44699ab",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "wagon-clean-route",
+      "status": "live-ready",
+      "category": "boss-attempt",
+      "allow_on_load": false,
+      "predicate": "F_SP123 daNpcCoach_c route mode-2 rising arms; fire child count, total damage, switch 0x37, or game over fail; configured mChPath Arg3 switch rising completes",
+      "evidence": "native:F_SP123:daNpcCoach_c:fpcNm_NPC_COACH_e:mChPath@0x2468:Arg2=2:Arg3-switch:field_0x24c0:mTotalDmgRecv@0x24C4:switch0x37",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/420686-positive-route-rise.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/420686-negative-fire.trace",
+          "tests/fixtures/tp-provider/420686-negative-damage.trace",
+          "tests/fixtures/tp-provider/420686-negative-switch.trace",
+          "tests/fixtures/tp-provider/420686-negative-game-over.trace",
+          "tests/fixtures/tp-provider/420686-negative-load.trace",
+          "tests/fixtures/tp-provider/420686-negative-actor-loss.trace",
+          "tests/fixtures/tp-provider/420686-negative-terminal-same-frame.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 420686,
+      "title": "Jump on the Bandwagon",
+      "description": "Get the Zora boy to Kakariko Village without letting the wagon get set on fire",
+      "expected_definition_sha256": "f65c8892597b51f9eae904f775e666b01a71746721e875084d98291f8a6b5795",
+      "mapping_revision": "725db7fd2c2076ed7345dac0a5376ea4",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "skull-kid-puppets-100",
+      "status": "live-ready",
+      "category": "event",
+      "allow_on_load": false,
+      "predicate": "in F_SP117 with daE_PM_c mStage=4 and mPuppetDelete=0, count 100 distinct daE_FS_c IDs entering ACT_END with combat health clamped to exactly zero",
+      "evidence": "native:F_SP117:daE_PM_c:fpcNm_E_PM_e:mStage@0x061A=4:mPuppetDelete@0x0614=0:daE_FS_c:fpcNm_E_FS_e:mAction@0x067E=ACT_END:health=0",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/420687-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/420687-negative-stage1-action6.trace",
+          "tests/fixtures/tp-provider/420687-negative-forced-cleanup.trace",
+          "tests/fixtures/tp-provider/420687-negative-scene-loss.trace",
+          "tests/fixtures/tp-provider/420687-negative-load.trace",
+          "tests/fixtures/tp-provider/420687-negative-duplicate.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 420687,
+      "title": "On Geno's Side",
+      "description": "Kill 100 of the Skull Kid's puppets without leaving the Sacred Grove",
+      "expected_definition_sha256": "a33181b4fd5e22e40367810273e3d0bfdededbf2b8b07d8d283036a7d92a0074",
+      "mapping_revision": "256895a33bd099070a49df2f68803c52",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "stone-puzzle-12",
+      "status": "live-ready",
+      "category": "event",
+      "allow_on_load": false,
+      "predicate": "F_SP117 daObj_Sekizoa_c puzzle before evt bit 0xEB; count per-actor jump cycles entering mJump 1/2 then 5; evt bit rising completes only at exactly 12",
+      "evidence": "native:F_SP117:daObj_Sekizoa_c:fpcNm_OBJ_SEKIZOA_e:mJump@0x1174:1-or-2-to-5:daNpcT-evt-bit-0xEB:exactly-12",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/420688-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/420688-negative-11.trace",
+          "tests/fixtures/tp-provider/420688-negative-13.trace",
+          "tests/fixtures/tp-provider/420688-negative-repeated-5.trace",
+          "tests/fixtures/tp-provider/420688-negative-load.trace",
+          "tests/fixtures/tp-provider/420688-negative-actor-recreation.trace",
+          "tests/fixtures/tp-provider/420688-negative-terminal-same-frame.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 420688,
+      "title": "Statue of Limitations",
+      "description": "Complete the Sacred Grove puzzle in 12 moves",
+      "expected_definition_sha256": "de5dae3d5d83dc699d416a2c405bcb5291d1115a16b689423d68a00827cbbed3",
+      "mapping_revision": "a3b46736a7538c64514883f632067e05",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "fortress-bulblin-clean",
+      "status": "live-ready",
+      "category": "boss-attempt",
+      "allow_on_load": false,
+      "predicate": "fresh on-foot e_rd_class/fpcNm_E_RD_e in F_SP118 room1 with ACTOR_SET_NONE=0; rising ACTION_DAMAGE=21 with health<=0 completes without damage or Magic Armor",
+      "evidence": "native:F_SP118:room1:e_rd_class:fpcNm_E_RD_e:wb_check-on-foot:actor_set@0x129A=0:action@0x0972=ACTION_DAMAGE(21):health<=0",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/420689-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/420689-negative-damage.trace",
+          "tests/fixtures/tp-provider/420689-negative-armor.trace",
+          "tests/fixtures/tp-provider/420689-negative-wrong-actor-set.trace",
+          "tests/fixtures/tp-provider/420689-negative-load.trace",
+          "tests/fixtures/tp-provider/420689-negative-actor-loss.trace",
+          "tests/fixtures/tp-provider/420689-negative-terminal-same-frame.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 420689,
+      "title": "It's Not Easy Being Green",
+      "description": "Defeat King Bulblin in the Bulblin Fortress without taking damage or using the Magic Armor",
+      "expected_definition_sha256": "251dc4825f0f30f119abe3bdd94b87adf1bfa3de51cee7fde327262c7dbb9e5a",
+      "mapping_revision": "3bd40c1cb2dc2ee51fa6f7847b66d708",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "power-of-gold",
+      "status": "live-ready",
+      "category": "edge",
+      "allow_on_load": false,
+      "predicate": "native:player-proc:GANON_FINISH:false-to-true+equipped-armor+rupees=0",
+      "evidence": "native:player-proc:GANON_FINISH:magic-armor-equipped:rupees=0",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/420690-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/420690-negative-rupees.trace",
+          "tests/fixtures/tp-provider/420690-negative-armor.trace",
+          "tests/fixtures/tp-provider/420690-negative-loaded.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 420690,
+      "title": "The Power of Gold",
+      "description": "Defeat Dark Lord Ganondorf wearing the Magic Armor and having no Rupees",
+      "expected_definition_sha256": "996c3be08be9f52119ea8c520175629a564631e04458712d841b79c5c065a519",
+      "mapping_revision": "ca5928a26ecd3fff524f85840d2263e9",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "ganondorf-duel-clean",
+      "status": "live-ready",
+      "category": "attempt",
+      "allow_on_load": false,
+      "predicate": "Final Ganondorf duel completes without life loss or Magic Armor",
+      "evidence": "native:ganondorf-duel:no-life-loss:no-magic-armor",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/421546-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/421546-negative-damage.trace",
+          "tests/fixtures/tp-provider/421546-negative-armor.trace",
+          "tests/fixtures/tp-provider/421546-negative-abandon.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 421546,
+      "title": "Duel of Warriors",
+      "description": "Defeat Dark Lord Ganondorf without taking damage or using the Magic Armor",
+      "expected_definition_sha256": "5b39b281f5d5661b03d252c2a04b77559cd00b8849f4fc3d7b61fa9972051899",
+      "mapping_revision": "09116964a277d9afb7a9fed63a20b0a7",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "aeralfos-city-clean",
+      "status": "live-ready",
+      "category": "boss-attempt",
+      "allow_on_load": false,
+      "predicate": "fresh D_MN07B daB_GG_c/fpcNm_B_GG_e TYPE_L7_MBOSS=0 attempt; rising ACTION_GROUND=1 SUBACT_DEATH=4 with health<=0 completes without damage or Magic Armor",
+      "evidence": "native:D_MN07B:daB_GG_c:fpcNm_B_GG_e:mType@0x0690=TYPE_L7_MBOSS(0):mAction@0x05C5=ACTION_GROUND(1):mSubAction@0x05C6=SUBACT_DEATH(4):health<=0",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/421547-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/421547-negative-damage.trace",
+          "tests/fixtures/tp-provider/421547-negative-armor.trace",
+          "tests/fixtures/tp-provider/421547-negative-wrong-type.trace",
+          "tests/fixtures/tp-provider/421547-negative-load.trace",
+          "tests/fixtures/tp-provider/421547-negative-actor-loss.trace",
+          "tests/fixtures/tp-provider/421547-negative-terminal-same-frame.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 421547,
+      "title": "You're Grounded",
+      "description": "Defeat the Aeralfos in the City in the Sky without taking damage or using the Magic Armor",
+      "expected_definition_sha256": "a7bdc13a90df267b8ccaa11acbf406990a8f80d2f1609d8c04cc2dd7fad1d15c",
+      "mapping_revision": "c266ec44d32606f8a087a3da60a7e3e2",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "skull-kid-first-220s",
+      "status": "live-ready",
+      "category": "boss-attempt",
+      "allow_on_load": false,
+      "predicate": "F_SP117 daE_PM_c mStage=4 first encounter rising arms; unpaused monotonic elapsed <=220000ms; rising ACT_DEATH=5 completes",
+      "evidence": "native:F_SP117:daE_PM_c:fpcNm_E_PM_e:mStage@0x061A=4:mSecondEncounter@0x06D8=0:mAction@0x0610=ACT_DEATH(5):monotonic<=220000ms",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/421645-positive-boundary.trace",
+          "tests/fixtures/tp-provider/421645-positive-paused.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/421645-negative-over.trace",
+          "tests/fixtures/tp-provider/421645-negative-load.trace",
+          "tests/fixtures/tp-provider/421645-negative-scene-loss.trace",
+          "tests/fixtures/tp-provider/421645-negative-stage1-action6.trace",
+          "tests/fixtures/tp-provider/421645-negative-terminal-same-frame.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 421645,
+      "title": "You've Suffered a Terrible Fate, Haven't You?",
+      "description": "Chase down the Skull Kid for the first time in under 3 minutes and 40 seconds",
+      "expected_definition_sha256": "c2f718fbf0257f74231def4d95b4a70f3722ae456bbfea524d9b13cd6d474d82",
+      "mapping_revision": "29f6cc770921733759d0f41108734463",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "skull-kid-second-230s",
+      "status": "live-ready",
+      "category": "boss-attempt",
+      "allow_on_load": false,
+      "predicate": "F_SP117 daE_PM_c mStage=4 second encounter rising arms; unpaused monotonic elapsed <=230000ms; rising ACT_DEATH=5 completes",
+      "evidence": "native:F_SP117:daE_PM_c:fpcNm_E_PM_e:mStage@0x061A=4:mSecondEncounter@0x06D8=1:mAction@0x0610=ACT_DEATH(5):monotonic<=230000ms",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/421793-positive-boundary.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/421793-negative-over.trace",
+          "tests/fixtures/tp-provider/421793-negative-load.trace",
+          "tests/fixtures/tp-provider/421793-negative-scene-loss.trace",
+          "tests/fixtures/tp-provider/421793-negative-stage1-action6.trace",
+          "tests/fixtures/tp-provider/421793-negative-terminal-same-frame.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 421793,
+      "title": "You Hadn't Forgotten About Me?",
+      "description": "Chase down the Skull Kid for the second time in under 3 minutes and 50 seconds",
+      "expected_definition_sha256": "517b7f15c8058c80d398615aab0c96e8930aa08c6b0cc6a4bd4a9b2144045f30",
+      "mapping_revision": "adc8a2f1c6601912361d2e9c67e638d0",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "all-fish-registered",
+      "state_bit": 16,
+      "status": "live-ready",
+      "category": "aggregate",
+      "allow_on_load": true,
+      "allow_on_load_reason": "The persisted save value proves the achievement condition.",
+      "predicate": "dComIfGs_getFishNum(0..5) are all nonzero",
+      "evidence": "native:save:fish-journal:6-of-6",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/persistent-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/persistent-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 421913,
+      "title": "You're Fintastic",
+      "description": "Register all six fish types in the fish journal at least once!",
+      "expected_definition_sha256": "b8be5f2b03f5af29c403f2c5449dc2773043f5d3b8beb9f8d9755aa72b058216",
+      "mapping_revision": "fba6cbba25c8faa28c907f9ed22c3e50",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "record-bass",
+      "status": "live-ready",
+      "category": "edge",
+      "allow_on_load": false,
+      "predicate": "Hena + fish catch flow edge + mKind2=Bass + field_0x14c0 record flag",
+      "evidence": "native:fishing-record:Hena:kind=Bass:flow-edge",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/421917-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/421917-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 421917,
+      "title": "Back to Bassics",
+      "description": "Catch a record-breaking Hyrule Bass while Hena is in the boat with you",
+      "expected_definition_sha256": "c64eff8c08dde25134acb22303ecc4b0c336afb6ad4bc35907bc2a56375723f5",
+      "mapping_revision": "4d3cd0863dc90f85cdef9213da256c2a",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "record-catfish",
+      "status": "live-ready",
+      "category": "edge",
+      "allow_on_load": false,
+      "predicate": "Hena + fish catch flow edge + mKind2=Catfish + field_0x14c0 record flag",
+      "evidence": "native:fishing-record:Hena:kind=Catfish:flow-edge",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/421918-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/421918-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 421918,
+      "title": "A Purrfect Catch",
+      "description": "Catch a record-breaking Ordon Catfish while Hena is in the boat with you",
+      "expected_definition_sha256": "4e5d25b6a8356ec5114ea9e3bba6ac1248a46284d8bb771e2012baae31d06d63",
+      "mapping_revision": "423adb660cc2dc0a9a75c651e7016ef3",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "record-pike",
+      "status": "live-ready",
+      "category": "edge",
+      "allow_on_load": false,
+      "predicate": "Hena + fish catch flow edge + mKind2=Pike + field_0x14c0 record flag",
+      "evidence": "native:fishing-record:Hena:kind=Pike:flow-edge",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/421919-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/421919-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 421919,
+      "title": "A Popular Place to Roast",
+      "description": "Catch a record-breaking Hylian Pike while Hena is in the boat with you",
+      "expected_definition_sha256": "e5cf1e1dc89670b971c58b1edc2e3b65aebd6f0d60b2bc02a926ef382c7d21e5",
+      "mapping_revision": "e2f6d4aa0495e4cb3808155d4c14d59b",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "record-loach",
+      "status": "live-ready",
+      "category": "edge",
+      "allow_on_load": false,
+      "predicate": "Hena + fish catch flow edge + mKind2=Loach + field_0x14c0 record flag",
+      "evidence": "native:fishing-record:Hena:kind=Loach:flow-edge",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/421920-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/421920-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 421920,
+      "title": "The Bowfin's Cousin",
+      "description": "Catch a record-breaking Hylian Loach while Hena is in the boat with you",
+      "expected_definition_sha256": "f59889b8568fbef650e6b08236f58300c40370598b14cb1462f54a5e782aa8d7",
+      "mapping_revision": "e217c62dc63dafcca1b47cd89ad24f70",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "loach-released",
+      "status": "live-ready",
+      "category": "edge",
+      "allow_on_load": false,
+      "predicate": "Hena + Loach catch flow edge followed by msg_flow_state 1->2 with cursor != 0",
+      "evidence": "native:fishing-release:Hena:kind=Loach:cursor-nonzero",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/422209-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/422209-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 422209,
+      "title": "The Loach-less Monster",
+      "description": "Catch a Hylian Loach while Hena is in the boat with you... then let it go",
+      "expected_definition_sha256": "2ff6d30e4c1bc1789fd3174af72ce451685871afe9f2dab48333623593c668d7",
+      "mapping_revision": "8f60dcb7e6036bb3a9cef1b636b6edec",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "lure-heart",
+      "status": "live-ready",
+      "category": "edge",
+      "allow_on_load": false,
+      "predicate": "Hena + ACTION_LURE_HEART edge with flow 0x2DB",
+      "evidence": "native:fishing-action:ACTION_LURE_HEART:Hena:flow=0x2DB",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/422210-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/422210-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 422210,
+      "title": "My Heart Will Go On",
+      "description": "Catch the Piece of Heart while Hena is in the boat with you",
+      "expected_definition_sha256": "aeafa919a884f636e4795f8893b35ac897e8cc65ddb17a20a82bcace4913fc1e",
+      "mapping_revision": "7e77924ce93eeec959d6c5c50cff6080",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "catch-skullfish",
+      "status": "live-ready",
+      "category": "edge",
+      "allow_on_load": false,
+      "predicate": "the fishing rod catch message begins with caught type MG_CATCH_SG",
+      "evidence": "native:fishing-catch:MG_CATCH_SG",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/fishing-catches-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/fishing-catches-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 422212,
+      "title": "I Call It the Wonderboner! My Wife Would Like That!",
+      "description": "Catch a skullfish",
+      "expected_definition_sha256": "35dc7e3483df38a274f5a201d3a0a7e587ac6ddf33687f00fc68d4eb74a4ebed",
+      "mapping_revision": "50c2d2479bc0a07fb2cf1e41d5f616ca",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "goats-stopped-twice",
+      "state_bit": 51,
+      "status": "live-ready",
+      "category": "aggregate",
+      "allow_on_load": true,
+      "allow_on_load_reason": "The persisted save value proves the achievement condition.",
+      "predicate": "event bits 178 and F_0587 are set",
+      "evidence": "native:event-bits:178:F_0587",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/persistent-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/persistent-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 422640,
+      "title": "Link Is the GOAT!",
+      "description": "Stop the goats from escaping twice",
+      "expected_definition_sha256": "9e864f1a952372b4b47fa324b38449e1469ff3dfaf965b6d484abfc1e170bdd2",
+      "mapping_revision": "0d4f6e1e1d1a03d49a331cc5d46e7b6b",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "talked-to-epona",
+      "state_bit": 39,
+      "status": "live-ready",
+      "category": "state",
+      "allow_on_load": true,
+      "allow_on_load_reason": "The persisted save value proves the achievement condition.",
+      "predicate": "event bit F_0777 is set",
+      "evidence": "native:event-bit:F_0777",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/persistent-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/persistent-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 422641,
+      "title": "Go Right to the Source and Ask the Horse",
+      "description": "Talk to Epona",
+      "expected_definition_sha256": "841f5b32f7763a0c5f9bd6aae591826c7a93f5aa969cacd364293861e400b8c3",
+      "mapping_revision": "84ea53acdfb3c7a66ea8c19a3c30191b",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "goat-herding-under-one-minute",
+      "status": "live-ready",
+      "category": "timed-score",
+      "allow_on_load": false,
+      "predicate": "F_SP00 goat counter reaches 20 of 20 while the meter timer is between 1 and 60000 ms",
+      "evidence": "native:stage:F_SP00+meter:goat-count-and-time",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/422648-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/422648-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 422648,
+      "title": "You Herd Me!",
+      "description": "Finish the Goat Herding mini-game in under 1 minute",
+      "expected_definition_sha256": "d21f16ef798a333ec6bf73d2dc9f203df43546368ad4ca58529e52f0be84b078",
+      "mapping_revision": "7764826216000bfc332ea52aa0736d5b",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "cuccos",
+      "status": "live-ready",
+      "category": "edge",
+      "allow_on_load": false,
+      "predicate": "RACA TYPE_0 present; false-to-true temp bit 72",
+      "evidence": "native:fpcNm_NPC_RACA_e:param=TYPE_0:dSv_event_tmp_flag_c:T_0072=0x0840",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/422650-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/422650-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 422650,
+      "title": "Where'd All My Cuccos Go?",
+      "description": "Well, I guess you'll have to learn how to fly on your own partner!",
+      "expected_definition_sha256": "40482a3ab2299e546ba6349d80d97de51eac9a992c70119c42dd9f1104e3347b",
+      "mapping_revision": "5fc388e30f98cdef395ca4c7a0cfea94",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "catch-bombfish",
+      "status": "live-ready",
+      "category": "edge",
+      "allow_on_load": false,
+      "predicate": "the fishing rod catch message begins with caught type MG_CATCH_BB",
+      "evidence": "native:fishing-catch:MG_CATCH_BB",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/fishing-catches-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/fishing-catches-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 422668,
+      "title": "Fugu",
+      "description": "Catch a Bombfish",
+      "expected_definition_sha256": "aed4abe3977c96218466cd5cffea07ee1a4f99cb867e4f337f52a37858e524d8",
+      "mapping_revision": "e1e62ebc2511c4d3a329a94c1c23411a",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "second-boot",
+      "status": "live-ready",
+      "category": "edge",
+      "allow_on_load": false,
+      "predicate": "second MG_CATCH_BT edge in current provider runtime session",
+      "evidence": "native:fishing-catch:MG_CATCH_BT:count=2:session",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/422669-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/422669-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 422669,
+      "title": "Fashion Eye Catcher",
+      "description": "Catch a useless boot for the second time",
+      "expected_definition_sha256": "20e28b88323fe9acbdf035b60220d892ca6efe2d24e87d79fdf228d0c0a4d3b8",
+      "mapping_revision": "efe595a4ccf58f9d26621bcba89da4ce",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "catch-rupee-bag",
+      "status": "live-ready",
+      "category": "edge",
+      "allow_on_load": false,
+      "predicate": "the fishing rod catch message begins with caught type MG_CATCH_LH",
+      "evidence": "native:fishing-catch:MG_CATCH_LH",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/fishing-catches-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/fishing-catches-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 422670,
+      "title": "Money Money Money!",
+      "description": "Catch a bag of Rupees",
+      "expected_definition_sha256": "c055432bff35d93446b01468affdd73ee269cfacdac416f72a5ecea9204760ab",
+      "mapping_revision": "c7da63751935b20745104cfe6a5bf7bb",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "master-sword-owned",
+      "state_bit": 17,
+      "status": "live-ready",
+      "category": "state",
+      "allow_on_load": true,
+      "allow_on_load_reason": "The persisted save value proves the achievement condition.",
+      "predicate": "dComIfGs_isCollectSword(COLLECT_MASTER_SWORD)",
+      "evidence": "native:save:master-sword",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/persistent-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/persistent-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 422671,
+      "title": "Evil's Bane",
+      "description": "Obtain the Master Sword",
+      "expected_definition_sha256": "467ecd1320a58fb571123e530b40c623495aacbbfab9711f6cae62fddfd5d804",
+      "mapping_revision": "1e756c45a637eb4ea570c84e1a8ac226",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "colin-rescued",
+      "state_bit": 40,
+      "status": "live-ready",
+      "category": "state",
+      "allow_on_load": true,
+      "allow_on_load_reason": "The persisted save value proves the achievement condition.",
+      "predicate": "event bit M_024 is set",
+      "evidence": "native:event-bit:M_024",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/persistent-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/persistent-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 422672,
+      "title": "Without Fear, There Can Be No Courage",
+      "description": "Rescue Colin from the Bulblin King",
+      "expected_definition_sha256": "2f84cd3afee05f7ceb57ea9c6ed3218fe61600c1892685f91d345afbbb0a78a2",
+      "mapping_revision": "6da9e10ce471622a00a2f27db97f2805",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "catch-empty-can",
+      "status": "live-ready",
+      "category": "edge",
+      "allow_on_load": false,
+      "predicate": "the fishing rod catch message begins with caught type MG_CATCH_KN",
+      "evidence": "native:fishing-catch:MG_CATCH_KN",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/fishing-catches-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/fishing-catches-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 422674,
+      "title": "Rustbucket Supreme",
+      "description": "Catch an empty can",
+      "expected_definition_sha256": "0193f585ae647a3ff34d658718cb57ad84b3e1763d72972835963c2c25b77db9",
+      "mapping_revision": "7bac457499c41f8f5536726f0e7137b1",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "catch-twig",
+      "status": "live-ready",
+      "category": "edge",
+      "allow_on_load": false,
+      "predicate": "the fishing rod catch message begins with caught type MG_CATCH_ED",
+      "evidence": "native:fishing-catch:MG_CATCH_ED",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/fishing-catches-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/fishing-catches-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 422675,
+      "title": "Stickless Whisper",
+      "description": "Catch a twig",
+      "expected_definition_sha256": "599c79b45e1cf6729e2a62bf864bc6a781da883eecfd9c7987f39d65228200cd",
+      "mapping_revision": "726577106775655162f00fe352355629",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "catch-wheel",
+      "status": "live-ready",
+      "category": "edge",
+      "allow_on_load": false,
+      "predicate": "the fishing rod catch message begins with caught type MG_CATCH_SY",
+      "evidence": "native:fishing-catch:MG_CATCH_SY",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/fishing-catches-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/fishing-catches-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 422676,
+      "title": "Hey... Momma Rock Me",
+      "description": "Catch a wheel while fishing",
+      "expected_definition_sha256": "f224aba532ad3e32911b1d5791044c127e3799b1e40d96483cb9c186c1cf9409",
+      "mapping_revision": "3c4f744a608dab7cd8a5502c8581b010",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    },
+    {
+      "schema": 1,
+      "detector_id": "hena-ejection",
+      "status": "live-ready",
+      "category": "edge",
+      "allow_on_load": false,
+      "predicate": "npc_henna_class at fpcNm_NPC_HENNA_e has cam_mode==11, field_0x5be==2, field_0x7b7>=4",
+      "evidence": "native:actor:npc_henna_class:fpcNm_NPC_HENNA_e:cam_mode=11:field_0x5be=2:field_0x7b7>=4:false-to-true",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/422705-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/422705-negative.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 422705,
+      "title": "Well ExCUUUUUSE Me, Princess!",
+      "description": "Get yourself thrown out of Hena's fishing hut",
+      "expected_definition_sha256": "80d356382a409d72cfcf11cc18bb590463f1858f3f2dc69fc5d18aafb36c28be",
+      "mapping_revision": "a99874f8401b771650decf9de88d0f05",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      },
+      "pos": "tests/fixtures/tp-provider/422705-positive.trace",
+      "neg": "tests/fixtures/tp-provider/422705-negative.trace"
+    },
+    {
+      "schema": 1,
+      "detector_id": "pumpkin-regrown",
+      "status": "live-ready",
+      "category": "event",
+      "allow_on_load": false,
+      "predicate": "typed post-hook daObj_Pumpkin_c::crash then poll same type-0 actor scale zero->positive",
+      "evidence": "native:actor:daObj_Pumpkin_c:fpcNm_OBJ_PUMPKIN_e:d_a_obj_pumpkin.cpp::crash:public actor scale zero-to-positive",
+      "validation": {
+        "positive_traces": [
+          "tests/fixtures/tp-provider/449436-positive.trace"
+        ],
+        "negative_traces": [
+          "tests/fixtures/tp-provider/449436-negative-type.trace",
+          "tests/fixtures/tp-provider/449436-negative-actor-loss.trace",
+          "tests/fixtures/tp-provider/449436-negative-loaded.trace"
+        ],
+        "device_cases": [
+          "thor-provider-v0.26.0-load-smoke"
+        ]
+      },
+      "achievement_id": 449436,
+      "title": "Pump up the King!",
+      "description": "Regrow some Ordon Pumpkin.",
+      "expected_definition_sha256": "674671a2331c3157167bab84318c76553b8adba5821553266ccf0ba3275e8e5c",
+      "mapping_revision": "fa80c8c44cc177f7de3c875b779a61f1",
+      "activation": {
+        "game_id": 3934,
+        "game_hashes": [
+          "0d02d0c796d09d6df9109ffba0dca877"
+        ]
+      }
+    }
+  ]
+}

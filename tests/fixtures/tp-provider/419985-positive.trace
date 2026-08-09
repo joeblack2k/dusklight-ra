@@ -1,0 +1,3 @@
+# Puppy actor is not carried on load, then do_class enters ACT_CARRY.
+1 1 0 0 0 0 0 20 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+1 0 0 0 0 0 0 20 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0

@@ -1,0 +1,7 @@
+{
+  "id": "dev.dusklight.ra.core.test-transport",
+  "name": "RA Core Test Transport",
+  "version": "0.1.0",
+  "author": "Dusklight",
+  "description": "Development-only offline RetroAchievements transport scenarios"
+}

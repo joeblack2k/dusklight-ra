@@ -1,6 +1,11 @@
 cmake_minimum_required(VERSION 3.25)
 project(ra_core_runtime_shell LANGUAGES C CXX)
 
+option(RA_ENABLE_FAKE_TRANSPORT "Build the development-only RA fake transport" OFF)
+if(RA_ENABLE_FAKE_TRANSPORT AND CMAKE_BUILD_TYPE STREQUAL "Release")
+    message(FATAL_ERROR "RA_ENABLE_FAKE_TRANSPORT is forbidden in Release builds")
+endif()
+
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)
@@ -14,14 +19,33 @@ get_filename_component(DUSK_DIR "${DUSK_DIR}" ABSOLUTE)
 get_filename_component(DUSK_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABSOLUTE)
 set(RCHEEVOS_ROOT "${DUSK_ROOT}/third_party/rcheevos" CACHE PATH "Pinned rcheevos source root")
 
-if(NOT EXISTS "${DUSK_DIR}/include/mods/svc/host.h" OR
-   NOT EXISTS "${DUSK_DIR}/include/mods/svc/disc.h" OR
+if(EXISTS "${DUSK_DIR}/sdk/include/mods/api.h")
+    set(RA_DUSK_MODERN_SDK ON)
+    set(DUSK_SDK_DIR "${DUSK_DIR}/sdk")
+    set(DUSK_SDK_INCLUDE_DIR "${DUSK_SDK_DIR}/include")
+    add_subdirectory("${DUSK_SDK_DIR}" "${CMAKE_BINARY_DIR}/dusklight-sdk" EXCLUDE_FROM_ALL)
+else()
+    set(RA_DUSK_MODERN_SDK OFF)
+    set(DUSK_SDK_DIR "${DUSK_DIR}")
+    set(DUSK_SDK_INCLUDE_DIR "${DUSK_DIR}/include")
+    include("${DUSK_DIR}/cmake/GameABIConfig.cmake")
+    include("${DUSK_DIR}/cmake/ModSDK.cmake")
+endif()
+
+if(RA_DUSK_MODERN_SDK)
+    set(CMAKE_CXX_STANDARD 20)
+    set(CMAKE_CXX_STANDARD_REQUIRED ON)
+    set(CMAKE_CXX_EXTENSIONS OFF)
+endif()
+
+if(NOT EXISTS "${DUSK_SDK_INCLUDE_DIR}/mods/api.h" OR
    NOT EXISTS "${RCHEEVOS_ROOT}/include/rc_hash.h")
     message(FATAL_ERROR "ra-core requires the local pinned Dusklight services and rcheevos")
 endif()
 
-include("${DUSK_DIR}/cmake/GameABIConfig.cmake")
-include("${DUSK_DIR}/cmake/ModSDK.cmake")
+# Keep the small compatibility ABI headers visible to every static subtarget as well as the
+# packaged mods. The directory order lets them include the host SDK's native header when present.
+include_directories(BEFORE "${CMAKE_CURRENT_SOURCE_DIR}/include" "${DUSK_SDK_INCLUDE_DIR}")
 
 function(ra_core_restricted_target target_name)
     target_compile_options(${target_name} PRIVATE
@@ -116,6 +140,14 @@ add_library(rcheevos_catalog_protocol STATIC
     "${RCHEEVOS_ROOT}/src/rc_util.c"
     "${RCHEEVOS_ROOT}/src/rhash/md5.c"
     "${RCHEEVOS_ROOT}/src/rcheevos/format.c"
+    "${RCHEEVOS_ROOT}/src/rcheevos/alloc.c"
+    "${RCHEEVOS_ROOT}/src/rcheevos/condition.c"
+    "${RCHEEVOS_ROOT}/src/rcheevos/condset.c"
+    "${RCHEEVOS_ROOT}/src/rcheevos/memref.c"
+    "${RCHEEVOS_ROOT}/src/rcheevos/operand.c"
+    "${RCHEEVOS_ROOT}/src/rcheevos/runtime.c"
+    "${RCHEEVOS_ROOT}/src/rcheevos/trigger.c"
+    "${RCHEEVOS_ROOT}/src/rcheevos/value.c"
     "${RCHEEVOS_ROOT}/src/rapi/rc_api_common.c"
     "${RCHEEVOS_ROOT}/src/rapi/rc_api_runtime.c"
 )
@@ -127,6 +159,7 @@ target_include_directories(rcheevos_catalog_protocol PRIVATE
 ra_core_restricted_target(rcheevos_catalog_protocol)
 
 add_library(ra_core_catalog_protocol STATIC
+    mods/ra_core/src/definition_identity.cpp
     mods/ra_core/src/sha256.cpp
     mods/ra_core/src/mapping_definition_gate.cpp
     mods/ra_core/src/protocol/raw_catalog_enums.cpp
@@ -137,6 +170,7 @@ target_include_directories(ra_core_catalog_protocol PRIVATE
     "${DUSK_DIR}/include"
     "${RCHEEVOS_ROOT}/include"
     "${RCHEEVOS_ROOT}/src"
+    "${RCHEEVOS_ROOT}/src/rhash"
     "${RCHEEVOS_ROOT}/src/rapi"
 )
 target_link_libraries(ra_core_catalog_protocol PUBLIC
@@ -227,6 +261,9 @@ ra_core_restricted_target(ra_core_logical_disc)
 
 add_subdirectory(mods/ra_core)
 add_subdirectory(mods/tp_gz2e01_ra)
+if(RA_ENABLE_FAKE_TRANSPORT)
+    add_subdirectory(mods/ra_core_test_transport)
+endif()
 
 add_library(ra_core_ping_protocol STATIC mods/ra_core/src/protocol/ping_protocol.cpp)
 target_include_directories(ra_core_ping_protocol PUBLIC mods/ra_core/src)
@@ -251,6 +288,12 @@ if(BUILD_TESTING)
     target_link_libraries(tp_provider_core_test PRIVATE tp_provider_core)
     ra_core_restricted_target(tp_provider_core_test)
     add_test(NAME tp-provider-core COMMAND tp_provider_core_test)
+    set_tests_properties(tp-provider-core PROPERTIES
+        WORKING_DIRECTORY "${DUSK_ROOT}")
+    add_test(NAME tp-mapping-coverage
+        COMMAND "${DUSK_ROOT}/scripts/check-mapping-coverage.sh" --require-full)
+    set_tests_properties(tp-mapping-coverage PROPERTIES
+        WORKING_DIRECTORY "${DUSK_ROOT}")
 
     add_library(ra_core_catalog_test_rcheevos STATIC
         "${RCHEEVOS_ROOT}/src/rcheevos/alloc.c"
@@ -279,9 +322,11 @@ if(BUILD_TESTING)
         mods/ra_core/src/mod.cpp
         mods/ra_core/src/runtime_core.cpp
         mods/ra_core/src/catalog_transport.cpp
+        mods/ra_core/src/file_storage.cpp
         tests/account_secret_storage_fake.c
         tests/catalog_persistent_storage_fake.c
     )
+    target_compile_definitions(ra_core_runtime_test PRIVATE RA_CORE_HASH_TEST_MODE=1)
     target_include_directories(ra_core_runtime_test PRIVATE
         "${CMAKE_CURRENT_SOURCE_DIR}/include"
         "${CMAKE_CURRENT_SOURCE_DIR}/mods/ra_core/src"
@@ -302,6 +347,7 @@ if(BUILD_TESTING)
         ra_core_award_scheduler
         ra_core_login_protocol
         ra_core_login_transport
+        ra_core_ping_scheduler
     )
     ra_core_restricted_target(ra_core_runtime_test)
     if(APPLE)
@@ -499,6 +545,7 @@ if(BUILD_TESTING)
 
     set_tests_properties(
         tp-provider-core
+        tp-mapping-coverage
         ra-core-session-kernel
         ra-core-runtime-shell
         ra-core-account-state

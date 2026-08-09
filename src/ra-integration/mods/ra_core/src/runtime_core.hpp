@@ -5,6 +5,8 @@
 #include "award_scheduler.hpp"
 #include "catalog_state.hpp"
 #include "catalog_transport.hpp"
+#include "file_storage.hpp"
+#include "ping_scheduler.hpp"
 #include "session_orchestrator.hpp"
 #include "start_session_transport.hpp"
 #include "session_core.hpp"
@@ -14,6 +16,7 @@
 #include "mods/svc/disc.h"
 #include "mods/svc/host.h"
 #include "mods/svc/http.h"
+#include "mods/svc/log.h"
 #include "mods/svc/persistent_storage.h"
 #include "mods/svc/secret_storage.h"
 #include "mods/svc/ui.h"
@@ -30,9 +33,19 @@ namespace dusk::ra::core {
 
 class RuntimeCore final : public LoginTransportSink {
  public:
+  enum class BlockStage {
+    ProviderConfiguration,
+    CatalogSubmit,
+    CatalogResponse,
+    StartSessionSubmit,
+    StartSessionResponse,
+    ActiveSessionReconciliation,
+  };
+
   RuntimeCore(const HostService* host, const DiscService* disc, const HttpService* http,
               const PersistentStorageService* persistent, const SecretStorageService* secret,
-              ModContext* core_context, const UiService* ui = nullptr);
+              ModContext* core_context, const UiService* ui = nullptr,
+              const LogService* log = nullptr);
   ~RuntimeCore();
 
   ModResult initialize();
@@ -78,6 +91,9 @@ class RuntimeCore final : public LoginTransportSink {
 
   bool on_creator_thread() const noexcept;
   bool valid_runtime_services() const noexcept;
+  bool valid_http_service() const noexcept;
+  bool valid_persistent_service(const PersistentStorageService*) const noexcept;
+  bool valid_secret_service(const SecretStorageService*) const noexcept;
   bool valid_ui_service() const noexcept;
   bool valid_ui_context(ModContext* context) const noexcept;
   bool valid_descriptor(const RaProviderDesc& descriptor) const noexcept;
@@ -89,13 +105,14 @@ class RuntimeCore final : public LoginTransportSink {
   void clear_presented_disc();
   bool clear_provider(bool shutdown_orchestrator = false);
   void invalidate_transports() noexcept;
-  void force_blocked();
+  void force_blocked(BlockStage stage = BlockStage::ProviderConfiguration);
   void return_to_waiting();
   void block_hashing_disc();
   bool build_intent_identity(IntentStoreIdentity& out) const noexcept;
   bool reconcile_active_session(const SessionSnapshot&);
   bool poll_disc(DiscInfo& out_info, DiscResult& out_result) const;
   bool start_hash(const DiscInfo& info);
+  bool force_usa_game();
   void consume_completion(const DiscInfo& current_info);
   bool matches_provider_hash(const char hash[33]) const;
   RaSessionState public_state(SessionState state) const noexcept;
@@ -104,12 +121,16 @@ class RuntimeCore final : public LoginTransportSink {
   static ModResult build_login_panel(ModContext*, UiElementHandle, void*, ModError*);
   static ModResult update_login_panel(ModContext*, void*, ModError*);
   static void get_username(ModContext*, void*, UiControlValue*);
+  static void get_password(ModContext*, void*, UiControlValue*);
   static void set_username(ModContext*, void*, const UiControlValue*);
   static void set_password(ModContext*, void*, const UiControlValue*);
   static void press_sign_in(ModContext*, void*);
   static bool sign_in_disabled(ModContext*, void*);
   void set_login_status(const char*);
   void set_session_status(SessionState);
+  void log_session_state(SessionState) noexcept;
+  void log_catalog_completion(const CatalogCompletionInfo&) noexcept;
+  void write_log(LogLevel, const char*) noexcept;
   void consume_login_completion();
   void invalidate_login() noexcept;
 
@@ -121,6 +142,10 @@ class RuntimeCore final : public LoginTransportSink {
   const SecretStorageService* const secret_;
   ModContext* const core_context_;
   const UiService* const ui_;
+  const LogService* const log_;
+  const PersistentStorageService* persistent_storage_ = nullptr;
+  const SecretStorageService* secret_storage_ = nullptr;
+  std::unique_ptr<FileStorage> fallback_storage_;
   SessionCore session_;
   mutable std::mutex completion_mutex_;
   std::optional<Completion> completion_;
@@ -130,6 +155,7 @@ class RuntimeCore final : public LoginTransportSink {
   bool accepting_posts_ = false;
   bool initialized_ = false;
   bool forced_blocked_ = false;
+  BlockStage block_stage_ = BlockStage::ProviderConfiguration;
   std::uint64_t lifecycle_handle_ = 0;
   std::uint64_t next_handle_ = 1;
   std::uint64_t provider_generation_ = 0;
@@ -139,7 +165,7 @@ class RuntimeCore final : public LoginTransportSink {
   char login_password_[AccountRecord::kUsernameMax + 1] = {};
   char login_status_text_[64] = "Not signed in";
   UiElementHandle login_status_ = 0;
-  char session_status_text_[64] = "RA session: Disabled";
+  char session_status_text_[128] = "RA session: Disabled";
   UiElementHandle session_status_ = 0;
   std::optional<LoginTransportCompletion> login_completion_;
   std::uint64_t accepted_login_generation_ = 0;
@@ -152,8 +178,11 @@ class RuntimeCore final : public LoginTransportSink {
   std::unique_ptr<StartSessionTransport> start_transport_;
   std::unique_ptr<IntentStore> intent_store_;
   std::unique_ptr<AwardScheduler> award_scheduler_;
+  std::unique_ptr<PingScheduler> ping_scheduler_;
   std::optional<IntentStoreIdentity> intent_identity_;
   std::optional<std::uint64_t> intents_ready_generation_;
+  std::uint64_t frame_counter_ = 0;
+  std::optional<SessionState> last_logged_state_;
   std::uint64_t disc_generation_ = 0;
   std::uint64_t logical_size_ = 0;
   char disc_id_[7] = {};

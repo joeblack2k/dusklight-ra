@@ -231,7 +231,7 @@ void test_request_and_selection(Checks& h) {
                   "application/x-www-form-urlencoded"}));
     CHECK(h, (request.headers[1] ==
               std::pair<std::string, std::string>{
-                  "User-Agent", "Dusklight-RA-Core/0.1"}));
+                  "User-Agent", "Dolphin/2606 (Android)"}));
   }
   CHECK(h, request.timeout == 15000);
   CHECK(h, request.cap == 65536);

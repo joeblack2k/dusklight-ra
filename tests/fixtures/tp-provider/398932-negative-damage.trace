@@ -1,0 +1,4 @@
+# BossAttemptBank: pending damage is sticky failure.
+B 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+B 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1
+B 0 1 4 0 0 0 0 0 0 0 0 0 0 0 0 0 0

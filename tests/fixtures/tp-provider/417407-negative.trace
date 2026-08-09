@@ -1,0 +1,7 @@
+# Load and actor-loss reset prevent a completion.
+gameplay=1 loaded=1 stage=F_SP128 room=0 layer=0 enemy_count=20 switch=1
+gameplay=1 loaded=0 stage=F_SP128 room=0 layer=0 enemy_count=0 switch=0
+gameplay=1 loaded=0 stage=F_SP128 room=0 layer=0 enemy_count=0 switch=1
+gameplay=1 loaded=0 stage=F_SP128 room=0 layer=0 enemy_count=20 switch=0
+gameplay=1 loaded=0 stage=F_SP128 room=0 layer=0 enemy_count=20 switch=0 enemy_failed=1
+gameplay=1 loaded=0 stage=F_SP128 room=0 layer=0 enemy_count=0 switch=1

@@ -1,0 +1,18 @@
+loaded=1 active=1 timed_scene=1
+active=1 timed_scene=1 timed_rider=1 timed_rider_action=13 timed_leader_action=10 event_running=1 monotonic_ms=100
+active=1 timed_scene=1 timed_rider=1 timed_rider_action=13 timed_leader_action=10 monotonic_ms=1000
+active=1 timed_scene=1 timed_rider=1 timed_rider_action=41 timed_leader_lap=7 monotonic_ms=1100
+active=1 timed_scene=1 timed_rider=1 timed_rider_action=13 monotonic_ms=1200
+active=1 timed_scene=1 timed_rider=1 timed_rider_action=41 timed_leader_lap=8 monotonic_ms=1300
+active=1 timed_scene=0
+active=1 timed_scene=1 timed_rider=1 timed_rider_action=13 timed_leader_action=10 monotonic_ms=2000
+active=1 timed_scene=1 timed_rider=0 timed_rider_action=13 monotonic_ms=2100
+active=1 timed_scene=1 timed_rider=1 timed_rider_action=41 timed_leader_lap=8 monotonic_ms=2200
+active=1 timed_scene=0
+active=1 timed_scene=1 timed_rider=1 timed_rider_action=13 timed_leader_action=10 monotonic_ms=3000
+active=1 timed_scene=1 timed_rider=1 timed_rider_action=41 timed_leader_lap=8 monotonic_ms=63001
+active=1 timed_scene=1 timed_rider=1 timed_rider_action=13 monotonic_ms=64000
+active=1 timed_scene=1 timed_rider=1 timed_rider_action=41 timed_leader_lap=8 monotonic_ms=64001
+active=1 timed_scene=0
+active=1 timed_scene=1 timed_rider=1 timed_rider_action=13 timed_leader_action=10 monotonic_ms=65000
+active=1 timed_scene=1 timed_rider=1 timed_rider_action=41 timed_leader_lap=7 monotonic_ms=65001

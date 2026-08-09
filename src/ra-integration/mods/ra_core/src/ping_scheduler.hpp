@@ -2,6 +2,7 @@
 #include "ping_transport.hpp"
 #include <cstdint>
 #include <mutex>
+#include <optional>
 #include <thread>
 
 namespace dusk::ra::core {
@@ -25,6 +26,7 @@ class PingScheduler final : public PingTransportSink {
   PingSchedulerResult pump(PingSessionState, std::uint64_t monotonic_ms,
                            std::uint64_t frames_processed,
                            protocol::AccountView) noexcept;
+  bool take_completion(PingTransportCompletion* out) noexcept;
   void invalidate() noexcept;
   void post_ping_completion(PingTransportCompletion) noexcept override;
 
@@ -50,6 +52,7 @@ class PingScheduler final : public PingTransportSink {
   std::mutex mutex_;
   bool valid_ = true;
   Completion completion_{};
+  std::optional<PingTransportCompletion> last_completion_;
 };
 
 }  // namespace dusk::ra::core

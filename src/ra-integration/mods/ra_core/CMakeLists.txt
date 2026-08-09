@@ -3,6 +3,7 @@ add_mod(ra-core
         src/mod.cpp
         src/runtime_core.cpp
         src/catalog_transport.cpp
+        src/file_storage.cpp
     MOD_JSON mod.json
 )
 
@@ -18,9 +19,9 @@ target_compile_options(ra-core PRIVATE -ffunction-sections -fdata-sections -fvis
 target_link_libraries(ra-core PRIVATE ra_core_state ra_core_logical_disc
     ra_core_account_state ra_core_catalog_state ra_core_catalog_protocol
     ra_core_start_session ra_core_session_orchestrator ra_core_intent_store
-    ra_core_award_scheduler ra_core_login_transport)
+    ra_core_award_scheduler ra_core_login_transport ra_core_ping_scheduler)
 
-if(APPLE)
+if(NOT RA_DUSK_MODERN_SDK AND APPLE)
     set(ra_core_exports "${CMAKE_CURRENT_BINARY_DIR}/ra-core.exports")
     file(GENERATE OUTPUT "${ra_core_exports}" CONTENT
 "_mod_ctx
@@ -33,7 +34,7 @@ _mod_shutdown
         "-Wl,-exported_symbols_list,${ra_core_exports}"
         -Wl,-dead_strip
     )
-elseif(ANDROID OR UNIX)
+elseif(NOT RA_DUSK_MODERN_SDK AND (ANDROID OR UNIX))
     set(ra_core_version_script "${CMAKE_CURRENT_BINARY_DIR}/ra-core.exports.map")
     file(GENERATE OUTPUT "${ra_core_version_script}" CONTENT
 "{

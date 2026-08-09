@@ -1,0 +1,2533 @@
+- schema: 1
+  achievement_id: 398928
+  expected_definition_sha256: "96f7311e0329bf259475f88611738d21fe9f39df7885e6120eb69b9fcf48c4b8"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 398929
+  expected_definition_sha256: "de421c287193d93cb8a8c68dcf8341c8a8e57d68b76f1b8a405e24407cd11e85"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 398931
+  expected_definition_sha256: "b20aa839d22939dd308638d9d33edfb95b6537738562653dd70a2ba2d711dc8d"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 398932
+  expected_definition_sha256: "c5c3c5f65dc44c7cb162ea1a685145ed83a5f008a523ce20e4e66122d76a1aab"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 398935
+  expected_definition_sha256: "a1a4c58512e25a3f318e80ea899e8e39032ee05c7a862c7d636805c6624446dd"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 411048
+  expected_definition_sha256: "80409990939f8032ccbf17bd14e9032fba8cad9f5762ea392f2b799097a95518"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 411051
+  expected_definition_sha256: "ff71661461150f400c9e8c3ba2833a4a404158a1b27d29b390871ab1324bba2e"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 411131
+  expected_definition_sha256: "08aded2d643e6b7481f2fc14fa66e854c1ed5c24997f19e211e4e77a66a843c5"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 411197
+  expected_definition_sha256: "20f933be9a8737b91e311b3a40c09696b1ab0e9c1a1bccc567b4f668694f8bbd"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 411421
+  expected_definition_sha256: "2cade54468bf500786ff8218a350ac0b053f316f1f8c1b032664050cbbf6858a"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 411606
+  expected_definition_sha256: "ff723d1e7d65ce596ab6e0064d3bfc64edb60d7b95d8ee8bd0e457e191592ab3"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 411771
+  expected_definition_sha256: "8feaea88f07ce2db70c556d3f425fde60a56c84c48f72743351678f2af306129"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 411907
+  expected_definition_sha256: "aa4d177fa416e67f0ec6c50cf4cc25a3876af51c6a156ac110eaebda08a20126"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 411933
+  expected_definition_sha256: "98c9cea1f3d7a002a02de94ef8761af28dff2dd9f0c2ca534692d34cfa0e7b3b"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 411935
+  expected_definition_sha256: "1fc61895ef55586689a080e2e51ee2b824902438f032fb7082bc88bd07b91b33"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 411947
+  expected_definition_sha256: "15b691fd70d00f3a11182f97a044f7a20049ffc8c8ccd41630c054aed4dfc203"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 412026
+  expected_definition_sha256: "d22a829fe4e9a19bd8de8d700799e58dfe08a4390fe872b882224465205c2d62"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 412027
+  expected_definition_sha256: "8ea404dbde0c0ab2814bbddc94c171be7362915c3420f9be2c8e5c9cb3ffe1d0"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 412308
+  expected_definition_sha256: "8ba9eadb3b10abe273f4da7be1925c89c0d77255970b58a0d873e62eaedf784f"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 412759
+  expected_definition_sha256: "9f041a09d3ec6a316d9e0a0c1fd6af3788aba8d2e9362b7dfe761457cfda9c8f"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 412761
+  expected_definition_sha256: "2dfbce155053d71aa91178ce9651986ab60a19666784b463e5892bc9ba7af993"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 412791
+  expected_definition_sha256: "333bd6fda8df5273bef3622e617f8ce2573a89129dec11f841d916c60ab78f50"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 412792
+  expected_definition_sha256: "6965fb9fc6321b8812217a2fba387f032bd9d778ac378b86379bffa12b0abb3d"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 413253
+  expected_definition_sha256: "f894a853c4451ce1dbc5da2d38d21ec4b810d7d0776332621bca9a1b0ced55b1"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 413260
+  expected_definition_sha256: "a93b87fac38c1970df15c267d8712a8c5160ed32dd38c6d34210f349e382dca8"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 413342
+  expected_definition_sha256: "c715dda61a9ef0bda9cd171a4c284c48f60c8c1f637d0337d34d98ef5d3f0ec5"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 413343
+  expected_definition_sha256: "13c29131ebb0c93b803610d1fd271d94ad5f2f0ab37898166cf6ec2c3756d393"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 413344
+  expected_definition_sha256: "f8d24ba0137074d78ec86aaeb07c3d44fbc5a845a9f28ca4e4d97363d68b0a86"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 413435
+  expected_definition_sha256: "861403f01c8d953197cbe98cecb4cab6ce06470894ba268b23661c300ba9f566"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 413436
+  expected_definition_sha256: "aaa27c2b532d88f02d6f593c628c15d541865ae3784878bbf9a6b104d8d21637"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 413440
+  expected_definition_sha256: "ca5881351b32307272de968b39cd526bbc5da97ac6b7c6dc4aa12a45e8343103"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 413441
+  expected_definition_sha256: "3e40c5ce001ba334126ee8cfe0b6545ed348009eb3653546878352fcc2adf7ba"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 413712
+  expected_definition_sha256: "31ff3c63211eff65455c69b0e1477efc7c4f00aac837178d8d25c2fd8b6c2054"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 413726
+  expected_definition_sha256: "e17c70c1a73554838ae68f7efa459e46c917e8db135385a45a42a65daaccf37b"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 414840
+  expected_definition_sha256: "04681386d358e0b9e2e2d74fd7365b1980ff4fb0d92e0b90a392c070745690cd"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 414841
+  expected_definition_sha256: "dc2bea2172a331b4f60793ade03b40fb86ec2cfc856dccd2371ca67ca42115d5"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 414865
+  expected_definition_sha256: "b14f237d69b1610d910b5704c03eb48b2f74f517394459b3744ebefd874f940f"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 415258
+  expected_definition_sha256: "c6f7b1f28411ab13a50ce9e0c34f9af198a094a2f7cd34a939d11f81849cb8ca"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 416971
+  expected_definition_sha256: "fbd199910dfb2face503cf65087a674b958877dcab559ef02ce5e83587821877"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 416987
+  expected_definition_sha256: "c19d86c2b0dc7d9ddb64eff7038eef09d074e30b419da4362863926c1f940164"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 417401
+  expected_definition_sha256: "b5f3c03f8c7cda9d0933c44dbbaa1a1ec75735a6e9aacb5d82f090c11dd853b8"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 417402
+  expected_definition_sha256: "04e2f027cd7340a95bb8565d17399a54ea40ce266eea16738532a80015d26cef"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 417403
+  expected_definition_sha256: "78ec4772cff001bfa2cf2d9793850532827c3aec58ed148b572ba3b21fe6a9ed"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 417404
+  expected_definition_sha256: "881a67daffb9b2d687fbc46c04b1944c6850e9c892db56d30e4595bc7ef748ec"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 417405
+  expected_definition_sha256: "b790d2e95a0f1a63924592a7ddcb9f6c0206db43834b91c4ba2a4f78ee623430"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 417406
+  expected_definition_sha256: "11f240b956547af43d3359fcc39a34457a5b3bd349556bb2fc379a64ba7b6e88"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 417407
+  expected_definition_sha256: "a085bd6e687357906b24d3d723dce30d478f9ca07e93208481bc9470cc56aae8"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 417409
+  expected_definition_sha256: "231c6d92390aa5080dd38293fda21d0d96a3885924bed1f420171c740b8311d1"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 417410
+  expected_definition_sha256: "ab9948bbe7ac46157fea02e8cffab6d99408a0ec1f0562a6ac74b19132248089"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 417411
+  expected_definition_sha256: "3ad81d6e657292d4c5c64f5c46654d998a27702f0a3d7d74f2f45f8eb157ce8a"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 417412
+  expected_definition_sha256: "2d2a7e636e1f8199541cdc9ab23defabd2f805fd2c09a5101da2c2766c8be32a"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 417413
+  expected_definition_sha256: "a69c2e0b734bc617cecf19232c5ab501d609947f909a0169a4b8e8f637e519cd"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 417414
+  expected_definition_sha256: "c198ffbccd9fa5655f9ed21f5b8e20027b59982d7bce71d54530520fb309b193"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 417415
+  expected_definition_sha256: "7497a90e48851ed3fb0f450792a3b8fb6f39c77107f9aca9b61198f38cd6eb48"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 417416
+  expected_definition_sha256: "46473ed183727977504eed16ef9cfb3428f3a18e9d8775ec03e5d37f4a03a0cc"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 417417
+  expected_definition_sha256: "54e434849d807baea1c613584218a60d6ad000db275ed2bcb4a219b41903c5f5"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 417418
+  expected_definition_sha256: "3f6ca7a9a3542e94d2b3dbb4282b8dd97c8745fdcf0702244f319942a42b9987"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 417419
+  expected_definition_sha256: "01198b850edbe0b5971f4ae71c1d7742b5bd63ed12dabc8c05da98393a2ca928"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 417489
+  expected_definition_sha256: "d86bb363eefedea0bc20f9954e63f49c7187b1bdce6dfbd9041d8c89a7d303f2"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 417490
+  expected_definition_sha256: "19de23f434d27ffe29611b0a16bfdba4f4189467e1aad9c69639d5867479c23f"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 417491
+  expected_definition_sha256: "7face68ce5c0d50ed79c72df1ec13b9d0c1823b25293d085c642b297c6cccac3"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 417492
+  expected_definition_sha256: "9e1fcdcf4c45715f8c11b523854f7bccbfb0fadc64bd04b7e1a8a988d0c67e85"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 417493
+  expected_definition_sha256: "83009ecc2f5a3f833dbd4692151c1b47c3b127f77e9b3597eb5128ccacf455c5"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 417494
+  expected_definition_sha256: "ab3a3c009af8324210b20dcd3615d3978517588db079e8bb09147428266033cb"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 417530
+  expected_definition_sha256: "7f6cbee8fba6a8aa88f916812791ec11833270dde5c7d22f0cf7850d619dd11a"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 417540
+  expected_definition_sha256: "38925ab114df5b3080ae8f434c64d33811a1be2bdec5a934b61c37fa3c265b2e"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 417541
+  expected_definition_sha256: "6fe180bfeeba7352f8e09f94cc27a851125938fe6c0946f5c14d71ede756b80d"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 417542
+  expected_definition_sha256: "823c40b6af42bff3304c22df8371a23054aed4f8efc8281bcf32684e97be024b"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 417742
+  expected_definition_sha256: "b2da176ab7e91e9089e9c5b3facbf7fd327ead3a4ab3d462ca960b012858c36a"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 419974
+  expected_definition_sha256: "fff4e0c593b34bc9be36ecb1cdb2634bf63b2dab7562d9e250bd701918f6258e"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 419975
+  expected_definition_sha256: "8bf354fea6e13c64acfb4142962719dc8a14ade50a50d9e76e84555735ab1272"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 419976
+  expected_definition_sha256: "7badcb2d04dfd83224ea7fa1a9f4343dad90019eb28b2ad8ae41784a4ea13404"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 419977
+  expected_definition_sha256: "0954922c2813f6f15ba429efa8300e29ac47d0c87ac413c3a00ca2b6c1f3acda"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 419978
+  expected_definition_sha256: "3e42d9cc46e43cb6416fee3c369449e3d224e01e3fc86dca20a36cc9cb6e5966"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 419979
+  expected_definition_sha256: "60d0ae36ec4e8f6e5594b8ff141cf85b5bb620122b1ca2fcccbb9ee5c39da9d4"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 419980
+  expected_definition_sha256: "009a749d313fa7f1ee364a93e08f49b9019cf0327184436aae80020ad629c899"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 419981
+  expected_definition_sha256: "4bab44b56b2b6befa7c450b9aa393edacfefef6e020d3a0842523ea03aff719f"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 419982
+  expected_definition_sha256: "9dd608807750dece3ac682a902a3c2bcc3fb520be66b15fa92c270f6c6da6742"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 419983
+  expected_definition_sha256: "4f6b0b82e84c70a603d7eb3c19b7508e27848130bb69d41834a9668546f3faef"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 419984
+  expected_definition_sha256: "7d54ef608294cc394cccb8fd7c1f59290f578f43426861ae6d6dd6bc55cbe04e"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 419985
+  expected_definition_sha256: "48f3b43c1fe6ffa1fe34362634e8f4d86f4eee22e3d62fda14a67aa3db7fc9a7"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 419986
+  expected_definition_sha256: "5b67a6af790e04f21cae445b8c70a252d5e4f1e43c48c3920af12a5c505e22ff"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 419987
+  expected_definition_sha256: "efb01624f560905b021a0d72f1093fc5a134d9cfbe9a475819db23751ee75d16"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 419988
+  expected_definition_sha256: "5d84b78229a972ad5ccc60f6eb672fdfc4b737aedf1026d3639d9a66f40dd3e3"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 419989
+  expected_definition_sha256: "88a51ca983dab6ec3df5c77f409b602e247c2527fd03cb36ca2b79e8265df897"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 419990
+  expected_definition_sha256: "1035f42134ba34c7d591200c9b6e64d740709b779642d604f450f921aabd9ebf"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 419991
+  expected_definition_sha256: "11976a2f2b28e003e7242d4feba109770c5193898bcaf57a442b97e038c87eff"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 419992
+  expected_definition_sha256: "653001adf626a7482c3519e733217d7d63151e97db62e9539ad6f8326dddd1b9"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 419993
+  expected_definition_sha256: "9ebe1f9a93d7e853c95ea3d793e26d54be826a93d85b34133356bad4a5176b65"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 419994
+  expected_definition_sha256: "46af6fcc208e0c433c6f7c227ea51bd135cf3c56e47ec3a9c679dccb898f050a"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 419995
+  expected_definition_sha256: "30bd19f917d19895b786ded60e482af674e0ddb573dc045c64694f1abf829d31"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 419996
+  expected_definition_sha256: "bc8610aa98fc74cf6537d66b151fc6a6c7190a6b46f6819c91bd1bb5a10d45aa"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 419997
+  expected_definition_sha256: "a9725fb1749a96d0c572ebe95e8f5cc375a51b57b42468d867fe12e204c3b507"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 419998
+  expected_definition_sha256: "e75ca20d55b026a254253826509668c6febce413862d8482b251ed4cbd22ade8"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 419999
+  expected_definition_sha256: "c98c307f375cb93927396d4f8161ae8c8ccf19ae50322daeae94cfffbf0317fb"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 420000
+  expected_definition_sha256: "0d24a201534af7a86864d688a66b390afbe911d5cfebe068778d2a97b53b7bf4"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 420001
+  expected_definition_sha256: "b455f8c5d1d610ed513fa17ff87541efcd563d4ecbc0ff43aaae1050aace5f56"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 420002
+  expected_definition_sha256: "a11331aa7aa68931023152262b0fb034434edd36b1317ed7630c28978c5dd5b6"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 420003
+  expected_definition_sha256: "96863619ae3d7926d85e2722cbeef4d113a2eb89067a4731fc2557811c4ca8eb"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 420004
+  expected_definition_sha256: "d426bc4f31a6b048a27318e7b40abac1a6804cced5f983b77d1d33fe2d881639"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 420005
+  expected_definition_sha256: "c8d5838486f2c97521f3949d6f8c573ebb2669c30fd41f6f8e185cbd07fa67e0"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 420006
+  expected_definition_sha256: "0f0b9aaac61b2642b529993e5f4fdbe8dd8e24c634dfd244480fdcc13fc05deb"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 420007
+  expected_definition_sha256: "7feb8b74e094aa7667c723496acbdd1968fd75b6034c080a3a8683f220657f5a"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 420008
+  expected_definition_sha256: "584b81e96f51a4089bf38f4f909af4a5b89d4d9f9a41323dc620bfadaaca9105"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 420009
+  expected_definition_sha256: "6efcb6cc13bb7d009adfc03d44aa4441c8456bb231e774452cc61804ad590bcc"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 420010
+  expected_definition_sha256: "2024ef7b1b87cb8ccf76aef63678163de616f8644ab01613d1dd9ae0e2cacd4d"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 420011
+  expected_definition_sha256: "73749ed48f00e7dd85541ac38b1a87dba64e91c8ae85c1eadc0249eef84049c8"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 420012
+  expected_definition_sha256: "1aeebb23a9bec39533bd37bb1c46fed461361469c02b2f54fa676aea9f743339"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 420013
+  expected_definition_sha256: "41ff956eed98bb6f2345dc6d8cd3e60b0730c1945f439818f6cdbf633f39022c"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 420014
+  expected_definition_sha256: "2ada11aacd4f9d39165878476517f06aca5d15009b51e83037bf69fe61908597"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 420015
+  expected_definition_sha256: "76fde20a707cdb46bd0d0d4eba3545216a891ef39ac836ac675a4bfb17e2488c"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 420679
+  expected_definition_sha256: "6b438e5e68d8ff7050d46cca3006df395cdccacfb3a886fa1fd287f4804d3198"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 420680
+  expected_definition_sha256: "149c3a223240ed3b4cf6f412f7b56f13e97148e94b01988c4d6559a8bca83b35"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 420681
+  expected_definition_sha256: "f529c4bff689cf25641adccabb3c3b35e94b64d2d41997cbd0d29c6294993548"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 420682
+  expected_definition_sha256: "4fb17cae58d881135e7856f0563fb9af4771d903defae2ed4841c709ed328196"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 420683
+  expected_definition_sha256: "fced0deaae567ae27a76d0dcbe96b38a480e6e30a665ff53e9e24e1827018682"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 420684
+  expected_definition_sha256: "67df5e0457f5a5bf8484083c3bb55aa70c07f6e2260284d33db6063e8540d661"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 420685
+  expected_definition_sha256: "5ce67ef23daf5c08e30d5f9a352def27abd5f1d567964316757671e282f26b6e"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 420686
+  expected_definition_sha256: "f65c8892597b51f9eae904f775e666b01a71746721e875084d98291f8a6b5795"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 420687
+  expected_definition_sha256: "a33181b4fd5e22e40367810273e3d0bfdededbf2b8b07d8d283036a7d92a0074"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 420688
+  expected_definition_sha256: "de5dae3d5d83dc699d416a2c405bcb5291d1115a16b689423d68a00827cbbed3"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 420689
+  expected_definition_sha256: "251dc4825f0f30f119abe3bdd94b87adf1bfa3de51cee7fde327262c7dbb9e5a"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 420690
+  expected_definition_sha256: "996c3be08be9f52119ea8c520175629a564631e04458712d841b79c5c065a519"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 421546
+  expected_definition_sha256: "5b39b281f5d5661b03d252c2a04b77559cd00b8849f4fc3d7b61fa9972051899"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 421547
+  expected_definition_sha256: "a7bdc13a90df267b8ccaa11acbf406990a8f80d2f1609d8c04cc2dd7fad1d15c"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 421645
+  expected_definition_sha256: "c2f718fbf0257f74231def4d95b4a70f3722ae456bbfea524d9b13cd6d474d82"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 421793
+  expected_definition_sha256: "517b7f15c8058c80d398615aab0c96e8930aa08c6b0cc6a4bd4a9b2144045f30"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 421913
+  expected_definition_sha256: "b8be5f2b03f5af29c403f2c5449dc2773043f5d3b8beb9f8d9755aa72b058216"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 421917
+  expected_definition_sha256: "c64eff8c08dde25134acb22303ecc4b0c336afb6ad4bc35907bc2a56375723f5"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 421918
+  expected_definition_sha256: "4e5d25b6a8356ec5114ea9e3bba6ac1248a46284d8bb771e2012baae31d06d63"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 421919
+  expected_definition_sha256: "e5cf1e1dc89670b971c58b1edc2e3b65aebd6f0d60b2bc02a926ef382c7d21e5"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 421920
+  expected_definition_sha256: "f59889b8568fbef650e6b08236f58300c40370598b14cb1462f54a5e782aa8d7"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 422209
+  expected_definition_sha256: "2ff6d30e4c1bc1789fd3174af72ce451685871afe9f2dab48333623593c668d7"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 422210
+  expected_definition_sha256: "aeafa919a884f636e4795f8893b35ac897e8cc65ddb17a20a82bcace4913fc1e"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 422212
+  expected_definition_sha256: "35dc7e3483df38a274f5a201d3a0a7e587ac6ddf33687f00fc68d4eb74a4ebed"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 422640
+  expected_definition_sha256: "9e864f1a952372b4b47fa324b38449e1469ff3dfaf965b6d484abfc1e170bdd2"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 422641
+  expected_definition_sha256: "841f5b32f7763a0c5f9bd6aae591826c7a93f5aa969cacd364293861e400b8c3"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 422648
+  expected_definition_sha256: "d21f16ef798a333ec6bf73d2dc9f203df43546368ad4ca58529e52f0be84b078"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 422650
+  expected_definition_sha256: "40482a3ab2299e546ba6349d80d97de51eac9a992c70119c42dd9f1104e3347b"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 422668
+  expected_definition_sha256: "aed4abe3977c96218466cd5cffea07ee1a4f99cb867e4f337f52a37858e524d8"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 422669
+  expected_definition_sha256: "20e28b88323fe9acbdf035b60220d892ca6efe2d24e87d79fdf228d0c0a4d3b8"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 422670
+  expected_definition_sha256: "c055432bff35d93446b01468affdd73ee269cfacdac416f72a5ecea9204760ab"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 422671
+  expected_definition_sha256: "467ecd1320a58fb571123e530b40c623495aacbbfab9711f6cae62fddfd5d804"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 422672
+  expected_definition_sha256: "2f84cd3afee05f7ceb57ea9c6ed3218fe61600c1892685f91d345afbbb0a78a2"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 422674
+  expected_definition_sha256: "0193f585ae647a3ff34d658718cb57ad84b3e1763d72972835963c2c25b77db9"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 422675
+  expected_definition_sha256: "599c79b45e1cf6729e2a62bf864bc6a781da883eecfd9c7987f39d65228200cd"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 422676
+  expected_definition_sha256: "f224aba532ad3e32911b1d5791044c127e3799b1e40d96483cb9c186c1cf9409"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 422705
+  expected_definition_sha256: "80d356382a409d72cfcf11cc18bb590463f1858f3f2dc69fc5d18aafb36c28be"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []
+- schema: 1
+  achievement_id: 449436
+  expected_definition_sha256: "674671a2331c3157167bab84318c76553b8adba5821553266ccf0ba3275e8e5c"
+  detector_id: null
+  status: unmapped
+  category: null
+  allow_on_load: false
+  activation:
+    game_id: 3934
+    game_hashes:
+      - "0d02d0c796d09d6df9109ffba0dca877"
+  predicate: null
+  evidence: null
+  validation:
+    positive_traces: []
+    negative_traces: []
+    device_cases: []

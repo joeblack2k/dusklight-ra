@@ -9,21 +9,23 @@ cd -- "$root"
 staged=false
 tree=false
 artifacts=false
+generated=false
 
 for option in "$@"; do
   case "$option" in
     --staged) staged=true ;;
     --tree) tree=true ;;
     --artifacts) artifacts=true ;;
+    --generated) generated=true ;;
     *)
-      printf '%s\n' 'usage: check-no-secrets.sh --staged|--tree|--artifacts [...]' >&2
+      printf '%s\n' 'usage: check-no-secrets.sh --staged|--tree|--artifacts|--generated [...]' >&2
       exit 2
       ;;
   esac
 done
 
-if ! "$staged" && ! "$tree" && ! "$artifacts"; then
-  printf '%s\n' 'usage: check-no-secrets.sh --staged|--tree|--artifacts [...]' >&2
+if ! "$staged" && ! "$tree" && ! "$artifacts" && ! "$generated"; then
+  printf '%s\n' 'usage: check-no-secrets.sh --staged|--tree|--artifacts|--generated [...]' >&2
   exit 2
 fi
 
@@ -403,6 +405,10 @@ if "$artifacts"; then
   for directory in artifacts generated logs device-captures; do
     scan_artifact_directory "$directory"
   done
+fi
+
+if "$generated"; then
+  scan_artifact_directory generated
 fi
 
 if "$blocked"; then

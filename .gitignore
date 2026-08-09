@@ -9,6 +9,7 @@
 
 # RetroAchievements credentials and bootstrap material.
 /docs/ra.md
+/docs/RA.md
 /docs/ra.local.md
 /docs/*.token*
 /docs/*.secret*
@@ -33,6 +34,8 @@ keystore.properties
 /.cache/
 /.gradle/
 /local.properties
+__pycache__/
+*.py[cod]
 CMakeUserPresets.json
 compile_commands.json
 

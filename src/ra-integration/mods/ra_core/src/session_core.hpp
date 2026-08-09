@@ -7,6 +7,7 @@
 #include <optional>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 namespace dusk::ra::core {
@@ -37,6 +38,8 @@ struct StartSessionEpoch {
   std::uint64_t generation = 0;
   protocol::OwnedRequest request;
   StartSessionEpoch() = default;
+  StartSessionEpoch(std::uint64_t generation_value, protocol::OwnedRequest request_value)
+      : generation(generation_value), request(std::move(request_value)) {}
   StartSessionEpoch(StartSessionEpoch&&) noexcept = default;
   StartSessionEpoch& operator=(StartSessionEpoch&&) noexcept = default;
   StartSessionEpoch(const StartSessionEpoch&) = delete;
@@ -49,6 +52,7 @@ class SessionCore {
 
   SessionSnapshot snapshot() const;
   bool enable();
+  bool accept_forced_game();
   bool begin_hashing_disc();
   bool reject_disc();
   bool require_authentication();

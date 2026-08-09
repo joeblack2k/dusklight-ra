@@ -169,7 +169,12 @@ class Reader {
         if (has_flags || !number(&flags)) return false;
         has_flags = true;
       } else if (key == "Type") {
-        if (has_type || !string(&type)) return false;
+        if (has_type) return false;
+        if (input_.substr(offset_, 4) == "null") {
+          if (!literal("null")) return false;
+        } else if (!string(&type)) {
+          return false;
+        }
         has_type = true;
       } else if (!value()) {
         return false;

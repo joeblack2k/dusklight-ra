@@ -185,7 +185,7 @@ int main() {
     CHECK(h, (fake.requests.back().headers[0] ==
               std::pair<std::string, std::string>{"Content-Type", "application/x-www-form-urlencoded"}));
     CHECK(h, (fake.requests.back().headers[1] ==
-              std::pair<std::string, std::string>{"User-Agent", "Dusklight-RA-Core/0.1"}));
+              std::pair<std::string, std::string>{"User-Agent", "Dolphin/2606 (Android)"}));
   }
   CHECK(h, fake.requests.back().timeout == 15000 && fake.requests.back().cap == 65536);
   CHECK(h, !transport.submit(epoch()));

@@ -1,5 +1,7 @@
 #include "start_session_transport.hpp"
+#include "transport_endpoint.hpp"
 #include "registry_token.hpp"
+#include "user_agent.hpp"
 
 #include <memory>
 #include <map>
@@ -17,7 +19,7 @@ constexpr std::string_view kHttpsPrefix = "https://";
 constexpr std::string_view kContentTypeName = "Content-Type";
 constexpr std::string_view kContentTypeValue = "application/x-www-form-urlencoded";
 constexpr std::string_view kUserAgentName = "User-Agent";
-constexpr std::string_view kUserAgentValue = "Dusklight-RA-Core/0.1";
+constexpr std::string_view kUserAgentValue = kRaUserAgent;
 
 bool valid_url(std::string_view url) noexcept {
   if (url.size() < kHttpsPrefix.size() || url.size() > HTTP_URL_MAX_SIZE ||
@@ -195,7 +197,7 @@ bool StartSessionTransport::submit(StartSessionEpoch epoch) noexcept {
       {sizeof(HttpHeader), kUserAgentName.data(), kUserAgentName.size(), kUserAgentValue.data(),
        kUserAgentValue.size()},
   };
-  const std::string_view url = epoch.request.url();
+  const std::string_view url = protocol::transport_endpoint();
   const std::string_view body = epoch.request.post_data();
   const HttpRequestDesc request = {
       sizeof(HttpRequestDesc),

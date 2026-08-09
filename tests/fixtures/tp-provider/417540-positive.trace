@@ -1,0 +1,7 @@
+# Exact production Postman keys, one per frame.
+stage=R_SP116 room=5 type=2 flow=1106
+stage=R_SP109 room=2 type=2 flow=58
+stage=F_SP00 room=0 type=2 flow=45
+stage=D_SB01 room=49 type=2 flow=57
+stage=F_SP113 room=0 type=2 flow=25
+stage=F_SP112 room=1 type=2 flow=0
